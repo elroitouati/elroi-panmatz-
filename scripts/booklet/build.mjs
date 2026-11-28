@@ -47,7 +47,9 @@ function pickFor(topic) {
   const subs = PLAN[topic] || t.subs.map(([id]) => id);
   const out = [], seen = new Set();
   for (let k = 0; out.length < 15 && k < 400; k++) {
-    const q = makeQuestion({ topic, sub: subs[out.length % subs.length], seed: (SEED * 31 + k * 7919 + topic.length * 104729) >>> 0 });
+    // 7 שאלות ברמת המבחן ואחריהן 8 קצת מעליה — אף שאלה לא מתחת לרמת המבחן
+    const lv = out.length < 7 ? 1 : 2;
+    const q = makeQuestion({ topic, sub: subs[out.length % subs.length], seed: (SEED * 31 + k * 7919 + topic.length * 104729) >>> 0, lv });
     const sig = q.prompt + (q.word || '') + (q.pair || '') + (q.ref || '') + JSON.stringify(q.seq || q.matrix || q.chart || q.diagram || '');
     if (seen.has(sig) || (q.ref && [...seen].some((x) => x.endsWith('#' + q.ref)))) continue;
     seen.add(sig); if (q.ref) seen.add('#' + q.ref);
@@ -93,6 +95,19 @@ function cellSvg(c, size = 74) {
   let b = '';
   if (c.t === 'spokes') {
     b = `<circle cx="50" cy="50" r="5" fill="${INK}"/>` + c.s.map((k) => { const [x, y] = P(50, 50, 38, k); return `<line x1="50" y1="50" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`; }).join('');
+  } else if (c.t === 'arrow' || c.t === 'flag') {
+    // חץ / דגל שמסתובבים בצעדים של 45° (רמת המבחן)
+    const head = c.t === 'arrow' ? `<polygon points="50,12 36,32 64,32" fill="${INK}"/>` : `<polygon points="50,18 74,28 50,38" fill="${INK}"/>`;
+    b = `<g transform="rotate(${c.a * 45} 50 50)"><line x1="50" y1="82" x2="50" y2="22" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>${head}<circle cx="50" cy="82" r="5" fill="${INK}"/></g>`;
+  } else if (c.t === 'many') {
+    const cols = c.n <= 4 ? 2 : 3, rows = Math.ceil(c.n / cols), gap = 26;
+    const ox = 50 - ((cols - 1) * gap) / 2, oy = 50 - ((rows - 1) * gap) / 2;
+    for (let i = 0; i < c.n; i++) {
+      const x = ox + (i % cols) * gap, y = oy + Math.floor(i / cols) * gap;
+      b += c.k === 'dot' ? `<circle cx="${x}" cy="${y}" r="8" fill="${INK}"/>` : c.k === 'square' ? `<rect x="${x - 8}" y="${y - 8}" width="16" height="16" fill="${INK}"/>` : `<polygon points="${x},${y - 9} ${x - 9},${y + 8} ${x + 9},${y + 8}" fill="${INK}"/>`;
+    }
+  } else if (c.t === 'shape') {
+    b = shapeSvg(c.k, 50, 50, 56, c.f);
   } else if (c.t === 'grid') {
     for (let i = 0; i < 9; i++) {
       const x = 17 + (i % 3) * 22, y = 17 + Math.floor(i / 3) * 22;
@@ -123,6 +138,7 @@ function matrixHtml(cells) {
 }
 
 function chartSvg(ch) {
+  if (ch.type !== 'bars2') return chart1Svg(ch);
   const W = 460, H = 146, L = 40, R = 8, T = 12, B = 28;
   const all = ch.values.flat();
   const max = Math.ceil((Math.max(...all) + ch.step) / ch.step) * ch.step;
@@ -157,7 +173,36 @@ function gearPath(cx, cy, R, teeth) {
   return `<polygon points="${pts.join(' ')}" fill="#f1f2ec" stroke="${INK}" stroke-width="1.6"/>`;
 }
 
+// תרשים עם סדרה אחת (רמת המבחן): עמודות או קו. סדר עברי — התקופה הראשונה מימין.
+function chart1Svg(ch) {
+  const W = 420, H = 146, L = 40, R = 8, T = 12, B = 28;
+  const max = Math.ceil((Math.max(...ch.values) + ch.step) / ch.step) * ch.step;
+  const n = ch.labels.length, w = W - L - R, h = H - T - B;
+  const y = (v) => T + h - (v / max) * h;
+  const gx = (i) => W - R - (w / n) * (i + 0.5);
+  let s = '';
+  for (let v = 0; v <= max; v += ch.step) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? INK : LIGHT}" stroke-width="${v === 0 ? 1.4 : 0.8}"/>`;
+    if ((v / ch.step) % (max / ch.step > 7 ? 2 : 1) === 0) s += `<text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="${MID}">${v}</text>`;
+  }
+  if (ch.type === 'line') {
+    s += `<path d="${ch.values.map((v, i) => `${i ? 'L' : 'M'}${gx(i)},${y(v)}`).join(' ')}" stroke="${OLIVE}" stroke-width="2.5" fill="none"/>`;
+    ch.values.forEach((v, i) => { s += `<circle cx="${gx(i)}" cy="${y(v)}" r="3.5" fill="${OLIVE}"/>`; });
+  } else {
+    const bw = (w / n) * 0.5;
+    ch.values.forEach((v, i) => { s += `<rect x="${gx(i) - bw / 2}" y="${y(v)}" width="${bw}" height="${y(0) - y(v)}" fill="${OLIVE}"/>`; });
+  }
+  ch.labels.forEach((lb, i) => { s += `<text x="${gx(i)}" y="${H - 8}" font-size="12" text-anchor="middle" direction="rtl" fill="${INK}">${lb}</text>`; });
+  return `<div class="chart"><div class="chead"><span class="ctitle">${ch.title}</span></div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg></div>`;
+}
+
 function techSvg(d) {
+  // שרטוטים של רמת המבחן (המחולל הראשון) — מתורגמים לאותם ציורים
+  if (d.type === 'lever') d = { type: 'lever2', right: [[d.w, d.d1]], left: d.d2 };
+  if (d.type === 'gears' && !Array.isArray(d.labels)) {
+    const heb = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳'];
+    d = { ...d, labels: d.teeth.map((_, i) => (d.labels ? heb[i] : i === d.ask ? '?' : i === 0 ? 'א׳' : '')) };
+  }
   if (d.type === 'gears') {
     const radii = d.teeth.map((t) => 14 + t * 0.95);
     const maxW = 600;
@@ -386,7 +431,7 @@ table.plan th{font-weight:700;color:${MID};font-size:9.5pt}
 </style></head><body>
 <div class="cover">
   <img src="data:image/png;base64,${logoB64}">
-  <h1>חוברת תרגול — רמה קשה</h1>
+  <h1>חוברת תרגול</h1>
   <h2>הכנה למבחן הפסיכוטכני · פנמ״צ</h2>
   <div class="facts"><div><b>120</b>שאלות</div><div><b>8</b>פרקים</div><div><b>${Math.floor(totalMin / 60)}:${String(totalMin % 60).padStart(2, '0')}</b>שעות (מומלץ)</div></div>
   <div class="name">שם:<span></span></div>
@@ -394,7 +439,7 @@ table.plan th{font-weight:700;color:${MID};font-size:9.5pt}
 <div class="intro">
   <h2>איך לעבוד עם החוברת</h2>
   <ul>
-    <li>החוברת ברמה <b>קשה</b> מהמבחן הרגיל. אם הצלחתם כאן ב־70% — אתם במקום טוב.</li>
+    <li>בכל פרק: <b>7 השאלות הראשונות ברמת המבחן</b>, ו־<b>8 האחרונות קצת מעליה</b>. אין שאלות קלות מהמבחן. אם הצלחתם ב־75% מהפרק — אתם במקום טוב.</li>
     <li>במבחן האמיתי (במחשב, ב־Zoom) מותרים רק <b>שני דפי טיוטה ריקים</b>. תתרגלו גם כאן עם שני דפים בלבד — לכתוב קטן ומסודר.</li>
     <li>אפשר לפתור פרק אחד בכל פעם. לכל פרק יש <b>זמן מומלץ</b> — שימו טיימר ונסו לעמוד בו, כמו במבחן.</li>
     <li>סמנו את התשובות ב<b>דף הסימון</b> (אחרי השאלות) ולא בחוברת — כך אפשר לפתור שוב בעוד כמה שבועות.</li>
@@ -423,7 +468,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 await page.goto(pathToFileURL(htmlPath).href);
 await page.evaluate(() => document.fonts.ready);
-const pdfPath = path.join(outDir, 'חוברת תרגול פנמ״צ - רמה קשה.pdf');
+const pdfPath = path.join(outDir, 'חוברת תרגול פנמ״צ.pdf');
 await page.pdf({
   path: pdfPath, format: 'A4', printBackground: true, preferCSSPageSize: true,
   displayHeaderFooter: true, headerTemplate: '<span></span>',

@@ -108,10 +108,12 @@ function askable(r, C, items, cand) {
   return out;
 }
 
-function orderQ(r, depth = 0) {
+// level: 1 = רמת המבחן (4 פריטים), 2 = קצת מעל (5 פריטים, עד 5 רמזים); בלי level — כמו גרסה 3
+function orderQ(r, depth = 0, level) {
   const ctxId = r.pick(['row', 'row', 'shops', 'days']);
   const C = CTX[ctxId];
-  const n = ctxId === 'shops' ? 4 : r.pick([4, 4, 5]);
+  const n = level === 1 ? 4 : level === 2 ? 5 : ctxId === 'shops' ? 4 : r.pick([4, 4, 5]);
+  const maxClues = level === 2 ? 5 : 4;
   const pool = ctxId === 'row' ? PEOPLE : ctxId === 'shops' ? SHOPS : TESTS;
   const items = r.sample(pool, n);
   const sol = r.shuffle(items);
@@ -119,7 +121,7 @@ function orderQ(r, depth = 0) {
   let cand = all;
   const clues = [];
   let qs = [];
-  for (let g = 0; g < 40 && clues.length < 4; g++) {
+  for (let g = 0; g < 40 && clues.length < maxClues; g++) {
     const c = makeClue(r, C, items, sol);
     if (!c || clues.some((x) => x.t === c.t)) continue;
     const next = cand.filter(c.f);
@@ -127,7 +129,7 @@ function orderQ(r, depth = 0) {
     clues.push(c); cand = next;
     if (clues.length >= 2) { qs = askable(r, C, items, cand); if (qs.length) break; }
   }
-  if (!qs.length) return depth < 40 ? orderQ(r, depth + 1) : null;
+  if (!qs.length) return depth < 40 ? orderQ(r, depth + 1, level) : null;
   const order = ctxId === 'days' ? sol.map((x, i) => `${DAYS[i]}: ${x}`).join(', ') : sol.map(C.name).join(', ');
   const solved = cand.length === 1 ? `הסידור (${ctxId === 'days' ? 'לפי הימים' : 'מימין לשמאל'}): ${order}.` : `יש ${cand.length} סידורים אפשריים, ובכולם התשובה זהה.`;
   const head = C.intro(n);
@@ -173,11 +175,13 @@ function orderQ(r, depth = 0) {
   return { prompt: `${head}\n${clues.map((x) => '• ' + x.t).join('\n')}\n${q.prompt}`, correct: q.correct, wrong, explain: `${solved} התשובה: ${q.correct}.` };
 }
 
-export function logicQuestion(seed, sub) {
+export function logicQuestion(seed, sub, level) {
   const r = makeRng(seed);
   const picked = r.pick(SUBS);
   const s = sub && SUBS.includes(sub) ? sub : picked;
   // התאמה ו"בהכרח נכון" — מהגרסאות הקודמות (כבר ברמת המבחן)
+  // רמה 3 (מאתגר) = שאלות הגרסה הקשה: 6 אנשים, טבלה של 4 × 2 תכונות
+  if (level === 3) return { ...logicV2(seed, s), v: 3 };
   if (s === 'match') {
     const q = logicV1(seed, 'match');
     // ניסוח טבעי יותר: "לכל אחד מהחברים — ורד, דנה ואבי — יש…" (במקום "לורד, דנה, אבי יש…")
@@ -185,8 +189,8 @@ export function logicQuestion(seed, sub) {
     return { ...q, prompt, v: 3 };
   }
   if (s === 'must') return { ...logicV2(seed, 'must'), v: 3 };
-  let q = orderQ(r);
-  for (let k = 1; !q && k < 20; k++) q = orderQ(makeRng(seed + k * 7919));
+  let q = orderQ(r, 0, level);
+  for (let k = 1; !q && k < 20; k++) q = orderQ(makeRng(seed + k * 7919), 0, level);
   const { options, answer } = withDistractors(r, q.correct, q.wrong, String);
   return { topic: 'logic', sub: s, seed, kind: 'text', v: 3, prompt: q.prompt, options, answer, explain: q.explain };
 }

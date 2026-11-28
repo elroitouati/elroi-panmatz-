@@ -150,11 +150,26 @@ const T = {
   ],
 };
 
-export function seriesQuestion(seed, sub) {
+// רמה 1 = רמת המבחן (כמו בדוגמאות של תיל): חוק אחד פשוט, שני מספרים להשלים.
+const S1 = {
+  add: [(r) => { const a = r.int(1, 30), d = r.pick([2, 3, 4, 5, 6, 7, 8, 9, -3, -4, -5]); const s = Array.from({ length: 8 }, (_, i) => a + (d < 0 ? 60 : 0) + d * i); return { full: s, explain: `בכל צעד ${d > 0 ? 'מוסיפים' : 'מחסירים'} ${Math.abs(d)}.` }; }],
+  mul: [(r) => { const a = r.int(1, 5), m = r.pick([2, 3]); const s = Array.from({ length: 7 }, (_, i) => a * m ** i); return { full: s, explain: `כל מספר פי ${m} מהקודם.` }; }],
+  alt: [(r) => { const a = r.int(1, 10), b = r.int(10, 30), da = r.int(2, 6), db = r.int(2, 6); const s = []; for (let i = 0; i < 5; i++) { s.push(a + da * i); s.push(b + db * i); } return { full: s, explain: `שתי סדרות לסירוגין: במקומות האי־זוגיים ‎+${da}, ובזוגיים ‎+${db}.` }; }],
+  fib: [(r) => { const s = [r.pick([1, 1, 2]), r.pick([1, 2, 3])]; while (s.length < 8) s.push(s[s.length - 1] + s[s.length - 2]); return { full: s, explain: 'כל מספר הוא סכום שני המספרים שלפניו.' }; }],
+  diff2: [(r) => { const a = r.int(1, 10), d = r.int(1, 3); const s = [a]; for (let i = 0; i < 7; i++) s.push(s[i] + d + i); return { full: s, explain: `ההפרשים גדלים ב־1 בכל צעד: ${d}, ${d + 1}, ${d + 2}…` }; }],
+  powers: [(r) => { const st = r.int(1, 4); const s = Array.from({ length: 7 }, (_, i) => (st + i) ** 2); return { full: s, explain: `ריבועים של מספרים עוקבים: ${st}², ${st + 1}², ${st + 2}²…` }; }],
+  mixed: [(r) => { const a = r.int(1, 10), p = r.int(2, 6), q = r.int(1, p - 1); const s = [a]; for (let i = 0; i < 7; i++) s.push(i % 2 === 0 ? s[i] + p : s[i] - q); return { full: s, explain: `לסירוגין: ‎+${p} ואז ‎−${q}.` }; }],
+};
+// רמה 2 = קצת מעל המבחן: התבניות הפשוטות יותר מתוך הרמה הקשה
+const L2 = { add: [0, 1], mul: [0, 1], alt: [0, 1], fib: [0, 2], diff2: [0, 2], powers: [0, 1], mixed: [0, 1] };
+
+// level: 1 = רמת המבחן, 2 = קצת מעל, 3 (או בלי) = מאתגר — כמו הגרסה הקודמת בדיוק
+export function seriesQuestion(seed, sub, level = 3) {
   const r = makeRng(seed);
   const picked = r.pick(SUBS);
   const s = sub && SUBS.includes(sub) ? sub : picked;
-  const tmpl = r.pick(T[s]);
+  const pool = level === 1 ? S1[s] : level === 2 ? L2[s].map((i) => T[s][i]) : T[s];
+  const tmpl = r.pick(pool);
   const b = tmpl(r);
   const full = b.full;
   const n = full.length;

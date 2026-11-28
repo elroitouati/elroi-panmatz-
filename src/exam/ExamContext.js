@@ -195,6 +195,7 @@ export function ExamProvider({ children }) {
         ...s.attempts,
         ...items.filter((it) => it.chosen != null).map((it) => ({
           t: now, d: day, mode, topic: it.topic, sub: it.sub, seed: it.seed, ref: it.ref || null,
+          lv: it.lv || (it.qid && /:L(\d)$/.test(it.qid) ? Number(/:L(\d)$/.exec(it.qid)[1]) : null),
           ok: !!it.ok, ms: Math.round(it.ms || 0), changes: it.changes || 0, firstOk: it.firstOk ?? null, sid: id,
         })),
       ]);

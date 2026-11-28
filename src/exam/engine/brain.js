@@ -43,7 +43,9 @@ export function statsFor(attempts, topic, sub) {
   let w = 0, wc = 0;
   for (let i = n - 1, k = 0; i >= 0; i--, k++) {
     const weight = DECAY ** k * (EXAM_MODES.has(list[i].mode) ? 1.5 : 1);
-    w += weight;
+    // טעות ברמה גבוהה מהמבחן שוקלת פחות (2 = ¾, 3 = ½) — היא לא טעות "ברמת המבחן"
+    const lvW = list[i].ok ? 1 : list[i].lv === 3 ? 0.5 : list[i].lv === 2 ? 0.75 : 1;
+    w += weight * lvW;
     if (list[i].ok) wc += weight;
   }
   // ההנחה ההתחלתית (25% = ניחוש) חזקה כשיש מעט שאלות, ונחלשת כשמצטברים נתונים:
@@ -80,7 +82,7 @@ export function topicTable(attempts) {
   return TOPICS.map((t) => {
     const stats = statsFor(attempts, t.id);
     const st = strengthOf(attempts, t.id);
-    return { ...t, stats: { ...stats, ...st }, subs: t.subs.map(([id, name]) => ({ id, name, stats: statsFor(attempts, t.id, id) })) };
+    return { ...t, stats: { ...stats, ...st, level: levelFor(attempts, t.id) }, subs: t.subs.map(([id, name]) => ({ id, name, stats: statsFor(attempts, t.id, id) })) };
   });
 }
 
@@ -172,6 +174,30 @@ function interleave(groups) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+//  רמה מסתגלת לכל נושא (כמו מדרגות): מתחילים ברמת המבחן (1). אחרי 8 שאלות ברמה
+//  הנוכחית — 75% ומעלה עולים רמה, 40% ומטה יורדים. 3 טעויות ברצף ברמה הנוכחית —
+//  יורדים מיד. אף פעם לא מתחת לרמת המבחן, ולא מעל 3 ("מאתגר").
+//  נספרות רק שאלות שנשאלו ברמה (lv) — שאלות ישנות בלי רמה לא משפיעות.
+// ---------------------------------------------------------------------------
+export const LEVEL_UP = 0.75, LEVEL_DOWN = 0.4, LEVEL_WIN = 8;
+export const LEVEL_NAMES = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
+export function levelFor(attempts, topicId) {
+  let level = 1, win = [];
+  for (const a of attempts) {
+    if (a.topic !== topicId || !a.lv || a.lv !== level || a.mode === 'lesson') continue;
+    win.push(!!a.ok);
+    if (win.length > LEVEL_WIN) win.shift();
+    const last3 = win.slice(-3);
+    if (last3.length === 3 && last3.every((x) => !x) && level > 1) { level--; win = []; continue; }
+    if (win.length >= LEVEL_WIN) {
+      const acc = win.filter(Boolean).length / win.length;
+      if (acc >= LEVEL_UP && level < 3) { level++; win = []; } else if (acc <= LEVEL_DOWN && level > 1) { level--; win = []; }
+    }
+  }
+  return { level, n: win.length, acc: win.length ? win.filter(Boolean).length / win.length : null };
+}
+
 export function buildDaily(state, day, count) {
   const r = makeRng(seedFrom('daily', day));
   const pr = TOPICS.map((t) => ({ t, p: topicPriority(state.attempts, t, day) })).sort((a, b) => b.p - a.p);
@@ -179,7 +205,8 @@ export function buildDaily(state, day, count) {
   const total = chosen.reduce((s, x) => s + x.p, 0);
   const groups = chosen.map(({ t, p }, gi) => {
     const k = Math.max(2, Math.round((p / total) * count));
-    return Array.from({ length: k }, (_, i) => ({ topic: t.id, sub: pickSub(state.attempts, t.id, r), seed: seedFrom('d', day, t.id, i, gi) }));
+    const lv = levelFor(state.attempts, t.id).level;
+    return Array.from({ length: k }, (_, i) => ({ topic: t.id, sub: pickSub(state.attempts, t.id, r), seed: seedFrom('d', day, t.id, i, gi), lv }));
   });
   let items = interleave(groups);
   if (items.length > count) items = items.slice(0, count);
@@ -188,8 +215,9 @@ export function buildDaily(state, day, count) {
 
 export function buildTopic(state, topic, sub, count = 10, salt = '') {
   const r = makeRng(seedFrom('topic', topic, sub || '', salt));
+  const lv = levelFor(state.attempts, topic).level;
   return Array.from({ length: count }, (_, i) => ({
-    topic, sub: sub || pickSub(state.attempts, topic, r), seed: seedFrom('t', topic, sub || '', salt, i),
+    topic, sub: sub || pickSub(state.attempts, topic, r), seed: seedFrom('t', topic, sub || '', salt, i), lv,
   }));
 }
 
@@ -517,11 +545,11 @@ export function statusReport(state, today) {
   L.push(`${examCountdown(state, today).replace(/[⁦-⁩]/g, '')}`);
   L.push(`מוכנות: ${pct(p.now)} (קצב מצפה ל־${pct(p.expected)}) · ${A.length} שאלות${conf.solid ? '' : ' · הערכה ראשונית'}`);
   L.push('');
-  L.push('נושא | חוזק | שאלות | דיוק ב־20 אחרונות | זמן ממוצע לתשובה נכונה / יעד');
+  L.push('נושא | רמה | חוזק | שאלות | דיוק ב־20 אחרונות | זמן ממוצע לתשובה נכונה / יעד');
   for (const t of TOPICS) {
     const s = statsFor(A, t.id);
     const st = strengthOf(A, t.id);
-    L.push(`${t.name} | ${pct(st.strength)} | ${s.n} | ${s.n ? pct(s.recentAcc) : '—'} | ${s.avgMs ? Math.round(s.avgMs / 1000) + 'ש׳' : '—'} / ${Math.round(s.budget / 1000)}ש׳`);
+    L.push(`${t.name} | ${LEVEL_NAMES[levelFor(A, t.id).level]} | ${pct(st.strength)} | ${s.n} | ${s.n ? pct(s.recentAcc) : '—'} | ${s.avgMs ? Math.round(s.avgMs / 1000) + 'ש׳' : '—'} / ${Math.round(s.budget / 1000)}ש׳`);
     const subs = t.subs.map(([id, name]) => ({ name, s: statsFor(A, t.id, id) })).filter((x) => x.s.n);
     if (subs.length) L.push('   ' + subs.map((x) => `${x.name} ${x.s.n}ש׳/${pct(x.s.recentAcc)}`).join(' · ').replace(/ש׳\//g, ' שאלות, '));
   }

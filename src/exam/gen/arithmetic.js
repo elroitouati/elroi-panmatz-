@@ -182,11 +182,15 @@ const T = {
   ],
 };
 
-export function arithmeticQuestion(seed, sub) {
+// רמה 2 = קצת מעל המבחן: בעיות של שני שלבים (בלי הקשות ביותר)
+const L2 = { fractions: [0, 1], percent: [0, 1, 3], ratio: [1, 2], motion: [0, 3], work: [0, 1], average: [0, 1, 2] };
+
+// level: 2 = קצת מעל המבחן, 3 (או בלי) = מאתגר. רמה 1 (המבחן) — במחולל הראשון (index.js).
+export function arithmeticQuestion(seed, sub, level = 3) {
   const r = makeRng(seed);
   const picked = r.pick(SUBS);
   const s = sub && SUBS.includes(sub) ? sub : picked;
-  const q = r.pick(T[s])(r);
+  const q = r.pick(level === 2 ? L2[s].map((i) => T[s][i]) : T[s])(r);
   let options, answer;
   if (q.str) {
     ({ options, answer } = withDistractors(r, q.ans, q.d, String));

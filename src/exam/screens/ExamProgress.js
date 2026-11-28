@@ -7,7 +7,7 @@ import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
 import { useX, Bar, Tile, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
-import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport } from '../engine/brain';
+import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES } from '../engine/brain';
 import { dir } from '../../design/rtl';
 
 // ============================================================================
@@ -71,7 +71,7 @@ export default function ExamProgress({ navigation }) {
             <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim }}>יעד: {Math.round(TARGET * 100)}% עד {fmtDay(state.settings.examDate)}</Text>
           </View>
           <Text style={{ fontFamily: font.r, fontSize: 13.5, lineHeight: 19, color: ON_FLOW.dim, textAlign: dir.start, marginTop: 10 }}>
-            המדד מחושב על שאלות קשות מהמבחן. סוג שאלה שעוד לא תרגלת נחשב כניחוש, וסימולציות ובדיקות שבועיות שוקלות יותר.
+            הרמה בכל נושא מסתגלת אליך: מתחילים ברמת המבחן, ומי שמצליח עולה רמה. סוג שאלה שעוד לא תרגלת נחשב כניחוש, וסימולציות ובדיקות שבועיות שוקלות יותר.
           </Text>
         </Flow>
       </Reveal>
@@ -104,7 +104,7 @@ export default function ExamProgress({ navigation }) {
               <Bar value={tp.stats.n ? tp.stats.strength : 0} color={tp.stats.strength >= 0.85 ? c.ok : c.deep} />
               {tp.stats.n ? (
                 <Text style={[t.sub, { fontSize: 14, marginTop: 6 }]}>
-                  {`${tp.stats.n} שאלות · ${tp.stats.covered} מתוך ${tp.stats.subsTotal} סוגים תורגלו`}
+                  {`${LEVEL_NAMES[tp.stats.level.level]} · ${tp.stats.n} שאלות · ${tp.stats.covered} מתוך ${tp.stats.subsTotal} סוגים`}
                 </Text>
               ) : null}
             </Press>

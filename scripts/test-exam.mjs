@@ -68,11 +68,16 @@ ok(makeQuestion({ topic: 'vocab', sub: null, seed: 5, ref: WORDS[10].id }).wordI
 // ---- גרסה 1 (שאלות ישנות שנשמרו) ממשיכה להיבנות בדיוק כמו קודם ----
 ok(makeQuestion({ topic: 'series', sub: 'add', seed: 5, qid: 'series:add:5:' }).v === 1, 'qid ישן → מחולל v1');
 ok(makeQuestion({ topic: 'series', sub: 'add', seed: 5, qid: 'series:add:5::v2' }).v === 2, 'qid חדש → מחולל v2');
-ok(makeQuestion({ topic: 'series', sub: 'add', seed: 5 }).v === 3, 'שאלה חדשה → v3');
+ok(makeQuestion({ topic: 'series', sub: 'add', seed: 5 }).v === 4, 'שאלה חדשה → v4');
+ok(makeQuestion({ topic: 'series', sub: 'add', seed: 5 }).lv === 1, 'ברירת מחדל: רמת המבחן');
+ok(makeQuestion({ topic: 'series', sub: 'add', seed: 5, qid: 'series:add:5::v4:L3' }).lv === 3, 'רמה נקראת מה־qid');
 ok(makeQuestion({ topic: 'logic', sub: 'order', seed: 5, qid: 'logic:order:5::v2' }).v === 2, 'qid v2 → היגיון v2 (שאלה קשה ישנה נשמרת כמו שהייתה)');
 ok(makeQuestion({ topic: 'logic', sub: 'order', seed: 5, v: 2 }).prompt.startsWith('6 חברים'), 'היגיון v2 = 6 אנשים');
 ok(makeQuestion({ topic: 'series', sub: 'add', seed: 5, v: 1 }).id === 'series:add:5:', 'מזהה v1 לא השתנה');
-ok(/:v3$/.test(makeQuestion({ topic: 'logic', sub: 'order', seed: 5 }).id), 'מזהה v3 מסומן');
+ok(/:v4:L1$/.test(makeQuestion({ topic: 'logic', sub: 'order', seed: 5 }).id), 'מזהה v4 עם רמה');
+ok(/:v4:L2$/.test(makeQuestion({ topic: 'logic', sub: 'order', seed: 5, lv: 2 }).id), 'מזהה רמה 2');
+ok(makeQuestion({ topic: 'logic', sub: 'order', seed: 5, lv: 3 }).prompt.startsWith('6 חברים'), 'רמה 3 = היגיון קשה');
+ok(makeQuestion({ topic: 'logic', sub: 'order', seed: 5, lv: 2 }).prompt.includes('5 '), 'רמה 2 = 5 פריטים');
 // היגיון v3 ברמת המבחן: 4–5 פריטים ולכל היותר 5 רמזים
 {
   let big = 0;
@@ -109,12 +114,12 @@ for (let s = 1; s < 200; s++) {
 const U = (a, b) => JSON.stringify([...new Set([...a, ...b])].sort((x, y) => x - y));
 const X = (a, b) => JSON.stringify([...a, ...b].filter((x) => !(a.includes(x) && b.includes(x))).sort((x, y) => x - y));
 for (let s = 1; s < 200; s++) {
-  const q = makeQuestion({ topic: 'figures', sub: 'union', seed: s });
+  const q = makeQuestion({ topic: 'figures', sub: 'union', seed: s, lv: 3 });
   const m = q.matrix, c = JSON.stringify(q.options[q.answer].s);
   const row = U(m[6].s, m[7].s) === c && U(m[0].s, m[1].s) === JSON.stringify(m[2].s);
   const col = U(m[2].s, m[5].s) === c && U(m[0].s, m[3].s) === JSON.stringify(m[6].s);
   ok(q.ltr && (row || col), `figures v2 union ${s}`);
-  const z = makeQuestion({ topic: 'figures', sub: 'xor', seed: s });
+  const z = makeQuestion({ topic: 'figures', sub: 'xor', seed: s, lv: 3 });
   const n = z.matrix, d = JSON.stringify(z.options[z.answer].s);
   ok((X(n[6].s, n[7].s) === d && X(n[0].s, n[1].s) === JSON.stringify(n[2].s)) || (X(n[2].s, n[5].s) === d && X(n[0].s, n[3].s) === JSON.stringify(n[6].s)), `figures v2 xor ${s}`);
 }
@@ -263,6 +268,24 @@ ok(gram === 0, `logic grammar (${gram})`);
   const many = TOPICS.flatMap((t) => t.subs.flatMap(([sub]) => Array.from({ length: 40 }, () => ({ topic: t.id, sub, ok: true, ms: 5000, mode: 'daily', d: '2026-12-01' }))));
   ok(brain.readiness(many) > 0.85, `הכול נכון בכל הסוגים → מוכנות גבוהה (${brain.readiness(many).toFixed(2)})`);
   ok(brain.readinessConfidence(few).solid === false && brain.readinessConfidence(many).solid === true, 'ביטחון במדד');
+}
+
+// ---- רמה מסתגלת ----
+{
+  const mk = (n, ok, lv, topic = 'series') => Array.from({ length: n }, () => ({ topic, sub: 'add', ok, lv, mode: 'daily', ms: 20000, d: '2026-11-28' }));
+  ok(brain.levelFor([], 'series').level === 1, 'מתחילים ברמת המבחן');
+  ok(brain.levelFor(mk(8, true, 1), 'series').level === 2, '8 נכונות ברמה 1 → רמה 2');
+  ok(brain.levelFor([...mk(8, true, 1), ...mk(8, true, 2)], 'series').level === 3, 'שוב 8 נכונות → רמה 3');
+  ok(brain.levelFor([...mk(8, true, 1), ...mk(8, true, 2), ...mk(8, true, 3)], 'series').level === 3, 'לא מעל 3');
+  ok(brain.levelFor([...mk(8, true, 1), ...mk(3, false, 2)], 'series').level === 1, '3 טעויות ברצף → יורדים רמה');
+  ok(brain.levelFor(mk(20, false, 1), 'series').level === 1, 'לא מתחת לרמת המבחן');
+  ok(brain.levelFor(mk(20, true, null), 'series').level === 1, 'שאלות ישנות בלי רמה לא משפיעות');
+  ok(brain.levelFor(mk(8, true, 1, 'logic'), 'series').level === 1, 'כל נושא בנפרד');
+  const S = { ...base, attempts: mk(8, true, 1) };
+  ok(brain.buildDaily(S, '2026-11-29', 18).filter((x) => x.topic === 'series').every((x) => x.lv === 2), 'תרגול יומי בונה שאלות ברמה של הנושא');
+  ok(brain.buildWeekly('2026-11-29').every((x) => !x.lv), 'בדיקה שבועית — רמת המבחן');
+  const hardMiss = brain.statsFor(mk(10, false, 3), 'series').mastery, examMiss = brain.statsFor(mk(10, false, 1), 'series').mastery;
+  ok(hardMiss > examMiss, 'טעות ברמה גבוהה שוקלת פחות');
 }
 
 // ---- דוח מצב ----

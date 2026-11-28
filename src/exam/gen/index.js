@@ -20,7 +20,7 @@ import { technicalQuestion as technical1 } from './v1/technical';
 import { vocabQuestion } from './vocab';
 import { analogiesQuestion } from './analogies';
 
-export const GEN_VERSION = 3;
+export const GEN_VERSION = 4;
 
 const GEN = {
   3: null, // = גרסה 2, חוץ מהיגיון ברמת המבחן (למטה)
@@ -48,21 +48,56 @@ const GEN = {
 // גרסה 3: שאלות ההיגיון ירדו לרמת המבחן של תיל (4–5 פריטים, 2–4 רמזים). שאר הנושאים — כמו גרסה 2.
 GEN[3] = { ...GEN[2], logic: (s, sub) => logicQuestion(s, sub) };
 
+// במחולל הראשון חלק מהמסיחים יצאו עם הרבה ספרות אחרי הנקודה (13.3333…) — מעגלים לספרה אחת
+function tidy(q) {
+  const options = q.options.map((o) => (typeof o === 'string' ? o.replace(/\d+\.\d{2,}/g, (m) => String(Math.round(Number(m) * 10) / 10)) : o));
+  return new Set(options).size === options.length ? { ...q, options } : q;
+}
+
+// גרסה 4: רמה מסתגלת לכל נושא (lv). 1 = רמת המבחן, 2 = קצת מעל, 3 = מאתגר.
+// אף פעם לא מתחת לרמת המבחן. רמה 1 בנויה ברובה על המחוללים הראשונים (שתואמים לדוגמאות של תיל).
+GEN[4] = {
+  vocab: (s, sub, ref, lv) => vocabQuestion(s, sub, ref, lv >= 2),
+  analogies: (s, sub, ref) => analogiesQuestion(s, sub, ref),
+  series: (s, sub, ref, lv) => seriesQuestion(s, sub, lv),
+  arithmetic: (s, sub, ref, lv) => (lv === 1 ? arithmetic1(s, sub) : arithmeticQuestion(s, sub, lv)),
+  figures: (s, sub, ref, lv) => {
+    if (lv === 3) return figuresQuestion(s, sub);
+    // רמה 2: חיבור/ביטול — בגרסה הקשה (שורה או טור); שאר החוקים — כמו במבחן.
+    // תת־הנושא נקבע קודם (גם כשלא נבחר מראש), כדי שהשחזור ייתן בדיוק אותה שאלה.
+    const q1 = figures1(s, sub);
+    return lv === 2 && (q1.sub === 'union' || q1.sub === 'xor') ? figuresQuestion(s, q1.sub) : q1;
+  },
+  logic: (s, sub, ref, lv) => logicQuestion(s, sub, lv),
+  technical: (s, sub, ref, lv) => (lv === 1 ? tidy(technical1(s, sub, ref)) : technicalQuestion(s, sub, ref)),
+  charts: (s, sub, ref, lv) => (lv === 1 ? charts1(s, sub) : chartsQuestion(s, sub)),
+};
+export const LEVELS = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
+
 // גרסת השאלה: מפורשת (v), או לפי המזהה השמור (‎:vN‎ בסוף; בלי סיומת = גרסה 1), או החדשה
 export function versionOf(it) {
   if (it.v) return it.v;
-  if (it.qid) { const m = /:v(\d+)$/.exec(it.qid); return m ? Number(m[1]) : 1; }
+  if (it.qid) { const m = /:v(\d+)(?::L\d)?$/.exec(it.qid); return m ? Number(m[1]) : 1; }
   return GEN_VERSION;
 }
 
 // ref = מזהה פריט קבוע (מילה / אנלוגיה / שאלה טכנית) כשרוצים בדיוק אותו פריט
+// רמת השאלה (גרסה 4): מפורשת (lv) או מהמזהה השמור (‎:L2‎ בסוף)
+export function levelOf(it) {
+  if (it.lv) return it.lv;
+  const m = it.qid && /:L(\d)$/.exec(it.qid);
+  return m ? Number(m[1]) : 1;
+}
+
 export function makeQuestion(it) {
   const { topic, sub, seed, ref } = it;
   const v = versionOf(it);
-  const q = GEN[v][topic](seed >>> 0, sub, ref);
+  const lv = v >= 4 ? Math.min(3, Math.max(1, levelOf(it))) : null;
+  const q = GEN[v][topic](seed >>> 0, sub, ref, lv);
   q.ref = ref || q.wordId || q.itemId || null;
   q.v = v;
   // המזהה נבנה מהערכים שנבחרו בפועל — זהה בין יצירה ראשונה לשחזור
-  q.id = `${topic}:${q.sub}:${seed >>> 0}:${q.ref || ''}${v >= 2 ? `:v${v}` : ''}`;
+  q.lv = lv;
+  q.id = `${topic}:${q.sub}:${seed >>> 0}:${q.ref || ''}${v >= 2 ? `:v${v}` : ''}${lv ? `:L${lv}` : ''}`;
   return q;
 }
