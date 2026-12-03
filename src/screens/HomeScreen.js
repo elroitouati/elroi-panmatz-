@@ -20,7 +20,7 @@ import { useApp } from '../context/AppContext';
 import { currentStageIndex, stageCountdown } from '../utils/stages';
 import { todayKey, HEB_WEEKDAYS_FULL, HEB_MONTHS } from '../utils/date';
 import { formatValue, unitLabel } from '../utils/fitness';
-import { currentStreak, rescuableMiss } from '../utils/journal';
+import { currentStreak, recentMiss, canMakeUp, savesLeft } from '../utils/journal';
 import RescueCard from '../components/RescueCard';
 import StreakPill from '../components/StreakPill';
 import Reveal from '../components/Reveal';
@@ -37,7 +37,7 @@ function todayOverline() {
 }
 
 export default function HomeScreen({ navigation }) {
-  const { state, markGoalToday, unmarkGoalToday, setDayWorkout, setDayMadeUp } = useApp();
+  const { state, markGoalToday, unmarkGoalToday, setDayWorkout, setDayMadeUp, setDaySaved } = useApp();
   const [editDay, setEditDay] = useState(null);
   if (!state) return null;
 
@@ -51,7 +51,8 @@ export default function HomeScreen({ navigation }) {
   const doneCount = todays.filter((g) => todayLog?.goals?.[g.id]?.done).length;
   const streak = currentStreak(state.goals, state.weekPlan, state.logs, state.startedAt);
   // פספוס מהימים האחרונים שעוד אפשר להציל
-  const missKey = rescuableMiss(state.goals, state.weekPlan, state.logs, state.startedAt);
+  // (עד 3 ימים — השלמה או הצלת רצף; עד שבוע — הצלת רצף בלבד)
+  const missKey = recentMiss(state.goals, state.weekPlan, state.logs, state.startedAt);
 
   const countdownBig = countdown.hasDate && /^\d+$/.test(countdown.big)
     ? `${ltr(countdown.big)} ימים`
@@ -71,7 +72,8 @@ export default function HomeScreen({ navigation }) {
     >
       {/* ---- מה יש היום, לפי התוכנית השבועית ---- */}
       {missKey ? (
-        <RescueCard missKey={missKey} plan={state.weekPlan} onRescue={(k) => setDayMadeUp(k, true)} />
+        <RescueCard missKey={missKey} plan={state.weekPlan} onRescue={(k) => setDayMadeUp(k, true)}
+          canMakeUp={canMakeUp(missKey)} savesLeft={savesLeft(state.logs, missKey)} onSave={(k) => setDaySaved(k, true)} />
       ) : null}
 
       <Reveal index={0} follow>

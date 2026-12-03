@@ -11,7 +11,7 @@ import { haptic } from '../design/haptics';
 import { keyToDate, HEB_WEEKDAYS_FULL, HEB_MONTHS } from '../utils/date';
 import { WORKOUTS, workoutFor } from '../utils/weekPlan';
 import { formatValue, unitLabel } from '../utils/fitness';
-import { canMakeUp, MAKEUP_WINDOW } from '../utils/journal';
+import { canMakeUp, MAKEUP_WINDOW, canSave, savesLeft, STREAK_SAVES } from '../utils/journal';
 
 // ============================================================================
 //  פירוט יום: מה היה מתוכנן, מה בוצע בפועל, ופעולה אחת ראשית.
@@ -23,6 +23,7 @@ const STATUS = {
   madeup: { label: 'הושלם — הרצף נשמר', color: colors.gold, bg: colors.goldSoft, icon: 'refresh-circle' },
   missed: { label: 'פספוס', color: colors.red, bg: colors.redSoft, icon: 'close-circle' },
   excused: { label: 'יום מוצדק', color: colors.ink2, bg: colors.bgDeep, icon: 'bandage' },
+  saved: { label: 'הצלת רצף — הרצף נשמר', color: colors.gold, bg: colors.goldSoft, icon: 'shield-checkmark' },
   today: { label: 'היום', color: colors.ink, bg: colors.bgDeep, icon: 'time' },
   future: { label: 'עוד לא הגיע', color: colors.ink2, bg: colors.bgDeep, icon: 'calendar' },
   rest: { label: 'מנוחה', color: colors.ink2, bg: colors.bgDeep, icon: 'moon' },
@@ -36,7 +37,7 @@ const EXAM_STATUS = {
 const EXAM_BLUE = '#9DBCE6';
 const MODE = { weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', diagnostic: 'אבחון פתיחה', daily: 'תרגול מעורב', errors: 'חזרה על טעויות', topic: 'תרגול נושא' };
 
-export default function DaySheet({ target, state, exam, onClose, onSetTrained, onSetExcused, onSetMadeUp, onExamExcused }) {
+export default function DaySheet({ target, state, exam, onClose, onSetTrained, onSetExcused, onSetMadeUp, onSetSaved, onExamExcused }) {
   const last = useRef(target);
   if (target) last.current = target;
   const t = last.current;
@@ -54,6 +55,9 @@ export default function DaySheet({ target, state, exam, onClose, onSetTrained, o
   const missed = t.status === 'missed';
   const makeUpOpen = missed && canMakeUp(t.key);
   const madeUpOn = madeUp && log.madeUp ? keyToDate(log.madeUp) : null;
+  const saved = t.status === 'saved';
+  const saveOpen = missed && canSave(t.key);
+  const left = savesLeft(state.logs, t.key);
 
   const goalsDone = Object.entries(log?.goals || {})
     .filter(([, v]) => v?.done)
@@ -158,12 +162,28 @@ export default function DaySheet({ target, state, exam, onClose, onSetTrained, o
               <Button label="ביטול ההשלמה" variant="plain" onPress={() => { onSetMadeUp(t.key, false); onClose(); }} />
             </>
           ) : null}
+          {saveOpen && onSetSaved ? (
+            <Button
+              label={left > 0 ? `הצלת רצף · נשארו ${ltr(left)}/${ltr(STREAK_SAVES)} החודש` : `ניצלת את ${ltr(STREAK_SAVES)} הצלות הרצף של החודש`}
+              icon="shield-checkmark-outline"
+              variant="secondary"
+              disabled={left <= 0}
+              onPress={() => { if (left <= 0) return; haptic.success(); onSetSaved(t.key, true); onClose(); }}
+              accessibilityHint="הפספוס לא נספר כאימון, אבל הרצף לא נשבר"
+            />
+          ) : null}
+          {saved && onSetSaved ? (
+            <>
+              <Text style={[text.sub, styles.center]}>השתמשת כאן בהצלת רצף — הרצף נשמר.</Text>
+              <Button label="ביטול הצלת הרצף" variant="plain" onPress={() => { onSetSaved(t.key, false); onClose(); }} />
+            </>
+          ) : null}
           {missed && !makeUpOpen ? (
             <Text style={[text.caption, styles.center]}>
               אפשר להשלים פספוס עד {ltr(MAKEUP_WINDOW)} ימים אחריו.
             </Text>
           ) : null}
-          {!trained && !madeUp ? (
+          {!trained && !madeUp && !saved ? (
             <Button
               label={excused ? 'ביטול יום מוצדק' : 'יום מוצדק (מחלה / חופש)'}
               icon={excused ? undefined : 'bandage-outline'}

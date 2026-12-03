@@ -18,7 +18,7 @@ import { haptic } from '../design/haptics';
 import { useApp } from '../context/AppContext';
 import { buildMonthGrid, keyToDate, todayKey, monthLabel, HEB_WEEKDAYS_SHORT } from '../utils/date';
 import { WORKOUTS, workoutFor } from '../utils/weekPlan';
-import { dayStatus, currentStreak, bestStreak, rangeStats } from '../utils/journal';
+import { dayStatus, currentStreak, bestStreak, rangeStats, STREAK_SAVES } from '../utils/journal';
 
 // ============================================================================
 //  הלוח שלי — התוכנית מול הביצוע.
@@ -31,7 +31,7 @@ import { dayStatus, currentStreak, bestStreak, rangeStats } from '../utils/journ
 const plural = (n, one, many) => `${ltr(n)} ${n === 1 ? one : many}`;
 
 export default function CalendarScreen() {
-  const { state, setDayTrained, setDayExcused, setDayMadeUp } = useApp();
+  const { state, setDayTrained, setDayExcused, setDayMadeUp, setDaySaved } = useApp();
   const ex = useExam();
   const exam = ex?.state || null;
   const reduced = useReducedMotion();
@@ -115,7 +115,7 @@ export default function CalendarScreen() {
                       planIcon={type === 'rest' ? null : WORKOUTS[type].icon}
                       onPress={() => { haptic.selection(); setOpenDay({ key, status }); }}
                       label={`${d.getDate()} — ${WORKOUTS[type].label}, ${
-                        { done: 'בוצע', madeup: 'הושלם', missed: 'פספוס', excused: 'מוצדק', today: 'היום', future: 'עתידי', rest: 'מנוחה' }[status]
+                        { done: 'בוצע', madeup: 'הושלם', saved: 'רצף נשמר', missed: 'פספוס', excused: 'מוצדק', today: 'היום', future: 'עתידי', rest: 'מנוחה' }[status]
                       }`}
                     />
                   );
@@ -186,6 +186,14 @@ export default function CalendarScreen() {
               leading={<Ionicons name="refresh" size={20} color={colors.gold} />}
             />
           ) : null}
+          {m.saved ? (
+            <Row
+              title="הצלות רצף"
+              subtitle="פספוסים שהרצף שלהם נשמר — 3 בחודש"
+              value={`${ltr(m.saved)}/${ltr(STREAK_SAVES)}`}
+              leading={<Ionicons name="shield-checkmark-outline" size={20} color={colors.gold} />}
+            />
+          ) : null}
           {m.excused ? (
             <Row
               title="ימים מוצדקים"
@@ -205,6 +213,7 @@ export default function CalendarScreen() {
         onSetTrained={setDayTrained}
         onSetExcused={setDayExcused}
         onSetMadeUp={setDayMadeUp}
+        onSetSaved={setDaySaved}
       />
     </Screen>
   );

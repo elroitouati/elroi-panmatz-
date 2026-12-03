@@ -17,11 +17,17 @@ export function isDue(goals, plan, weekday) {
 
 export const MAKEUP_WINDOW = 3; // כמה ימים אחרי הפספוס עוד אפשר להשלים
 
-// 'done' | 'madeup' | 'excused' | 'missed' | 'today' | 'rest' | 'future'
+// הצלת רצף: פספוס שלא הושלם ולא מוצדק — אבל הרצף נשמר. 3 בכל חודש (לפי חודש הפספוס),
+// עד שבוע אחרי הפספוס. היום לא נספר כאימון (גם לא באחוז העמידה) — רק לא שובר את הרצף.
+export const STREAK_SAVES = 3;
+export const SAVE_WINDOW = 7;
+
+// 'done' | 'madeup' | 'excused' | 'saved' | 'missed' | 'today' | 'rest' | 'future'
 export function dayStatus({ goals, plan, log, key, today = todayKey(), startedAt }) {
   if (log?.trained) return 'done';
   if (log?.madeUp) return 'madeup';
   if (log?.excused) return 'excused';
+  if (log?.saved) return 'saved';
   const due = isDue(goals, plan, keyToDate(key).getDay());
   if (!due) return 'rest';
   if (key === today) return 'today';
@@ -64,7 +70,7 @@ export function bestStreak(goals, plan, logs, startedAt, today = todayKey()) {
 
 // סיכום לטווח ימים (חודש / שבוע): כמה בוצעו מתוך המחויבים, ופילוח לפי סוג
 export function rangeStats(keys, goals, plan, logs, startedAt, today = todayKey()) {
-  const s = { done: 0, due: 0, met: 0, excused: 0, madeUp: 0, strength: 0, run: 0 };
+  const s = { done: 0, due: 0, met: 0, excused: 0, madeUp: 0, saved: 0, strength: 0, run: 0 };
   keys.forEach((k) => {
     if (!k || k > today) return;
     const st = dayStatus({ goals, plan, log: logs[k], key: k, today, startedAt });
@@ -75,9 +81,11 @@ export function rangeStats(keys, goals, plan, logs, startedAt, today = todayKey(
       if (type === 'strength' || type === 'run') s[type] += 1;
     }
     if (st === 'excused') s.excused += 1;
+    if (st === 'saved') s.saved += 1;
     // היום נכנס לחישוב רק אם כבר בוצע — הוא עוד לא נגמר
     const kept = st === 'done' || st === 'madeup';
-    const counts = st === 'missed' || (kept && isDue(goals, plan, keyToDate(k).getDay()));
+    // יום שהרצף שלו ניצל — עדיין לא בוצע, ולכן נספר באחוז העמידה כמו פספוס
+    const counts = st === 'missed' || st === 'saved' || (kept && isDue(goals, plan, keyToDate(k).getDay()));
     if (counts) { s.due += 1; if (kept) s.met += 1; }
   });
   s.adherence = s.due === 0 ? 0 : Math.round((s.met / s.due) * 100);
@@ -125,6 +133,35 @@ export function canMakeUp(key, today = todayKey()) {
 export function rescuableMiss(goals, plan, logs, startedAt, today = todayKey()) {
   const cursor = keyToDate(today);
   for (let i = 1; i <= MAKEUP_WINDOW; i++) {
+    cursor.setDate(cursor.getDate() - 1);
+    const k = dayKey(cursor);
+    const st = dayStatus({ goals, plan, log: logs[k], key: k, today, startedAt });
+    if (st === 'missed') return k;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+//  הצלת רצף
+// ---------------------------------------------------------------------------
+export function savesUsed(logs, key) {
+  const month = key.slice(0, 7);
+  return Object.entries(logs || {}).filter(([k, l]) => k.startsWith(month) && l?.saved && !l.trained && !l.madeUp).length;
+}
+
+export function savesLeft(logs, key = todayKey()) {
+  return Math.max(0, STREAK_SAVES - savesUsed(logs, key));
+}
+
+export function canSave(key, today = todayKey()) {
+  const d = daysBetween(key, today);
+  return d >= 1 && d <= SAVE_WINDOW;
+}
+
+// הפספוס הקרוב ביותר בשבוע האחרון (שעוד אפשר להשלים או להציל), או null
+export function recentMiss(goals, plan, logs, startedAt, today = todayKey()) {
+  const cursor = keyToDate(today);
+  for (let i = 1; i <= SAVE_WINDOW; i++) {
     cursor.setDate(cursor.getDate() - 1);
     const k = dayKey(cursor);
     const st = dayStatus({ goals, plan, log: logs[k], key: k, today, startedAt });

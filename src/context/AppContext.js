@@ -360,6 +360,17 @@ export function AppProvider({ children }) {
     if (on) flash('הרצף ניצל');
   };
 
+  // הצלת רצף: הפספוס לא נספר כאימון, אבל לא שובר את הרצף (3 בחודש — נבדק במסך)
+  const setDaySaved = (dateKey, on) => {
+    setState((s) => {
+      const log = { ...(s.logs[dateKey] || { trained: false, goals: {} }) };
+      if (on) log.saved = todayKey();
+      else delete log.saved;
+      return { ...s, logs: { ...s.logs, [dateKey]: log } };
+    });
+    if (on) flash('הרצף נשמר');
+  };
+
   // היום שממנו סופרים פספוסים
   const setStartedAt = (dateKey) => {
     setState((s) => ({ ...s, startedAt: dateKey }));
@@ -437,6 +448,7 @@ export function AppProvider({ children }) {
     setDayTrained,
     setDayExcused,
     setDayMadeUp,
+    setDaySaved,
     setStartedAt,
     // פסיכוטכני
     markPsychToday,

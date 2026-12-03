@@ -196,6 +196,28 @@ console.log('--- השלמה ---');
   t('אחרי השלמה אין מה להציל', () => ok(J.rescuableMiss([], P, fixed, '2026-10-04', T) === null));
 }
 
+console.log('--- הצלת רצף ---');
+{
+  const P = ['strength', 'run', 'rest', 'strength', 'run', 'strength', 'run'];
+  const T = '2026-10-08'; // חמישי
+  const logs = { '2026-10-04': { trained: true }, '2026-10-07': { trained: true } }; // ב' פוספס
+  const saved = { ...logs, '2026-10-05': { saved: '2026-10-08' } };
+  t('הצלת רצף = saved', () => ok(J.dayStatus({ goals: [], plan: P, log: saved['2026-10-05'], key: '2026-10-05', today: T }) === 'saved'));
+  t('הצלה לא שוברת את הרצף ולא מוסיפה לו', () => ok(J.currentStreak([], P, saved, '2026-10-04', T) === 2, 'קיבלנו ' + J.currentStreak([], P, saved, '2026-10-04', T)));
+  t('הרצף הארוך ביותר לא נשבר בהצלה', () => ok(J.bestStreak([], P, saved, '2026-10-04', T) === 2));
+  t('הצלה לא נספרת כאימון באחוז העמידה', () => {
+    const s = J.rangeStats(J.weekKeys(T), [], P, saved, '2026-10-04', T);
+    ok(s.met === 2 && s.due === 3 && s.saved === 1, JSON.stringify(s));
+  });
+  t('3 הצלות בחודש', () => ok(J.savesLeft(saved, '2026-10-20') === 2 && J.savesLeft({}, '2026-10-20') === 3));
+  const three = { '2026-10-01': { saved: 'x' }, '2026-10-02': { saved: 'x' }, '2026-10-03': { saved: 'x' } };
+  t('אחרי 3 — לא נשארו', () => ok(J.savesLeft(three, '2026-10-25') === 0));
+  t('חודש חדש — 3 מחדש', () => ok(J.savesLeft(three, '2026-11-02') === 3));
+  t('אפשר להציל עד שבוע אחורה', () => ok(J.canSave('2026-10-01', T) && !J.canSave('2026-09-30', T) && !J.canSave(T, T)));
+  t('פספוס אחרון בשבוע = שני', () => ok(J.recentMiss([], P, logs, '2026-10-04', T) === '2026-10-05'));
+  t('אחרי הצלה אין פספוס', () => ok(J.recentMiss([], P, saved, '2026-10-04', T) === null));
+}
+
 console.log('\n' + pass + ' עברו, ' + fail + ' נכשלו');
 return fail === 0;
 }

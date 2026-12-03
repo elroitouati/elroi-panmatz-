@@ -34,7 +34,7 @@ export default function DayCell({ day, status, isToday, planIcon, onPress, label
     d.value = withTiming(t, { duration: duration.toggle, easing: ease.out, ...keep });
   }, [done, reduced]);
 
-  const madeup = status === 'madeup';
+  const madeup = status === 'madeup' || status === 'saved'; // הצלת רצף — אותו טבעת זהב כמו השלמה
   const ring = status === 'missed' ? colors.red : madeup ? colors.gold : isToday ? colors.ink : status === 'excused' ? colors.ink3 : 'transparent';
   const rest = status === 'rest' || status === 'future';
   const fallbackFill = status === 'excused' ? colors.bgDeep : 'rgba(0,0,0,0)';

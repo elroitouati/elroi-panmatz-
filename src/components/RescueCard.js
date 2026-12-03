@@ -7,6 +7,7 @@ import { colors, radius, space, ease, keep } from '../design/tokens';
 import { text } from '../design/typography';
 import { haptic } from '../design/haptics';
 import { keyToDate, HEB_WEEKDAYS_FULL } from '../utils/date';
+import { STREAK_SAVES } from '../utils/journal';
 import { WORKOUTS, workoutFor } from '../utils/weekPlan';
 
 // ============================================================================
@@ -29,7 +30,7 @@ function exitOut(reduced) {
   };
 }
 
-export default function RescueCard({ missKey, plan, onRescue }) {
+export default function RescueCard({ missKey, plan, onRescue, canMakeUp = true, savesLeft = 0, onSave }) {
   const reduced = useReducedMotion();
   const d = keyToDate(missKey);
   const w = WORKOUTS[workoutFor(plan, d.getDay())];
@@ -43,16 +44,30 @@ export default function RescueCard({ missKey, plan, onRescue }) {
         <View style={styles.texts}>
           <Text style={text.headlineStrong}>הצל את הרצף</Text>
           <Text style={text.sub}>
-            פספסת ביום {HEB_WEEKDAYS_FULL[d.getDay()]} ({w.label}). השלמת את האימון? הרצף יישמר.
+            {canMakeUp
+              ? `פספסת ביום ${HEB_WEEKDAYS_FULL[d.getDay()]} (${w.label}). השלמת את האימון? הרצף יישמר.`
+              : `פספסת ביום ${HEB_WEEKDAYS_FULL[d.getDay()]} (${w.label}). אפשר להשתמש בהצלת רצף.`}
           </Text>
         </View>
       </View>
-      <Button
-        label="השלמתי — הצל את הרצף"
-        icon="refresh"
-        variant="primary"
-        onPress={() => { haptic.success(); onRescue(missKey); }}
-      />
+      {canMakeUp ? (
+        <Button
+          label="השלמתי — הצל את הרצף"
+          icon="refresh"
+          variant="primary"
+          onPress={() => { haptic.success(); onRescue(missKey); }}
+        />
+      ) : null}
+      {onSave ? (
+        <Button
+          label={savesLeft > 0 ? `הצלת רצף בלי השלמה · נשארו ${savesLeft}/${STREAK_SAVES} החודש` : `ניצלת את ${STREAK_SAVES} הצלות הרצף של החודש`}
+          icon="shield-checkmark-outline"
+          variant={canMakeUp ? 'secondary' : 'primary'}
+          disabled={savesLeft <= 0}
+          onPress={() => { if (savesLeft <= 0) return; haptic.success(); onSave(missKey); }}
+          accessibilityHint="הפספוס לא נספר כאימון, אבל הרצף לא נשבר"
+        />
+      ) : null}
     </Animated.View>
   );
 }
