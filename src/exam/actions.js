@@ -1,9 +1,10 @@
 // פתיחת משימה מתוכנית היום — מכל מקום (היום, הכרטיס בפנמ"צ, התראה).
-export function startTask(nav, task, state) {
+// forDay = השלמת משימה של יום קודם (נרשמת על אותו יום)
+export function startTask(nav, task, state, forDay) {
   if (!task) return;
-  if (task.kind === 'quiz') nav.navigate('Quiz', { mode: task.mode, taskId: task.id, count: task.count });
-  else if (task.kind === 'cards') nav.navigate('Cards', { taskId: task.id, words: task.words });
-  else if (task.kind === 'lesson') nav.navigate('Lesson', { topic: task.topic, taskId: task.id });
+  if (task.kind === 'quiz') nav.navigate('Quiz', { mode: task.mode, taskId: task.id, count: task.count, forDay });
+  else if (task.kind === 'cards') nav.navigate('Cards', { taskId: task.id, words: task.words, forDay });
+  else if (task.kind === 'lesson') nav.navigate('Lesson', { topic: task.topic, taskId: task.id, forDay });
   else if (task.kind === 'sim') nav.navigate('Sim', { taskId: task.id, resume: !!state?.activeSim });
 }
 

@@ -36,12 +36,12 @@ export default function Quiz({ navigation, route }) {
   const wide = width >= 720;
   const insets = useSafeAreaInsets();
   const ex = useExam();
-  const { mode = 'daily', taskId, count, topic, sub } = route.params || {};
+  const { mode = 'daily', taskId, count, topic, sub, forDay } = route.params || {};
 
   const items = useMemo(() => {
     const s = ex.state;
     let list;
-    if (mode === 'daily') list = buildDaily(s, ex.today, count || 18);
+    if (mode === 'daily') list = buildDaily(s, forDay || ex.today, count || 18);
     else if (mode === 'topic') list = buildTopic(s, topic, sub, count || 10, String(Date.now()));
     else if (mode === 'diagnostic') list = buildDiagnostic();
     else if (mode === 'weekly') list = buildWeekly(ex.today);
@@ -113,7 +113,7 @@ export default function Quiz({ navigation, route }) {
     finished.current = true;
     const extra = stamp();
     const ansArr = answers.map((x, k) => (k === idx && addCurrent ? { ...x, ms: x.ms + extra } : x));
-    const id = ex.recordSession({ mode, items: build(ansArr), durationMs: Date.now() - startedAt.current, taskId, topic, complete: true });
+    const id = ex.recordSession({ mode, items: build(ansArr), durationMs: Date.now() - startedAt.current, taskId, topic, complete: true, forDay });
     haptic.success();
     navigation.replace('Results', { sessionId: id, timeUp: !!timeUp });
   }

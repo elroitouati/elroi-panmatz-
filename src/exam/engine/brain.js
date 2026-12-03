@@ -336,6 +336,33 @@ export function catchUp(state, day) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+//  השלמת ימים קודמים: משימות רגילות (תרגול, כרטיסיות, שיעור, טעויות) שלא נעשו
+//  בשבוע האחרון. מה שמשלימים נרשם על היום המקורי — והחוב שעבר להיום יורד.
+//  בדיקה שבועית וסימולציה לא כאן: יש להן השלמה משלהן בתוכנית היומית.
+// ---------------------------------------------------------------------------
+export const MAKEUP_DAYS = 7;
+export function makeupDays(state, today) {
+  const out = [];
+  if (!state.diagnosticDone) return out;
+  const start = startOf(state);
+  // יום האבחון (והימים שלפניו) — לא נחשבים: אז עוד לא הייתה תוכנית רגילה
+  const diag = (state.sessions || []).filter((x) => x.mode === 'diagnostic' && x.complete).map((x) => x.d).sort()[0] || start;
+  for (let i = 1; i <= MAKEUP_DAYS; i++) {
+    const d = addDays(today, -i);
+    if (d < start || d <= diag) break;
+    if (isOffDay(state, d)) continue;
+    const saved = state.daily?.[d];
+    const plan = saved?.plan || planForDay(state, d, { noCatch: true });
+    if (!plan || plan.off || plan.notStarted) continue;
+    const done = saved?.done || {};
+    const tasks = plan.tasks.filter((t) => t.kind !== 'sim' && t.mode !== 'weekly' && t.mode !== 'diagnostic');
+    const left = tasks.filter((t) => !done[t.id]);
+    if (left.length) out.push({ day: d, plan, left, minutes: left.reduce((a, t) => a + (t.minutes || 0), 0) });
+  }
+  return out;
+}
+
 export function planForDay(state, day, opts = {}) {
   const start = startOf(state);
   if (day < start) return { minutes: 0, tasks: [], notStarted: true, startDate: start };

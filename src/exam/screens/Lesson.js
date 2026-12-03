@@ -98,7 +98,7 @@ export default function Lesson({ navigation, route }) {
   const width = useContentWidth();
   const insets = useSafeAreaInsets();
   const { state, today, setLesson, markTask } = useExam();
-  const { topic, start = 0, taskId, peek } = route.params || {};
+  const { topic, start = 0, taskId, peek, forDay } = route.params || {};
   const L = LESSONS[topic] || [];
   const [i, setI] = useState(Math.min(start, L.length - 1));
   const [pick, setPick] = useState(null);
@@ -114,7 +114,7 @@ export default function Lesson({ navigation, route }) {
     if (i === L.length - 1 && !state.lessons[topic]?.done) {
       setLesson(topic, { done: true, at: today, step: L.length });
     }
-    if (i === L.length - 1 && taskId) markTask(taskId);
+    if (i === L.length - 1 && taskId) markTask(taskId, forDay || undefined);
   }, [i]);
 
   const go = (n) => {

@@ -34,7 +34,7 @@ export default function Cards({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const ex = useExam();
   const reduced = useReducedMotion();
-  const { taskId, words = [], title } = route.params || {};
+  const { taskId, words = [], title, forDay } = route.params || {};
   const ids = useMemo(() => words.filter((id) => WORD[id]), []);
 
   const [round, setRound] = useState(1);
@@ -63,7 +63,7 @@ export default function Cards({ navigation, route }) {
   useEffect(() => {
     if (ended && round === 1 && !doneMarked.current) {
       doneMarked.current = true;
-      if (taskId) ex.markTask(taskId);
+      if (taskId) ex.markTask(taskId, forDay || undefined);
       haptic.success();
     }
   }, [ended]);

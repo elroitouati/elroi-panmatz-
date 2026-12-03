@@ -288,6 +288,25 @@ ok(gram === 0, `logic grammar (${gram})`);
   ok(hardMiss > examMiss, 'טעות ברמה גבוהה שוקלת פחות');
 }
 
+// ---- השלמת ימים קודמים ----
+{
+  const S = { ...base, diagnosticDone: true, settings: { ...base.settings, startDate: '2026-11-24', weeklyOff: [6], offDays: [], onDays: [], excusedDays: [] },
+    sessions: [{ mode: 'diagnostic', complete: true, d: '2026-11-24', items: [] }], attempts: [{ topic: 'vocab', sub: 'tierA', ok: true, d: '2026-11-24', mode: 'diagnostic', ms: 5000 }], daily: {} };
+  const thu = '2026-11-26';
+  S.daily[thu] = { plan: brain.planForDay(S, thu, { noCatch: true }), done: {} };
+  const list = brain.makeupDays(S, '2026-11-28');
+  const th = list.find((m) => m.day === thu);
+  ok(!!th && th.left.some((t) => t.id === 'practice'), 'יום חמישי שלא הושלם מופיע להשלמה');
+  ok(!list.some((m) => m.day === '2026-11-28'), 'היום עצמו לא ברשימה');
+  ok(!list.some((m) => m.day === '2026-11-24'), 'יום האבחון לא ברשימה');
+  ok(list.every((m) => m.left.every((t) => t.kind !== 'sim' && t.mode !== 'weekly')), 'בלי בדיקה שבועית/סימולציה (יש להן השלמה משלהן)');
+  const debtBefore = brain.catchUp(S, '2026-11-28').debt;
+  const S2 = { ...S, daily: { ...S.daily, [thu]: { ...S.daily[thu], done: Object.fromEntries(th.left.map((t) => [t.id, true])) } } };
+  ok(!brain.makeupDays(S2, '2026-11-28').some((m) => m.day === thu), 'אחרי ההשלמה — היום יורד מהרשימה');
+  ok(brain.catchUp(S2, '2026-11-28').debt < debtBefore, `החוב יורד (${debtBefore} → ${brain.catchUp(S2, '2026-11-28').debt})`);
+  ok(!brain.makeupDays(S, '2026-12-10').some((m) => m.day === thu), 'רק שבוע אחורה');
+}
+
 // ---- דוח מצב ----
 {
   const S0 = { ...base, attempts: [{ topic: 'logic', sub: 'order', ok: false, ms: 90000, mode: 'weekly', d: '2026-11-26' }, { topic: 'vocab', sub: 'tierB', ok: true, ms: 8000, mode: 'daily', d: '2026-11-26' }],

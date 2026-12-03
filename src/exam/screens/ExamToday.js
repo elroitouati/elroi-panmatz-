@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Flow from '../../components/Flow';
@@ -11,7 +11,8 @@ import { startTask, TASK_ICON } from '../actions';
 import { dayDiff, weekdayOf } from '../engine/time';
 import { wordStats } from '../engine/srs';
 import { WORDS } from '../data/words';
-import { fmtDay, startOf, examCountdown } from '../engine/brain';
+import { fmtDay, startOf, examCountdown, makeupDays } from '../engine/brain';
+import ExamSheet from '../components/ExamSheet';
 import { HEB_WEEKDAYS_FULL } from '../../utils/date';
 import { dir } from '../../design/rtl';
 
@@ -22,9 +23,13 @@ import { dir } from '../../design/rtl';
 
 export default function ExamToday({ navigation }) {
   const { c, t } = useX();
-  const { state, today, setOffToday, setExcused } = useExam();
+  const { state, today, setOffToday, setExcused, ensureDayPlan } = useExam();
   const day = useToday();
+  const [makeup, setMakeup] = useState(null); // יום קודם שנבחר להשלמה
   if (!state || !day) return null;
+  const missed = makeupDays(state, today);
+  const openMakeup = makeup ? missed.find((m) => m.day === makeup) : null;
+  const dayName = (d) => `יום ${HEB_WEEKDAYS_FULL[weekdayOf(d)]}, ${fmtDay(d)}`;
   const { plan, done, off, excused } = day;
   const next = plan.tasks.find((x) => !done[x.id]);
   const allDone = plan.tasks.length > 0 && !next;
@@ -105,7 +110,48 @@ export default function ExamToday({ navigation }) {
         </Reveal>
       ) : null}
 
-      <Reveal index={3}>
+      {missed.length ? (
+        <Reveal index={3}>
+          <SectionTitle>השלמת ימים קודמים</SectionTitle>
+          <View style={{ backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' }}>
+            {missed.map((m, i) => (
+              <Press key={m.day} onPress={() => setMakeup(m.day)} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} accessibilityLabel={`להשלים את ${dayName(m.day)}`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
+                <Ionicons name="calendar-outline" size={22} color={c.deep} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={t.strong} numberOfLines={1}>{dayName(m.day)}</Text>
+                  <Text style={t.sub} numberOfLines={1}>{`${m.left.length === 1 ? 'משימה אחת' : `${m.left.length} משימות`} · ${m.minutes} דק׳ · נרשם על אותו יום`}</Text>
+                </View>
+                <Ionicons name="chevron-back" size={20} color={c.steel} />
+              </Press>
+            ))}
+          </View>
+        </Reveal>
+      ) : null}
+
+      <ExamSheet visible={!!openMakeup} onClose={() => setMakeup(null)} secondary="סגירה"
+        title={openMakeup ? `השלמה: ${dayName(openMakeup.day)}` : ''}
+        body="מה שתשלים עכשיו יירשם על אותו יום — כאילו עשית אותו בזמן. דקות ההשלמה שנוספו להיום בגללו יורדות.">
+        {openMakeup ? (
+          <View style={{ backgroundColor: c.paper, borderRadius: 18, overflow: 'hidden', marginBottom: 16 }}>
+            {openMakeup.left.map((task, i) => (
+              <Press key={task.id} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} accessibilityLabel={`להתחיל: ${task.title}`}
+                onPress={() => { ensureDayPlan(openMakeup.day, openMakeup.plan); setMakeup(null); startTask(navigation, task, state, openMakeup.day); }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
+                <Ionicons name={TASK_ICON[task.kind]} size={20} color={c.deep} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={t.strong} numberOfLines={1}>{task.title}</Text>
+                  <Text style={t.sub} numberOfLines={1}>{task.sub}</Text>
+                </View>
+                <Text style={[t.sub, { fontFamily: font.b }]}>{task.minutes} דק׳</Text>
+                <Ionicons name="play" size={18} color={c.deep} />
+              </Press>
+            ))}
+          </View>
+        ) : null}
+      </ExamSheet>
+
+      <Reveal index={4}>
         <View style={{ gap: 10, marginTop: 12 }}>
           <Tile icon="albums-outline" title="מילים לחזרה" sub={`${ws.mastered} נשלטות מתוך ${ws.total}`} big={ws.due} onPress={() => navigation.navigate('מילים')} />
           <Tile icon="clipboard-outline" title="בדיקה שבועית" sub={toFriday === 0 ? (plan.sim ? 'השבוע הסימולציה המלאה מחליפה אותה' : 'היום') : toFriday === 1 ? 'מחר, ביום שישי' : `ביום שישי, בעוד ${toFriday} ימים`} big={toFriday === 0 ? null : toFriday} />

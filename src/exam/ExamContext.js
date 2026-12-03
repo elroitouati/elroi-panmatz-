@@ -159,7 +159,13 @@ export function ExamProvider({ children }) {
   // ---------------------------------------------------------------------------
   const markTask = useCallback((taskId, day = keyOf()) => {
     if (!taskId) return;
-    setState((s) => ({ ...s, daily: { ...s.daily, [day]: { ...(s.daily[day] || {}), done: { ...(s.daily[day]?.done || {}), [taskId]: true } } } }));
+    setState((s) => refreshToday({ ...s, daily: { ...s.daily, [day]: { ...(s.daily[day] || {}), done: { ...(s.daily[day]?.done || {}), [taskId]: true } } } }, day));
+  }, []);
+
+  // השלמת יום קודם: שומרים את התוכנית של אותו יום (אם עוד לא נשמרה), כדי שהסימון ייספר עליו
+  const ensureDayPlan = useCallback((day, plan) => {
+    if (!day || !plan) return;
+    setState((s) => (s.daily?.[day]?.plan ? s : { ...s, daily: { ...s.daily, [day]: { ...(s.daily?.[day] || {}), plan, done: s.daily?.[day]?.done || {} } } }));
   }, []);
 
   // סימון / ביטול שהגיע מ-My Day
@@ -186,7 +192,7 @@ export function ExamProvider({ children }) {
   }, []);
 
   // סיום סשן שאלות: ניסיונות, מחברת טעויות, היסטוריה, משימה
-  const recordSession = useCallback(({ mode, items, durationMs, taskId, topic, complete = true, sections }) => {
+  const recordSession = useCallback(({ mode, items, durationMs, taskId, topic, complete = true, sections, forDay }) => {
     const day = keyOf();
     const now = Date.now();
     const id = `s${now}`;
@@ -225,7 +231,10 @@ export function ExamProvider({ children }) {
         next.startReadiness = readiness(attempts);
       }
       if (complete && taskId) {
-        next.daily = { ...s.daily, [day]: { ...(s.daily[day] || {}), done: { ...(s.daily[day]?.done || {}), [taskId]: true } } };
+        // השלמת יום קודם (forDay) — המשימה נרשמת על היום המקורי
+        const md = forDay || day;
+        next.daily = { ...s.daily, [md]: { ...(s.daily[md] || {}), done: { ...(s.daily[md]?.done || {}), [taskId]: true } } };
+        if (forDay) return refreshToday(next, md);
       }
       if (mode === 'sim') { next.activeSim = null; next.simAt = now; }
       return next;
@@ -291,10 +300,22 @@ export function ExamProvider({ children }) {
   const resetExam = useCallback(() => setState(defaultExamState(keyOf(), Date.now())), []);
 
   const value = useMemo(() => ({
-    state, today, markTask, recordSession, reviewWord, undoWord, setLesson, setErrorReason, updateSettings, setOffToday, setExcused, saveSim, resetExam,
+    state, today, markTask, ensureDayPlan, recordSession, reviewWord, undoWord, setLesson, setErrorReason, updateSettings, setOffToday, setExcused, saveSim, resetExam,
   }), [state, today]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+// אחרי שהשלמת יום קודם — אם היום עוד לא התחלת כלום, התוכנית של היום נבנית מחדש
+// (כדי שדקות ההשלמה שנוספו בגלל אותו יום ייעלמו)
+function refreshToday(s, markedDay) {
+  const today = keyOf();
+  if (!markedDay || markedDay >= today) return s;
+  const cur = s.daily?.[today];
+  if (!cur?.plan || Object.keys(cur.done || {}).length) return s;
+  const daily = { ...s.daily, [today]: { ...cur } };
+  delete daily[today].plan;
+  return { ...s, daily };
 }
 
 function pruneDaily(daily, today) {
