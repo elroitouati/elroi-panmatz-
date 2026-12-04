@@ -284,6 +284,17 @@ ok(gram === 0, `logic grammar (${gram})`);
   const S = { ...base, attempts: mk(8, true, 1) };
   ok(brain.buildDaily(S, '2026-11-29', 18).filter((x) => x.topic === 'series').every((x) => x.lv === 2), 'תרגול יומי בונה שאלות ברמה של הנושא');
   ok(brain.buildWeekly('2026-11-29').every((x) => !x.lv), 'בדיקה שבועית — רמת המבחן');
+  const mkT = (n, ok, lv, ms) => Array.from({ length: n }, (_, i) => ({ topic: 'series', sub: 'add', ok, lv, ms, mode: 'daily', d: '2026-12-04', t: i }));
+  ok(brain.levelFor(mkT(5, true, 1, 20000), 'series').level === 2, 'מסלול מהיר: 5 נכונות בזמן → עולים');
+  ok(brain.levelFor(mkT(5, true, 1, 60000), 'series').level === 1, '5 נכונות אבל איטיות — עוד לא');
+  const slow = brain.levelFor(mkT(8, true, 1, 80000), 'series');
+  ok(slow.level === 1 && slow.slowHold, 'מדויק אבל איטי מאוד — נשארים ומתאמנים על מהירות');
+  ok(brain.levelFor(mkT(8, true, 1, 55000), 'series').level === 2, 'מדויק ובזמן סביר (עד פי 1.5) → עולים');
+  const back = brain.levelFor([...mkT(5, true, 1, 20000), ...mkT(3, false, 2, 30000), ...mkT(5, true, 1, 20000)], 'series');
+  ok(back.level === 2 && back.events.length === 3 && back.events[1].to === 1, 'עולים, נכשלים ויורדים, ומשתפרים וחוזרים למעלה');
+  ok(back.events[0].why && back.last.to === 2, 'נשמרת היסטוריית שינויי רמה');
+  const nearL = brain.levelFor([...mkT(3, true, 1, 60000), ...mkT(1, false, 1, 30000), ...mkT(1, true, 1, 60000)], 'series');
+  ok(nearL.near, 'קרוב לרמה הבאה');
   const hardMiss = brain.statsFor(mk(10, false, 3), 'series').mastery, examMiss = brain.statsFor(mk(10, false, 1), 'series').mastery;
   ok(hardMiss > examMiss, 'טעות ברמה גבוהה שוקלת פחות');
 }

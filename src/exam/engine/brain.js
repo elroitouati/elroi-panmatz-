@@ -180,22 +180,43 @@ function interleave(groups) {
 //  יורדים מיד. אף פעם לא מתחת לרמת המבחן, ולא מעל 3 ("מאתגר").
 //  נספרות רק שאלות שנשאלו ברמה (lv) — שאלות ישנות בלי רמה לא משפיעות.
 // ---------------------------------------------------------------------------
-export const LEVEL_UP = 0.75, LEVEL_DOWN = 0.4, LEVEL_WIN = 8;
+export const LEVEL_UP = 0.75, LEVEL_DOWN = 0.4, LEVEL_WIN = 8, LEVEL_FAST = 5;
 export const LEVEL_NAMES = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
+// מתי עולים ויורדים (לכל נושא בנפרד, רק לפי שאלות שנשאלו ברמה הנוכחית):
+//  ⬆ מסלול מהיר: 5 תשובות נכונות ברצף, כל אחת בזמן היעד — עולים מיד.
+//  ⬆ רגיל: 75%+ ב־8 השאלות האחרונות, והזמן הממוצע לתשובה נכונה עד פי 1.5 מהיעד.
+//     מדויק אבל איטי — נשארים ברמה ומתאמנים על מהירות (במבחן יש שעון).
+//  ⬇ 3 טעויות ברצף, או 40% ומטה ב־8 שאלות — יורדים רמה אחת כדי לחזק,
+//     ואז חוזרים למעלה באותם כללים. אף פעם לא מתחת לרמת המבחן ולא מעל 3.
 export function levelFor(attempts, topicId) {
+  const budget = (TIME_BUDGET[topicId] || 60) * 1000;
   let level = 1, win = [];
+  const events = [];
   for (const a of attempts) {
     if (a.topic !== topicId || !a.lv || a.lv !== level || a.mode === 'lesson') continue;
-    win.push(!!a.ok);
+    win.push({ ok: !!a.ok, ms: a.ms || 0 });
     if (win.length > LEVEL_WIN) win.shift();
+    const move = (to, why) => { events.push({ from: level, to, at: a.t || 0, d: a.d || null, why }); level = to; win = []; };
     const last3 = win.slice(-3);
-    if (last3.length === 3 && last3.every((x) => !x) && level > 1) { level--; win = []; continue; }
+    if (level > 1 && last3.length === 3 && last3.every((x) => !x.ok)) { move(level - 1, '3 טעויות ברצף'); continue; }
+    const lastF = win.slice(-LEVEL_FAST);
+    if (level < 3 && lastF.length === LEVEL_FAST && lastF.every((x) => x.ok && x.ms && x.ms <= budget)) { move(level + 1, `${LEVEL_FAST} נכונות ברצף, בזמן`); continue; }
     if (win.length >= LEVEL_WIN) {
-      const acc = win.filter(Boolean).length / win.length;
-      if (acc >= LEVEL_UP && level < 3) { level++; win = []; } else if (acc <= LEVEL_DOWN && level > 1) { level--; win = []; }
+      const acc = win.filter((x) => x.ok).length / win.length;
+      const okMs = win.filter((x) => x.ok && x.ms).map((x) => x.ms);
+      const avg = okMs.length ? okMs.reduce((x, y) => x + y, 0) / okMs.length : 0;
+      if (level < 3 && acc >= LEVEL_UP && (!avg || avg <= budget * 1.5)) move(level + 1, `${Math.round(acc * 100)}% ב־${LEVEL_WIN} שאלות`);
+      else if (level > 1 && acc <= LEVEL_DOWN) move(level - 1, `${Math.round(acc * 100)}% ב־${LEVEL_WIN} שאלות`);
     }
   }
-  return { level, n: win.length, acc: win.length ? win.filter(Boolean).length / win.length : null };
+  const n = win.length;
+  const acc = n ? win.filter((x) => x.ok).length / n : null;
+  const okMs = win.filter((x) => x.ok && x.ms).map((x) => x.ms);
+  const avgMs = okMs.length ? okMs.reduce((x, y) => x + y, 0) / okMs.length : 0;
+  // מדויק אבל איטי — הדיוק כבר מספיק לרמה הבאה, אבל המהירות עוד לא
+  const slowHold = level < 3 && n >= LEVEL_WIN && acc >= LEVEL_UP && avgMs > budget * 1.5;
+  const near = level < 3 && n >= 4 && acc >= 0.7 && !slowHold;
+  return { level, n, acc, avgMs, budget, slowHold, near, events, last: events[events.length - 1] || null };
 }
 
 export function buildDaily(state, day, count) {
@@ -453,6 +474,16 @@ export function decisions(state, today) {
   if (p.status === 'behind') out.push({ icon: 'trending-up', text: `הזמן היומי עלה ל־${mins} דקות — המוכנות ${Math.round(p.now * 100)}% והקצב דורש ${Math.round(p.expected * 100)}%.` });
   else if (p.status === 'ahead') out.push({ icon: 'checkmark-circle-outline', text: `אתה לפני הקצב (${Math.round(p.now * 100)}% מול ${Math.round(p.expected * 100)}%). שומרים על ${mins} דקות ביום.` });
 
+  // רמות: מה השתנה בשבוע האחרון, ומי קרוב לעלות
+  const weekAgo = addDays(today, -7);
+  for (const t of TOPICS) {
+    const L = levelFor(state.attempts, t.id);
+    const ev = L.last && L.last.d && L.last.d >= weekAgo ? L.last : null;
+    if (ev && ev.to > ev.from) out.push({ icon: 'arrow-up-circle-outline', text: `עלית רמה ב${t.name}: עכשיו "${LEVEL_NAMES[ev.to]}" (${ev.why}). פחות שאלות קלות — יותר אתגר.` });
+    else if (ev && ev.to < ev.from) out.push({ icon: 'arrow-down-circle-outline', text: `ב${t.name} ירדת זמנית ל"${LEVEL_NAMES[ev.to]}" (${ev.why}) — לחזק את הבסיס. חוזרים למעלה אחרי 75% ב־8 שאלות.` });
+    else if (L.slowHold) out.push({ icon: 'timer-outline', text: `${t.name}: הדיוק מספיק לרמה הבאה, אבל קודם מהירות — ${Math.round(L.avgMs / 1000)} שניות לשאלה, היעד ${Math.round(L.budget / 1000)}.` });
+    else if (L.near) out.push({ icon: 'trending-up', text: `ב${t.name} אתה קרוב לרמה הבאה ("${LEVEL_NAMES[L.level + 1]}") — ${Math.round(L.acc * 100)}% לאחרונה.` });
+  }
   const table = topicTable(state.attempts).filter((t) => t.stats.n >= 5);
   const weakest = [...table].sort((a, b) => a.stats.mastery - b.stats.mastery)[0];
   if (weakest) {
@@ -463,10 +494,6 @@ export function decisions(state, today) {
   if (rush && rush.stats.fastWrong >= 3) out.push({ icon: 'flash-outline', text: `${rush.stats.fastWrong} טעויות מהירות ב${rush.name}. עונים מהר מדי — קרא את כל ארבע התשובות לפני שבוחרים.` });
   const flip = [...table].sort((a, b) => b.stats.flipWrong - a.stats.flipWrong)[0];
   if (flip && flip.stats.flipWrong >= 2) out.push({ icon: 'swap-vertical', text: `ב${flip.name} שינית ${flip.stats.flipWrong} פעמים תשובה נכונה לשגויה. סמוך על הניתוח הראשון.` });
-  for (const t of table) {
-    if (t.stats.mastered) out.push({ icon: 'ribbon-outline', text: `${t.name} — נשלט (85%+). עובר לחזרה מרווחת, פחות שאלות ביום.` });
-    else if (t.stats.speedPhase && t.stats.slow) out.push({ icon: 'timer-outline', text: `${t.name}: הדיוק טוב, עכשיו מהירות. היעד ${Math.round(TIME_BUDGET[t.id])} שניות לשאלה, כרגע ${Math.round(t.stats.avgMs / 1000)}.` });
-  }
   const reasons = {};
   Object.values(state.errors || {}).forEach((e) => { if (e.reason) reasons[e.reason] = (reasons[e.reason] || 0) + 1; });
   if ((reasons.read || 0) >= 3) out.push({ icon: 'eye-outline', text: `${reasons.read} טעויות קריאה. לפני שבוחרים — לקרוא את השאלה עד הסוף, במיוחד מילים כמו "לא" ו"בהכרח".` });
@@ -477,7 +504,7 @@ export function decisions(state, today) {
   if (ws.due) out.push({ icon: 'albums-outline', text: `${ws.due} מילים לחזרה היום (חזרה מרווחת). ${ws.mastered} מילים כבר נשלטות.` });
   const next = nextSimDate(state, today);
   if (next) out.push({ icon: 'calendar-outline', text: `הסימולציה המלאה הבאה: ${fmtDay(next)} — 3 שעות בתנאי מבחן.` });
-  return out.slice(0, 7);
+  return out.slice(0, 9);
 }
 
 export function nextSimDate(state, today) {

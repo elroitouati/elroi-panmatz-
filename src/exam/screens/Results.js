@@ -12,6 +12,7 @@ import { TOPICS, TOPIC } from '../topics';
 import { fmtClock } from './Quiz';
 import { makeQuestion } from '../gen';
 import { dir } from '../../design/rtl';
+import { levelFor, LEVEL_NAMES } from '../engine/brain';
 
 // ============================================================================
 //  תוצאות: הציון, הזמן, פירוק לפי נושא, ורשימת הטעויות — כל אחת נפתחת
@@ -36,6 +37,12 @@ export default function Results({ navigation, route }) {
     return { ...tp, n: list.length, ok: list.filter((x) => x.ok).length };
   }).filter((x) => x.n);
   const unanswered = s.n - answered.length;
+  // שינויי רמה שקרו בגלל התרגול הזה: הרמה לפני (בלי הניסיונות של התרגול) מול אחרי
+  const before = state.attempts.filter((a) => a.sid !== s.id);
+  const moves = per.map((tp) => {
+    const a = levelFor(before, tp.id).level, b = levelFor(state.attempts, tp.id);
+    return a !== b.level ? { name: tp.name, from: a, to: b.level, why: b.last?.why } : null;
+  }).filter(Boolean);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
@@ -58,6 +65,24 @@ export default function Results({ navigation, route }) {
             </Text>
           </Flow>
         </Reveal>
+
+        {moves.length ? (
+          <Reveal index={1}>
+            <View style={{ backgroundColor: c.surface, borderRadius: 22, padding: 16, marginTop: 12, gap: 10 }}>
+              {moves.map((m) => (
+                <View key={m.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Ionicons name={m.to > m.from ? 'arrow-up-circle' : 'arrow-down-circle'} size={28} color={m.to > m.from ? c.ok : c.deep} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={t.strong}>{m.to > m.from ? `עלית רמה ב${m.name}!` : `ב${m.name} — רמה אחת למטה, זמנית`}</Text>
+                    <Text style={t.sub}>{m.to > m.from
+                      ? `מעכשיו "${LEVEL_NAMES[m.to]}"${m.why ? ` · ${m.why}` : ''}`
+                      : `"${LEVEL_NAMES[m.to]}" כדי לחזק את הבסיס · חוזרים למעלה אחרי 75% ב־8 שאלות`}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </Reveal>
+        ) : null}
 
         {s.sections ? (
           <Reveal index={1}>
