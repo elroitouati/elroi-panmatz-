@@ -22,9 +22,29 @@ export const MAKEUP_WINDOW = 3; // כמה ימים אחרי הפספוס עוד 
 export const STREAK_SAVES = 3;
 export const SAVE_WINDOW = 7;
 
+// אימון חלופי: יום שבו התאמנת בדרך אחרת (סקי, שחייה...). נספר כאימון ושומר על הרצף.
+// ימים רצופים עם אותה פעילות מוצגים בלוח כפס אחד ("שבוע סקי").
+export const ACTIVITIES = {
+  ski: { label: 'סקי', period: 'שבוע סקי', icon: 'snow' },
+};
+// יום התאוששות (log.recovery): יום מנוחה מכוון — לא מחויב ולא שובר רצף.
+
+// פסים בשורת שבוע: רצפים של ימים עם אותה פעילות. week = 7 מפתחות (או null)
+export function activityRuns(week, logs) {
+  const runs = [];
+  week.forEach((k, i) => {
+    const a = k && logs[k]?.activity && ACTIVITIES[logs[k].activity] ? logs[k].activity : null;
+    const prev = runs[runs.length - 1];
+    if (a && prev && prev.activity === a && prev.end === i - 1) prev.end = i;
+    else if (a) runs.push({ activity: a, start: i, end: i });
+  });
+  return runs;
+}
+
 // 'done' | 'madeup' | 'excused' | 'saved' | 'missed' | 'today' | 'rest' | 'future'
 export function dayStatus({ goals, plan, log, key, today = todayKey(), startedAt }) {
   if (log?.trained) return 'done';
+  if (log?.recovery) return 'rest';
   if (log?.madeUp) return 'madeup';
   if (log?.excused) return 'excused';
   if (log?.saved) return 'saved';
@@ -168,4 +188,25 @@ export function recentMiss(goals, plan, logs, startedAt, today = todayKey()) {
     if (st === 'missed') return k;
   }
   return null;
+}
+
+// שבוע הסקי (6–11.12.2026): התאמנת בסקי ובשחייה — נספר כאימון והרצף ממשיך.
+// שבת 12.12 — יום התאוששות. נעשה פעם אחת; אחר כך אפשר לשנות כל יום מהלוח.
+const SKI_DAYS = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
+const SKI_RECOVERY = '2026-12-12';
+export function seedSkiWeek(loaded) {
+  const seeds = loaded.seeds || {};
+  const logs = { ...(loaded.logs || {}) };
+  if (seeds.ski2026) return { seeds, logs };
+  const started = loaded.startedAt;
+  if (!started || started > SKI_DAYS[0]) return { seeds: { ...seeds, ski2026: true }, logs };
+  SKI_DAYS.forEach((k) => {
+    const log = { trained: false, goals: {}, ...(logs[k] || {}) };
+    delete log.excused; delete log.saved; delete log.madeUp;
+    logs[k] = { ...log, trained: true, activity: 'ski' };
+  });
+  const r = { trained: false, goals: {}, ...(logs[SKI_RECOVERY] || {}) };
+  delete r.excused; delete r.saved;
+  logs[SKI_RECOVERY] = { ...r, recovery: true };
+  return { seeds: { ...seeds, ski2026: true }, logs };
 }

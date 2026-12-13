@@ -31,8 +31,8 @@ export function defaultExamState(today = keyOf(), resetAt = 0) {
     startReadiness: null,
     settings: {
       theme: 'light',
-      examDate: '2027-01-18',     // היום הראשון בחלון המבחן — מתכוננים להיות מוכנים עד אליו
-      examDateLast: '2027-01-31', // היום האחרון בחלון (המבחן יכול ליפול בכל יום בשבועיים האחרונים של ינואר)
+      examDate: '2027-01-19',     // תאריך המבחן (נקבע: 19.1.2027). examDateLast > examDate = חלון אפשרי
+      examDateLast: '2027-01-19',
       dailyMinutes: 30,
       notify: true,
       studyByDay: { 0: STUDY_DEFAULT, 1: STUDY_DEFAULT, 2: STUDY_DEFAULT, 3: STUDY_DEFAULT, 4: STUDY_DEFAULT, 5: { hour: 14, minute: 0 }, 6: null },
@@ -100,6 +100,26 @@ export function ExamProvider({ children }) {
           const sims = JSON.stringify(next.settings.simDates) === JSON.stringify(['2026-12-18', '2027-01-08', '2027-01-22'])
             ? ['2026-12-18', '2027-01-01', '2027-01-15'] : next.settings.simDates;
           next.settings = { ...next.settings, examDate: '2027-01-18', examDateLast: '2027-01-31', simDates: sims };
+          next.settingsAt = Date.now();
+        }
+      }
+      // תאריך המבחן נקבע: 19.1.2027 — מחליפים את החלון 18–31.1 (אם לא שונה ידנית)
+      if (!next.examDay1) {
+        next.examDay1 = true;
+        if (next.settings.examDate === '2027-01-18' && next.settings.examDateLast === '2027-01-31') {
+          next.settings = { ...next.settings, examDate: '2027-01-19', examDateLast: '2027-01-19' };
+          next.settingsAt = Date.now();
+        }
+      }
+      // שבוע סקי (6–11.12) ויום התאוששות (12.12): ימי חופש מפסיכוטכני — לא פספוס ולא חוב
+      if (!next.skiWeek1) {
+        next.skiWeek1 = true;
+        const start = next.settings.startDate;
+        if (start && start <= '2026-12-06') {
+          const ski = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'];
+          const off = Array.from(new Set([...(next.settings.offDays || []), ...ski])).sort();
+          const excusedDays = (next.settings.excusedDays || []).filter((d) => !ski.includes(d));
+          next.settings = { ...next.settings, offDays: off, excusedDays };
           next.settingsAt = Date.now();
         }
       }

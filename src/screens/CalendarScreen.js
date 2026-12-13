@@ -18,7 +18,7 @@ import { haptic } from '../design/haptics';
 import { useApp } from '../context/AppContext';
 import { buildMonthGrid, keyToDate, todayKey, monthLabel, HEB_WEEKDAYS_SHORT } from '../utils/date';
 import { WORKOUTS, workoutFor } from '../utils/weekPlan';
-import { dayStatus, currentStreak, bestStreak, rangeStats, STREAK_SAVES } from '../utils/journal';
+import { dayStatus, currentStreak, bestStreak, rangeStats, STREAK_SAVES, ACTIVITIES, activityRuns } from '../utils/journal';
 
 // ============================================================================
 //  הלוח שלי — התוכנית מול הביצוע.
@@ -31,7 +31,7 @@ import { dayStatus, currentStreak, bestStreak, rangeStats, STREAK_SAVES } from '
 const plural = (n, one, many) => `${ltr(n)} ${n === 1 ? one : many}`;
 
 export default function CalendarScreen() {
-  const { state, setDayTrained, setDayExcused, setDayMadeUp, setDaySaved } = useApp();
+  const { state, setDayTrained, setDayExcused, setDayMadeUp, setDaySaved, setDayActivity, setDayRecovery } = useApp();
   const ex = useExam();
   const exam = ex?.state || null;
   const reduced = useReducedMotion();
@@ -96,6 +96,21 @@ export default function CalendarScreen() {
           <Animated.View style={gridStyle}>
             {weeks.map((week, wi) => (
               <View key={wi} style={styles.week}>
+                {/* פס של אימון חלופי ("שבוע סקי") — עובר על כל הימים הרצופים, בשורת האייקונים */}
+                {activityRuns(week, state.logs).map((r) => {
+                  const a = ACTIVITIES[r.activity];
+                  const n = r.end - r.start + 1;
+                  return (
+                    <View
+                      key={`run-${r.start}`}
+                      pointerEvents="none"
+                      style={[styles.band, { start: `${(r.start / 7) * 100}%`, end: `${((6 - r.end) / 7) * 100}%` }]}
+                    >
+                      <Ionicons name={a.icon} size={10} color={colors.onGold} />
+                      <Text style={styles.bandText} numberOfLines={1}>{n >= 3 ? a.period : a.label}</Text>
+                    </View>
+                  );
+                })}
                 {week.map((key, di) => {
                   if (!key) return <View key={di} style={styles.empty} />;
                   const d = keyToDate(key);
@@ -105,6 +120,9 @@ export default function CalendarScreen() {
                   });
                   const type = workoutFor(state.weekPlan, d.getDay());
                   const ed = exam ? examDay(exam, key, today) : null;
+                  const log = state.logs[key];
+                  const act = log?.activity && ACTIVITIES[log.activity];
+                  const recovery = !!log?.recovery && !log?.trained;
                   return (
                     <DayCell
                       exam={ed}
@@ -112,9 +130,9 @@ export default function CalendarScreen() {
                       day={d.getDate()}
                       status={status}
                       isToday={key === today}
-                      planIcon={type === 'rest' ? null : WORKOUTS[type].icon}
+                      planIcon={act ? null : recovery ? 'leaf-outline' : type === 'rest' ? null : WORKOUTS[type].icon}
                       onPress={() => { haptic.selection(); setOpenDay({ key, status }); }}
-                      label={`${d.getDate()} — ${WORKOUTS[type].label}, ${
+                      label={`${d.getDate()} — ${act ? act.label : recovery ? 'יום התאוששות' : WORKOUTS[type].label}, ${
                         { done: 'בוצע', madeup: 'הושלם', saved: 'רצף נשמר', missed: 'פספוס', excused: 'מוצדק', today: 'היום', future: 'עתידי', rest: 'מנוחה' }[status]
                       }`}
                     />
@@ -214,6 +232,8 @@ export default function CalendarScreen() {
         onSetExcused={setDayExcused}
         onSetMadeUp={setDayMadeUp}
         onSetSaved={setDaySaved}
+        onSetActivity={setDayActivity}
+        onSetRecovery={setDayRecovery}
       />
     </Screen>
   );
@@ -242,6 +262,12 @@ const styles = StyleSheet.create({
   monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space[3] },
   month: { textAlign: 'center' },
   week: { flexDirection: 'row', marginBottom: 2 },
+  band: {
+    position: 'absolute', top: 39, height: 14, borderRadius: 7, marginHorizontal: 3,
+    backgroundColor: colors.gold, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3,
+    paddingHorizontal: 4, overflow: 'hidden',
+  },
+  bandText: { fontFamily: 'Heebo_700Bold', fontSize: 10, lineHeight: 13, color: colors.onGold, includeFontPadding: false },
   weekHead: { flex: 1, textAlign: 'center', marginBottom: space[1] },
   empty: { flex: 1 },
   legend: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space[4], marginTop: space[3] },

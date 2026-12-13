@@ -11,7 +11,7 @@ import {
 import { todayKey } from '../utils/date';
 import { mergeStages } from '../utils/stages';
 import { reminderDays } from '../utils/weekPlan';
-import { currentStreak, milestoneCheck } from '../utils/journal';
+import { currentStreak, milestoneCheck, seedSkiWeek } from '../utils/journal';
 import { bumpedCurrent, loweredCurrent, atStart, reachedFinal, isNewPersonalBest } from '../utils/fitness';
 import {
   ensurePermissions,
@@ -39,6 +39,7 @@ function freshState() {
       weeklyTarget: DEFAULT_PSYCH_WEEKLY_TARGET,
       practiceDays: [],
     },
+    seeds: { ski2026: true }, // מילויים חד-פעמיים שכבר נעשו (משתמש חדש — אין מה למלא)
     settings: {
       notificationsEnabled: true,
       reminderHour: 18,
@@ -71,8 +72,10 @@ function normalize(loaded) {
     },
     settings: { ...base.settings, ...(loaded.settings || {}) },
     lastMilestone: loaded.lastMilestone ?? null, // אבן הדרך האחרונה שנחגגה ברצף
+    ...seedSkiWeek(loaded),
   };
 }
+
 
 export function AppProvider({ children }) {
   const [state, setState] = useState(null); // null עד שנטען
@@ -335,8 +338,28 @@ export function AppProvider({ children }) {
   // סימון/ביטול "התאמנתי" ליום ספציפי (משמש בלוח)
   const setDayTrained = (dateKey, trained) => {
     setState((s) => {
-      const log = s.logs[dateKey] || { trained: false, goals: {} };
+      const log = { ...(s.logs[dateKey] || { trained: false, goals: {} }) };
+      if (!trained) delete log.activity; // ביטול "בוצע" מבטל גם יום סקי
       return { ...s, logs: { ...s.logs, [dateKey]: { ...log, trained } } };
+    });
+  };
+
+  // אימון חלופי (סקי...) — נספר כאימון. null מבטל
+  const setDayActivity = (dateKey, activity) => {
+    setState((s) => {
+      const log = { ...(s.logs[dateKey] || { trained: false, goals: {} }) };
+      if (activity) { log.activity = activity; log.trained = true; delete log.recovery; }
+      else { delete log.activity; log.trained = false; }
+      return { ...s, logs: { ...s.logs, [dateKey]: log } };
+    });
+  };
+
+  // יום התאוששות — מנוחה מכוונת, לא נחשב פספוס
+  const setDayRecovery = (dateKey, on) => {
+    setState((s) => {
+      const log = { ...(s.logs[dateKey] || { trained: false, goals: {} }) };
+      if (on) log.recovery = true; else delete log.recovery;
+      return { ...s, logs: { ...s.logs, [dateKey]: log } };
     });
   };
 
@@ -449,6 +472,8 @@ export function AppProvider({ children }) {
     setDayExcused,
     setDayMadeUp,
     setDaySaved,
+    setDayActivity,
+    setDayRecovery,
     setStartedAt,
     // פסיכוטכני
     markPsychToday,

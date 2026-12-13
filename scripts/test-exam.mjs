@@ -245,6 +245,12 @@ for (let sd = 1; sd < 400; sd++) {
 }
 ok(gram === 0, `logic grammar (${gram})`);
 
+{ // תאריך מבחן יחיד: 19.1
+  const plain = (x) => x.replace(/[\u2066-\u2069]/g, '');
+  const D = { settings: { examDate: '2027-01-19', examDateLast: '2027-01-19' } };
+  ok(plain(brain.examCountdown(D, '2026-12-13')) === 'עוד 37 ימים למבחן (19 בינואר)', `countdown: ${brain.examCountdown(D, '2026-12-13')}`);
+  ok(brain.examCountdown(D, '2027-01-19') === 'המבחן היום' && brain.examCountdown(D, '2027-01-20') === 'המבחן עבר', 'יום המבחן / אחריו');
+}
 // ---- חלון המבחן (18–31 בינואר) ----
 {
   const W = { settings: { examDate: '2027-01-18', examDateLast: '2027-01-31' } };

@@ -11,7 +11,7 @@ import { haptic } from '../design/haptics';
 import { keyToDate, HEB_WEEKDAYS_FULL, HEB_MONTHS } from '../utils/date';
 import { WORKOUTS, workoutFor } from '../utils/weekPlan';
 import { formatValue, unitLabel } from '../utils/fitness';
-import { canMakeUp, MAKEUP_WINDOW, canSave, savesLeft, STREAK_SAVES } from '../utils/journal';
+import { canMakeUp, MAKEUP_WINDOW, canSave, savesLeft, STREAK_SAVES, ACTIVITIES } from '../utils/journal';
 
 // ============================================================================
 //  פירוט יום: מה היה מתוכנן, מה בוצע בפועל, ופעולה אחת ראשית.
@@ -37,7 +37,7 @@ const EXAM_STATUS = {
 const EXAM_BLUE = '#9DBCE6';
 const MODE = { weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', diagnostic: 'אבחון פתיחה', daily: 'תרגול מעורב', errors: 'חזרה על טעויות', topic: 'תרגול נושא' };
 
-export default function DaySheet({ target, state, exam, onClose, onSetTrained, onSetExcused, onSetMadeUp, onSetSaved, onExamExcused }) {
+export default function DaySheet({ target, state, exam, onClose, onSetTrained, onSetExcused, onSetMadeUp, onSetSaved, onSetActivity, onSetRecovery, onExamExcused }) {
   const last = useRef(target);
   if (target) last.current = target;
   const t = last.current;
@@ -47,7 +47,13 @@ export default function DaySheet({ target, state, exam, onClose, onSetTrained, o
   const title = `יום ${HEB_WEEKDAYS_FULL[date.getDay()]}, ${date.getDate()} ב${HEB_MONTHS[date.getMonth()]}`;
   const log = state.logs[t.key];
   const plan = WORKOUTS[workoutFor(state.weekPlan, date.getDay())];
-  const st = STATUS[t.status] || STATUS.rest;
+  const act = log?.activity && ACTIVITIES[log.activity] ? ACTIVITIES[log.activity] : null;
+  const recovery = !!log?.recovery && !log?.trained;
+  const st = act
+    ? { label: `${act.label} — נספר כאימון, הרצף ממשיך`, color: colors.gold, bg: colors.goldSoft, icon: act.icon }
+    : recovery
+      ? { label: 'יום התאוששות — לא שובר רצף', color: colors.ink2, bg: colors.bgDeep, icon: 'leaf' }
+      : STATUS[t.status] || STATUS.rest;
   const future = t.status === 'future';
   const trained = !!log?.trained;
   const excused = !!log?.excused && !trained;
@@ -183,7 +189,25 @@ export default function DaySheet({ target, state, exam, onClose, onSetTrained, o
               אפשר להשלים פספוס עד {ltr(MAKEUP_WINDOW)} ימים אחריו.
             </Text>
           ) : null}
-          {!trained && !madeUp && !saved ? (
+          {onSetActivity && (act || !trained) ? (
+            <Button
+              label={act ? `ביטול יום ${act.label}` : 'יום סקי (אימון חלופי)'}
+              icon={act ? undefined : ACTIVITIES.ski.icon}
+              variant={act ? 'plain' : 'secondary'}
+              onPress={() => { haptic.selection(); onSetActivity(t.key, act ? null : 'ski'); onClose(); }}
+              accessibilityHint="סקי, שחייה וכדומה — נספר כאימון ושומר את הרצף"
+            />
+          ) : null}
+          {onSetRecovery && !trained && !madeUp && !saved ? (
+            <Button
+              label={recovery ? 'ביטול יום התאוששות' : 'יום התאוששות'}
+              icon={recovery ? undefined : 'leaf-outline'}
+              variant={recovery ? 'plain' : 'secondary'}
+              onPress={() => { haptic.selection(); onSetRecovery(t.key, !recovery); onClose(); }}
+              accessibilityHint="מנוחה מכוונת אחרי מאמץ — לא נחשב פספוס"
+            />
+          ) : null}
+          {!trained && !madeUp && !saved && !recovery ? (
             <Button
               label={excused ? 'ביטול יום מוצדק' : 'יום מוצדק (מחלה / חופש)'}
               icon={excused ? undefined : 'bandage-outline'}

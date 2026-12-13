@@ -196,6 +196,29 @@ console.log('--- השלמה ---');
   t('אחרי השלמה אין מה להציל', () => ok(J.rescuableMiss([], P, fixed, '2026-10-04', T) === null));
 }
 
+console.log('--- שבוע סקי ויום התאוששות ---');
+{
+  const P = ['strength', 'run', 'rest', 'strength', 'run', 'strength', 'run'];
+  const T = '2026-12-13';
+  const loaded = { startedAt: '2026-11-20', logs: { '2026-12-05': { trained: true }, '2026-12-08': { excused: true, goals: { g: { done: true } } } } };
+  const r = J.seedSkiWeek(loaded);
+  t('ימי הסקי נספרים כאימון', () => ok(['2026-12-06', '2026-12-08', '2026-12-11'].every((k) => J.dayStatus({ goals: [], plan: P, log: r.logs[k], key: k, today: T }) === 'done')));
+  t('יום מוצדק בשבוע הסקי הפך ליום סקי, והיעדים נשמרו', () => ok(!r.logs['2026-12-08'].excused && r.logs['2026-12-08'].activity === 'ski' && r.logs['2026-12-08'].goals.g.done));
+  t('שבת 12.12 = יום התאוששות (מנוחה)', () => ok(J.dayStatus({ goals: [], plan: P, log: r.logs['2026-12-12'], key: '2026-12-12', today: T }) === 'rest'));
+  t('הרצף ממשיך דרך שבוע הסקי', () => ok(J.currentStreak([], P, r.logs, '2026-11-20', T) === 7, 'קיבלנו ' + J.currentStreak([], P, r.logs, '2026-11-20', T)));
+  t('מילוי חד-פעמי', () => { const again = J.seedSkiWeek({ ...loaded, ...r, logs: { ...r.logs, '2026-12-07': { trained: false } } }); ok(again.logs['2026-12-07'].trained === false); });
+  t('משתמש שהתחיל אחרי — בלי מילוי', () => ok(!J.seedSkiWeek({ startedAt: '2026-12-10', logs: {} }).logs['2026-12-10']));
+  t('פס אחד על כל ימי הסקי בשבוע', () => {
+    const week = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'];
+    const runs = J.activityRuns(week, r.logs);
+    ok(runs.length === 1 && runs[0].start === 0 && runs[0].end === 5, JSON.stringify(runs));
+  });
+  t('רווח בין ימים = שני פסים', () => {
+    const lg = { a: { activity: 'ski' }, c: { activity: 'ski' } };
+    ok(J.activityRuns(['a', 'b', 'c', null, null, null, null], lg).length === 2);
+  });
+}
+
 console.log('--- הצלת רצף ---');
 {
   const P = ['strength', 'run', 'rest', 'strength', 'run', 'strength', 'run'];

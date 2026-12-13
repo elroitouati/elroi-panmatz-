@@ -540,7 +540,7 @@ export function examCountdown(state, today) {
   const n = dayDiff(today, first);
   if (n > 0) return isWindow ? `עוד ${n} ימים לחלון המבחן (${fmtWindow(state)})` : `עוד ${n} ימים למבחן (${fmtDay(first)})`;
   if (today <= last) return isWindow ? `חלון המבחן פתוח · עד ${fmtDay(last)}` : 'המבחן היום';
-  return 'חלון המבחן הסתיים';
+  return isWindow ? 'חלון המבחן הסתיים' : 'המבחן עבר';
 }
 
 export { addDays, subName };
