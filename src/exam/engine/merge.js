@@ -85,6 +85,13 @@ export function mergeExam(a, b) {
   const activeSim = simB ? b.activeSim : a.activeSim;
   const simAt = Math.max(a.simAt || 0, b.simAt || 0);
 
+  // ---- דחיות לתאריך: לפי מפתח, החדשה (at) מנצחת. to: null = בוטלה ----
+  const postpone = {};
+  for (const k of keysOf(a.postpone, b.postpone)) {
+    const x = a.postpone?.[k], y = b.postpone?.[k];
+    postpone[k] = !x ? y : !y ? x : (y.at || 0) > (x.at || 0) ? y : x;
+  }
+
   const na = a.newToday || { d: '', n: 0 }, nb = b.newToday || { d: '', n: 0 };
   const newToday = na.d === nb.d ? { d: na.d, n: Math.max(na.n, nb.n) } : na.d > nb.d ? na : nb;
 
@@ -97,7 +104,7 @@ export function mergeExam(a, b) {
     diagnosticDone: !!(a.diagnosticDone || b.diagnosticDone),
     resetAt: ra,
     attempts, sessions, cards, errors, errorsGone: gone, lessons, daily,
-    settings, settingsAt, activeSim, simAt, newToday,
+    settings, settingsAt, activeSim, simAt, newToday, postpone,
   };
 }
 
@@ -106,5 +113,5 @@ export function fingerprint(s) {
   if (!s) return '';
   return [s.resetAt || 0, s.attempts?.length, s.attempts?.[s.attempts.length - 1]?.t, s.sessions?.length, Object.keys(s.cards || {}).length,
     JSON.stringify(s.cards || {}).length, Object.keys(s.errors || {}).length, JSON.stringify(s.errors || {}).length, JSON.stringify(s.lessons || {}),
-    JSON.stringify(s.daily || {}).length, s.settingsAt || 0, s.simAt || 0, s.diagnosticDone ? 1 : 0, JSON.stringify(s.newToday || {})].join('|');
+    JSON.stringify(s.daily || {}).length, s.settingsAt || 0, s.simAt || 0, s.diagnosticDone ? 1 : 0, JSON.stringify(s.newToday || {}), JSON.stringify(s.postpone || {})].join('|');
 }

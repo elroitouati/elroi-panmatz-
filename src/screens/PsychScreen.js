@@ -7,7 +7,7 @@ import ExamTasksCard from '../components/ExamTasksCard';
 import { colors, radius, space } from '../design/tokens';
 import { text } from '../design/typography';
 import { useExam } from '../exam/ExamContext';
-import { pace, PACE_LABEL, fmtDay, fmtWindow } from '../exam/engine/brain';
+import { pace, PACE_LABEL, fmtDay, fmtWindow, examWindow } from '../exam/engine/brain';
 import { dayDiff } from '../exam/engine/time';
 
 // ============================================================================
@@ -29,7 +29,7 @@ export default function PsychScreen() {
       </Reveal>
       <Reveal index={1}>
         <View style={styles.row}>
-          <Stat icon="hourglass-outline" big={String(Math.max(0, days))} label="ימים לחלון המבחן" />
+          <Stat icon="hourglass-outline" big={String(Math.max(0, days))} label={examWindow(state).isWindow ? 'ימים לחלון המבחן' : 'ימים למבחן'} />
           <Stat icon="pulse-outline" big={state.attempts.length ? `${Math.round(p.now * 100)}%` : '—'} label={state.attempts.length ? PACE_LABEL[p.status] : 'מוכנות'} />
         </View>
         <Text style={[text.caption, styles.note]}>

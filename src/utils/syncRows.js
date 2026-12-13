@@ -65,12 +65,15 @@ export function parseGoalId(goalId) {
 }
 
 // משימות הלימוד של יום: היום והעבר — מהתוכנית השמורה; ימים קדימה — הערכה (planFor)
-export function examRowsForDate(exam, dateKey, todayKey, planFor) {
+// adjust(dateKey, plan) — מחיל דחיות לתאריך ("דחה לתאריך") על התוכנית
+export function examRowsForDate(exam, dateKey, todayKey, planFor, adjust) {
   if (!exam) return [];
   const saved = exam.daily?.[dateKey]?.plan;
-  let tasks = [];
-  if (saved) tasks = saved.tasks || [];
-  else if (dateKey >= todayKey && planFor) tasks = planFor(dateKey)?.tasks || [];
+  let plan = null;
+  if (saved) plan = saved;
+  else if (dateKey >= todayKey && planFor) plan = planFor(dateKey);
+  if (adjust) plan = adjust(dateKey, plan);
+  const tasks = plan?.off ? [] : plan?.tasks || [];
   const done = exam.daily?.[dateKey]?.done || {};
   return tasks.map((t) => ({
     date: dateKey,
@@ -104,7 +107,7 @@ export function rowsForRange(state, fromKey, toKey, ctx = {}) {
     rowsForDate(state, k).forEach((r) => {
       out[rowKey(r)] = r;
     });
-    examRowsForDate(ctx.exam, k, today, ctx.planFor).forEach((r) => {
+    examRowsForDate(ctx.exam, k, today, ctx.planFor, ctx.adjust).forEach((r) => {
       out[rowKey(r)] = r;
     });
   }

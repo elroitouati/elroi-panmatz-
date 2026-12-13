@@ -321,7 +321,7 @@ export function catchUp(state, day) {
     const d = addDays(day, -i);
     if (d < start || d <= diag || offAt(d)) continue;
     const saved = state.daily?.[d];
-    const plan = saved?.plan;
+    const plan = applyPostpone(state, d, saved?.plan);
     const done = saved?.done || {};
     if (plan) {
       if (plan.off || plan.notStarted) continue;
@@ -332,7 +332,7 @@ export function catchUp(state, day) {
       for (const t of plan.tasks) if (t.displaced) missed += t.displaced;
     } else {
       // יום שהאפליקציה לא נפתחה בו
-      const est = planForDay(state, d, { noCatch: true });
+      const est = applyPostpone(state, d, planForDay(state, d, { noCatch: true }));
       const pr = est.tasks.find((t) => t.id === 'practice');
       if (pr) { missed += pr.minutes; out.missedDays++; }
     }
@@ -341,20 +341,104 @@ export function catchUp(state, day) {
 
   const doneSince = (mode, from) => (state.sessions || []).some((s) => s.mode === mode && s.complete && s.d >= from);
   // בדיקה שבועית: שישי האחרון (לא היום), אם לא נעשתה מאז
+  const P = postpones(state);
+  const pushedOff = (task, from) => P.some((p) => p.task === task && p.from === from && p.to > day);
   for (let i = 1; i <= 6; i++) {
     const d = addDays(day, -i);
     if (weekdayOf(d) !== 5) continue;
-    if (d >= start && !offAt(d) && !isSimDay(state, d) && !doneSince('weekly', d)) out.weeklyDue = d;
+    if (d >= start && !offAt(d) && !isSimDay(state, d) && !doneSince('weekly', d) && !pushedOff('weekly', d)) out.weeklyDue = d;
     break;
+  }
+  // בדיקה שבועית שנדחתה לתאריך: מגיעה ביום שנקבע (ואם לא נעשתה — ממשיכה עד שבוע אחריו)
+  for (const p of P) {
+    if (p.task !== 'weekly' || p.to > day || dayDiff(p.to, day) > 7 || doneSince('weekly', p.from)) continue;
+    if (weekdayOf(day) === 5 && p.to < day) continue; // ביום שישי יש ממילא בדיקה שבועית
+    out.weeklyDue = p.from;
   }
   // סימולציה שפוספסה (עד 10 ימים אחורה)
   for (const s of (state.settings.simDates || []).slice().sort()) {
     if (s >= day || s < start || dayDiff(s, day) > 10 || offAt(s)) continue;
-    if (doneSince('sim', s)) continue;
+    if (doneSince('sim', s) || pushedOff('sim', s)) continue;
+    if (P.some((p) => p.task === 'sim' && p.from === s)) continue; // נדחתה — מטופלת למטה
     const wd = weekdayOf(day);
     if (wd === 5 || wd === 6 || dayDiff(s, day) >= 2) out.simDue = s;
   }
+  for (const p of P) {
+    if (p.task !== 'sim' || p.to > day || dayDiff(p.to, day) > 7 || doneSince('sim', p.from)) continue;
+    out.simDue = p.from;
+  }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+//  דחייה לתאריך ("דחה לתאריך"): משימה מתוכננת עוברת ליום אחר.
+//  נשמר ב-state.postpone (גם בענן, exam_state.data.postpone):
+//    { "<task>|<from>": { task, from, to, at } }
+//  task = 'weekly' | 'sim' | מזהה משימה ('practice', 'words', 'errors', 'lesson-…')
+//  from = היום המקורי (לבדיקה שבועית/סימולציה שבהשלמה: יום שישי / תאריך הסימולציה
+//         המקורי; מתקבל גם היום שבו היא מופיעה כרגע). to = התאריך החדש (YYYY-MM-DD).
+//  to: null = ביטול הדחייה. at = מילישניות (החדש מנצח במיזוג בין מכשירים).
+//  לפני to — המשימה לא מתוכננת; ביום to היא נכנסת לתוכנית.
+// ---------------------------------------------------------------------------
+export function postpones(state) {
+  return Object.values(state?.postpone || {}).filter((p) => p && p.task && p.from && p.to);
+}
+export function postponeTaskKey(task) {
+  return task.mode === 'weekly' ? 'weekly' : task.kind === 'sim' ? 'sim' : String(task.id).split('~')[0];
+}
+// מאיזה יום המשימה "באה" (לבדיקה/סימולציה בהשלמה — היום המקורי)
+export function postponeFrom(task, day) {
+  return (task.mode === 'weekly' || task.kind === 'sim') && task.makeup ? task.makeup : task.postponedFrom || day;
+}
+function awayFrom(P, day, task) {
+  const k = postponeTaskKey(task);
+  return P.find((p) => p.task === k && p.to > day && (p.from === day || p.from === task.makeup || p.from === task.postponedFrom));
+}
+// מחיל דחיות על תוכנית של יום (שמורה או מחושבת). בלי דחיות — מחזיר אותה כמו שהיא.
+export function applyPostpone(state, day, plan) {
+  const P = postpones(state);
+  if (!plan || !P.length || !plan.tasks || plan.off || plan.notStarted) return plan;
+  let changed = false, freed = 0;
+  const tasks = [];
+  for (const t of plan.tasks) {
+    if (awayFrom(P, day, t)) {
+      changed = true;
+      if (t.mode === 'weekly' || t.kind === 'sim') freed = Math.max(freed, t.displaced || Math.max(10, dailyMinutes(state, day) - 12));
+      continue;
+    }
+    tasks.push(t);
+  }
+  // בדיקה/סימולציה שנדחתה — במקומה תרגול רגיל
+  if (freed && !tasks.some((t) => t.id === 'practice') && !awayFrom(P, day, { id: 'practice' })) {
+    const count = Math.max(8, Math.round((freed * 60) / 55));
+    tasks.push({ id: 'practice', kind: 'quiz', mode: 'daily', title: 'תרגול מעורב', sub: `${count} שאלות משולבות`, minutes: freed, count });
+  }
+  // משימות רגילות שנדחו ליום הזה
+  for (const p of P) {
+    if (p.to !== day || p.task === 'weekly' || p.task === 'sim') continue;
+    const id = `${p.task}~${p.from}`;
+    if (tasks.some((t) => t.id === id)) continue;
+    const src = state.daily?.[p.from]?.plan || planForDay(state, p.from, { noCatch: true });
+    const orig = src?.tasks?.find((t) => t.id === p.task);
+    if (!orig) continue;
+    tasks.push({ ...orig, id, postponedFrom: p.from, sub: `נדחה מ${fmtDay(p.from)} · ${orig.sub || ''}` });
+    changed = true;
+  }
+  if (!changed) return plan;
+  const out = { ...plan, tasks, minutes: tasks.reduce((a, t) => a + (t.minutes || 0), 0) };
+  if (!tasks.some((t) => t.mode === 'weekly')) delete out.weekly;
+  if (!tasks.some((t) => t.kind === 'sim')) delete out.sim;
+  return out;
+}
+// התוכנית האפקטיבית של יום: השמורה (או מחושבת) + דחיות
+export function planOf(state, day, today) {
+  const saved = state.daily?.[day]?.plan;
+  const plan = saved || (day >= today ? planForDay(state, day, { noCatch: day !== today }) : null);
+  return applyPostpone(state, day, plan);
+}
+// משימות שנדחו מהיום הזה (לתצוגה)
+export function postponedFromDay(state, day) {
+  return postpones(state).filter((p) => p.from === day && p.to > day);
 }
 
 // ---------------------------------------------------------------------------
@@ -374,7 +458,7 @@ export function makeupDays(state, today) {
     if (d < start || d <= diag) break;
     if (isOffDay(state, d)) continue;
     const saved = state.daily?.[d];
-    const plan = saved?.plan || planForDay(state, d, { noCatch: true });
+    const plan = applyPostpone(state, d, saved?.plan || planForDay(state, d, { noCatch: true }));
     if (!plan || plan.off || plan.notStarted) continue;
     const done = saved?.done || {};
     const tasks = plan.tasks.filter((t) => t.kind !== 'sim' && t.mode !== 'weekly' && t.mode !== 'diagnostic');
@@ -412,7 +496,7 @@ export function planForDay(state, day, opts = {}) {
   const wordsMin = deck.length ? Math.max(3, Math.round(deck.length * 0.35)) : 0;
   if (wd === 5 || cu.weeklyDue) {
     const makeup = wd !== 5;
-    tasks.push({ id: 'weekly', kind: 'quiz', mode: 'weekly', title: makeup ? 'בדיקה שבועית (השלמה)' : 'בדיקה שבועית', sub: makeup ? `מיום שישי · 32 שאלות · 30 דק׳` : '32 שאלות · 30 דק׳ בזמן אמת', minutes: 30, count: 32, ...(makeup ? { makeup: cu.weeklyDue, displaced: displacedPractice } : {}) });
+    tasks.push({ id: 'weekly', kind: 'quiz', mode: 'weekly', title: makeup ? 'בדיקה שבועית (השלמה)' : 'בדיקה שבועית', sub: makeup ? `מ${fmtDay(cu.weeklyDue)} · 32 שאלות · 30 דק׳` : '32 שאלות · 30 דק׳ בזמן אמת', minutes: 30, count: 32, ...(makeup ? { makeup: cu.weeklyDue, displaced: displacedPractice } : {}) });
     if (deck.length) tasks.push({ id: 'words', kind: 'cards', title: 'כרטיסיות מילים', sub: `${deck.length} מילים`, minutes: wordsMin, count: deck.length });
     return { minutes: 30 + wordsMin, tasks, weekly: true };
   }
@@ -556,7 +640,7 @@ export function examDay(state, day, today) {
   if (isOffDay(state, day)) return { status: 'off' };
   const excused = isExcusedDay(state, day);
   const saved = state.daily?.[day];
-  const plan = saved?.plan || (day >= today ? planForDay(state, day, { noCatch: day !== today }) : null);
+  const plan = planOf(state, day, today);
   const kind = plan?.sim ? 'sim' : plan?.weekly ? 'weekly' : isSimDay(state, day) ? 'sim' : weekdayOf(day) === 5 ? 'weekly' : null;
   const done = saved?.done || {};
   const tasks = plan?.tasks || [];

@@ -230,6 +230,14 @@ ok(M.lessons.series.done && M.lessons.series.step === 8 && M.lessons.figures.ste
 ok(M.daily['2026-11-24'].done.words && M.daily['2026-11-24'].done.practice && M.daily['2026-11-24'].plan, 'daily done merged');
 ok(M.newToday.n === 7 && M.diagnosticDone, 'newToday max, diagnostic OR');
 ok(fingerprint(mergeExam(A, B)) === fingerprint(mergeExam(B, A)), 'merge symmetric');
+{
+  const X = { ...A, postpone: { 'weekly|2026-12-11': { task: 'weekly', from: '2026-12-11', to: '2026-12-15', at: 1 } } };
+  const Y = { ...B, postpone: { 'weekly|2026-12-11': { task: 'weekly', from: '2026-12-11', to: null, at: 2 }, 'practice|2026-12-14': { task: 'practice', from: '2026-12-14', to: '2026-12-16', at: 1 } } };
+  const m1 = mergeExam(X, Y), m2 = mergeExam(Y, X);
+  ok(m1.postpone['weekly|2026-12-11'].to === null && m1.postpone['practice|2026-12-14'].to === '2026-12-16', 'merge postpone: newest wins, union');
+  ok(JSON.stringify(m1.postpone) === JSON.stringify(m2.postpone), 'merge postpone symmetric');
+  ok(fingerprint(X) !== fingerprint(A), 'fingerprint sees postpone (server-side write is picked up)');
+}
 ok(fingerprint(mergeExam(M, M)) === fingerprint(M), 'merge idempotent');
 ok(fingerprint(mergeExam(M, A)) === fingerprint(M), 'merge absorbs older copy');
 const R = { ...base, resetAt: 100, attempts: [] };
@@ -245,6 +253,47 @@ for (let sd = 1; sd < 400; sd++) {
 }
 ok(gram === 0, `logic grammar (${gram})`);
 
+// ---- דחה לתאריך ----
+{
+  const ski = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'];
+  const S = { ...base, diagnosticDone: true, createdAt: '2026-11-24',
+    settings: { ...base.settings, startDate: '2026-11-24', examDate: '2027-01-19', simDates: ['2026-12-18'], offDays: ski, weeklyOff: [6] },
+    sessions: [{ id: 'd0', mode: 'diagnostic', complete: true, d: '2026-11-24', t: 1 }] };
+  // בלי דחייה: 11.12 יום חופש — אין השלמה
+  ok(!brain.catchUp(S, '2026-12-13').weeklyDue, 'שישי של חופש — אין בדיקה בהשלמה');
+  const P = { ...S, postpone: { 'weekly|2026-12-11': { task: 'weekly', from: '2026-12-11', to: '2026-12-15', at: 5 } } };
+  ok(!brain.planForDay(P, '2026-12-14').tasks.some((t) => t.mode === 'weekly'), 'לפני התאריך — אין בדיקה');
+  const p15 = brain.planForDay(P, '2026-12-15');
+  ok(p15.tasks[0].id === 'weekly' && p15.tasks[0].makeup === '2026-12-11' && p15.weekly, `ביום שנקבע — בדיקה שבועית (${p15.tasks.map((t) => t.id)})`);
+  ok(brain.planForDay(P, '2026-12-16').tasks[0].id === 'weekly', 'לא נעשתה — ממשיכה למחרת');
+  const doneW = { ...P, sessions: [...P.sessions, { id: 'w1', mode: 'weekly', complete: true, d: '2026-12-15', t: 2 }] };
+  ok(!brain.planForDay(doneW, '2026-12-16').tasks.some((t) => t.mode === 'weekly'), 'נעשתה — לא חוזרת');
+  // תוכנית שמורה של היום (13.12) עם הבדיקה — הדחייה מוציאה אותה ומחזירה תרגול
+  const savedPlan = { tasks: [{ id: 'weekly', kind: 'quiz', mode: 'weekly', title: 'בדיקה שבועית (השלמה)', minutes: 30, count: 32, makeup: '2026-12-11', displaced: 18 }, { id: 'words', kind: 'cards', minutes: 4 }], weekly: true, minutes: 34 };
+  const P13 = { ...P, daily: { '2026-12-13': { plan: savedPlan, done: {} } } };
+  const t13 = brain.planOf(P13, '2026-12-13', '2026-12-13');
+  ok(!t13.weekly && !t13.tasks.some((t) => t.mode === 'weekly') && t13.tasks.find((t) => t.id === 'practice')?.minutes === 18, `היום: בלי בדיקה, עם תרגול (${t13.tasks.map((t) => t.id)})`);
+  ok(brain.examDay(P13, '2026-12-13', '2026-12-13').kind !== 'weekly', 'בלוח: היום כבר לא יום בדיקה');
+  // משימה רגילה: תרגול 14.12 → 16.12
+  const G = { ...S, postpone: { 'practice|2026-12-14': { task: 'practice', from: '2026-12-14', to: '2026-12-16', at: 1 } } };
+  ok(!brain.planOf(G, '2026-12-14', '2026-12-14').tasks.some((t) => t.id === 'practice'), 'תרגול נדחה — לא ביום המקורי');
+  const g16 = brain.planOf(G, '2026-12-16', '2026-12-14');
+  ok(g16.tasks.some((t) => t.id === 'practice~2026-12-14' && t.postponedFrom === '2026-12-14') && g16.tasks.some((t) => t.id === 'practice'), 'ביום החדש — גם התרגול שלו וגם זה שנדחה');
+  const d14 = { '2026-12-14': { plan: brain.planForDay(G, '2026-12-14', { noCatch: true }), done: {} } };
+  const dG = brain.catchUp({ ...G, daily: d14 }, '2026-12-15').debt, dS = brain.catchUp({ ...S, daily: d14 }, '2026-12-15').debt;
+  ok(dG < dS, `תרגול שנדחה לא נחשב חוב (${dG} < ${dS})`);
+  // דחייה של משימה שכבר נדחתה מעדכנת את אותה רשומה
+  const copy = g16.tasks.find((t) => t.id === 'practice~2026-12-14');
+  ok(brain.postponeTaskKey(copy) === 'practice' && brain.postponeFrom(copy, '2026-12-16') === '2026-12-14', 'דחייה חוזרת — אותו מפתח');
+  ok(brain.postponeFrom(savedPlan.tasks[0], '2026-12-13') === '2026-12-11', 'בדיקה בהשלמה — מפתח לפי יום שישי המקורי');
+  // סימולציה
+  const SM = { ...S, settings: { ...S.settings, offDays: [] }, postpone: { 'sim|2026-12-18': { task: 'sim', from: '2026-12-18', to: '2026-12-20', at: 1 } } };
+  ok(!brain.planOf(SM, '2026-12-18', '2026-12-18').sim && brain.planOf(SM, '2026-12-18', '2026-12-18').tasks.some((t) => t.id === 'practice'), 'סימולציה נדחתה — ביום שלה תרגול');
+  ok(!brain.planForDay(SM, '2026-12-19').sim, 'לפני התאריך — לא בהשלמה');
+  ok(brain.planForDay(SM, '2026-12-20').sim, 'ביום שנקבע — סימולציה');
+  // ביטול (to: null)
+  ok(brain.planForDay({ ...P, postpone: { 'weekly|2026-12-11': { task: 'weekly', from: '2026-12-11', to: null, at: 9 } } }, '2026-12-15').tasks[0].id !== 'weekly', 'בוטלה — חוזר להתנהגות הרגילה');
+}
 { // תאריך מבחן יחיד: 19.1
   const plain = (x) => x.replace(/[\u2066-\u2069]/g, '');
   const D = { settings: { examDate: '2027-01-19', examDateLast: '2027-01-19' } };

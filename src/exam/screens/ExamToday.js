@@ -8,7 +8,7 @@ import Page from '../components/Page';
 import { useX, Btn, Tile, CheckDot, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam, useToday } from '../ExamContext';
 import { startTask, TASK_ICON } from '../actions';
-import { dayDiff, weekdayOf } from '../engine/time';
+import { dayDiff, weekdayOf, addDays } from '../engine/time';
 import { wordStats } from '../engine/srs';
 import { WORDS } from '../data/words';
 import { fmtDay, startOf, examCountdown, makeupDays } from '../engine/brain';
@@ -23,13 +23,17 @@ import { dir } from '../../design/rtl';
 
 export default function ExamToday({ navigation }) {
   const { c, t } = useX();
-  const { state, today, setOffToday, setExcused, ensureDayPlan } = useExam();
+  const { state, today, setOffToday, setExcused, ensureDayPlan, postponeTask, cancelPostpone } = useExam();
   const day = useToday();
   const [makeup, setMakeup] = useState(null); // יום קודם שנבחר להשלמה
+  const [moving, setMoving] = useState(null); // משימה שנבחרה לדחייה
   if (!state || !day) return null;
   const missed = makeupDays(state, today);
   const openMakeup = makeup ? missed.find((m) => m.day === makeup) : null;
   const dayName = (d) => `יום ${HEB_WEEKDAYS_FULL[weekdayOf(d)]}, ${fmtDay(d)}`;
+  // דחיות פעילות לימים הבאים
+  const moved = Object.entries(state.postpone || {}).filter(([, p]) => p && p.to && p.to > today).sort((a, b) => (a[1].to < b[1].to ? -1 : 1));
+  const nextDays = [1, 2, 3, 4, 5, 6, 7].map((i) => addDays(today, i));
   const { plan, done, off, excused } = day;
   const next = plan.tasks.find((x) => !done[x.id]);
   const allDone = plan.tasks.length > 0 && !next;
@@ -39,7 +43,6 @@ export default function ExamToday({ navigation }) {
   const qCount = left.filter((x) => x.kind === 'quiz' || x.kind === 'sim').reduce((s, x) => s + (x.count || 0), 0);
   const wCount = left.find((x) => x.kind === 'cards')?.count || 0;
   const dayMin = plan.tasks.reduce((s, x) => s + (x.minutes || 0), 0);
-  const daysLeft = dayDiff(today, state.settings.examDate);
   const ws = wordStats(WORDS, state.cards, today);
   const wd = weekdayOf(today);
   const toFriday = (5 - wd + 7) % 7;
@@ -56,7 +59,7 @@ export default function ExamToday({ navigation }) {
     : next ? `עכשיו: ${next.title}` : '';
 
   return (
-    <Page title="היום" over={daysLeft > 0 ? `יום ${HEB_WEEKDAYS_FULL[wd]} · עוד ${daysLeft} ימים לחלון המבחן` : `יום ${HEB_WEEKDAYS_FULL[wd]} · ${examCountdown(state, today)}`}
+    <Page title="היום" over={`יום ${HEB_WEEKDAYS_FULL[wd]} · ${examCountdown(state, today).replace(/ \(.*\)$/, '')}`}
       action={<Press onPress={() => navigation.navigate('ExamSettings')} accessibilityLabel="הגדרות" scaleTo={0.94} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="settings-outline" size={24} color={c.ink} /></Press>}>
       {state.activeSim ? (
         <Reveal index={0}>
@@ -103,12 +106,56 @@ export default function ExamToday({ navigation }) {
                   </View>
                   <Text style={[t.sub, { fontFamily: font.b }]}>{task.minutes} דק׳</Text>
                   <Ionicons name={TASK_ICON[task.kind]} size={20} color={c.steel} />
+                  {!isDone ? (
+                    <Press onPress={() => setMoving(task)} accessibilityLabel={`לדחות לתאריך: ${task.title}`} scaleTo={0.9} hitSlop={8}
+                      style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginEnd: -6 }}>
+                      <Ionicons name="calendar-outline" size={19} color={c.steel} />
+                    </Press>
+                  ) : null}
                 </Press>
               );
             })}
           </View>
         </Reveal>
       ) : null}
+
+      {moved.length ? (
+        <Reveal index={2}>
+          <SectionTitle>נדחו לימים הבאים</SectionTitle>
+          <View style={{ backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' }}>
+            {moved.map(([key, p], i) => (
+              <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
+                <Ionicons name="arrow-undo-outline" size={20} color={c.deep} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={t.strong} numberOfLines={1}>{TASK_NAME(p.task)}</Text>
+                  <Text style={t.sub} numberOfLines={1}>{`ל${dayName(p.to)}`}</Text>
+                </View>
+                <Press onPress={() => cancelPostpone(key)} accessibilityLabel={`לבטל את הדחייה של ${TASK_NAME(p.task)}`} scaleTo={0.94}
+                  style={{ paddingVertical: 6, paddingHorizontal: 10 }}>
+                  <Text style={[t.sub, { fontFamily: font.b, color: c.deep }]}>ביטול</Text>
+                </Press>
+              </View>
+            ))}
+          </View>
+        </Reveal>
+      ) : null}
+
+      <ExamSheet visible={!!moving} onClose={() => setMoving(null)} secondary="ביטול"
+        title={moving ? `לדחות: ${moving.title}` : ''}
+        body="המשימה תצא מהתוכנית של היום ותופיע ביום שתבחר. עד אז המערכת לא תתכנן אותה.">
+        {moving ? (
+          <View style={{ backgroundColor: c.paper, borderRadius: 18, overflow: 'hidden', marginBottom: 16 }}>
+            {nextDays.map((d, i) => (
+              <Press key={d} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} accessibilityLabel={`לדחות ל${dayName(d)}`}
+                onPress={() => { postponeTask(moving, today, d); setMoving(null); }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
+                <Ionicons name="calendar-outline" size={20} color={c.deep} />
+                <Text style={[t.strong, { flex: 1 }]} numberOfLines={1}>{i === 0 ? `מחר · ${dayName(d)}` : dayName(d)}</Text>
+              </Press>
+            ))}
+          </View>
+        ) : null}
+      </ExamSheet>
 
       {missed.length ? (
         <Reveal index={3}>
@@ -161,6 +208,9 @@ export default function ExamToday({ navigation }) {
     </Page>
   );
 }
+
+const TASK_NAME = (k) => ({ weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', practice: 'תרגול מעורב', words: 'כרטיסיות מילים', errors: 'חזרה על טעויות' }[k]
+  || (String(k).startsWith('lesson-') ? 'לימוד' : 'משימה'));
 
 function Meta({ big, label }) {
   return (

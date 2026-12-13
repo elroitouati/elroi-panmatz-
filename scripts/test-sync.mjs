@@ -209,5 +209,13 @@ t('יעד של פנמ"צ שנעלם עדיין מסומן deleted', () => {
   ok(d.length === 1 && d[0].deleted === true);
 });
 
+t('exam: adjust (דחה לתאריך) משנה את השורות', () => {
+  const adjust = (d, plan) => (d === TODAY && plan ? { ...plan, tasks: plan.tasks.filter((x) => x.id !== 'words') } : plan);
+  const rows = S.examRowsForDate(exam, TODAY, TODAY, planFor, adjust);
+  ok(!rows.some((r) => r.goal_id === 'exam:words'));
+  const fwd = S.examRowsForDate(exam, '2026-11-26', TODAY, planFor, (d, p) => ({ ...p, tasks: [...p.tasks, { id: 'weekly', title: 'בדיקה שבועית', sub: '' }] }));
+  ok(fwd.some((r) => r.goal_id === 'exam:weekly'));
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

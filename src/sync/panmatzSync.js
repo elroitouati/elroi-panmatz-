@@ -27,7 +27,7 @@ const META_KEY = 'elroi-panmatz-sync-v1'; // נפרד לגמרי ממפתח הנ
 const ts = (v) => (v ? new Date(v).getTime() : 0);
 
 let meta = null; // { pushed: { key: row }, queue: [row+updated_at] }
-let host = null; // { getState, update, getExamState, examPlanFor, onExamDone }
+let host = null; // { getState, update, getExamState, examPlanFor, examAdjust, onExamDone }
 let channel = null;
 let debounce = null;
 const listeners = new Set();
@@ -83,7 +83,7 @@ async function queueChanges(state) {
   // משימות הלימוד מגיעות ממצב עולם המבחן (מפתח נפרד). עד שהוא נטען — לא
   // שולחים שורות exam וגם לא מוחקים את אלה שכבר נשלחו.
   const exam = host?.getExamState?.() || null;
-  const current = rowsForRange(state, from, to, { exam, planFor: host?.examPlanFor, today });
+  const current = rowsForRange(state, from, to, { exam, planFor: host?.examPlanFor, adjust: host?.examAdjust, today });
   const pushed = exam ? meta.pushed : Object.fromEntries(Object.entries(meta.pushed).filter(([, r]) => !String(r.goal_id).startsWith(EXAM)));
   const changed = diffRows(current, pushed, today, from, to);
   if (!changed.length) return;
@@ -219,9 +219,9 @@ function unsubscribe() {
 // ---------------------------------------------------------------------------
 //  חיבור לאפליקציה (נקרא פעם אחת מ-AppContext)
 // ---------------------------------------------------------------------------
-export function attachSync({ getState, update, getExamState, examPlanFor, onExamDone }) {
+export function attachSync({ getState, update, getExamState, examPlanFor, examAdjust, onExamDone }) {
   if (!supabaseConfigured) return () => {};
-  host = { getState, update, getExamState, examPlanFor, onExamDone };
+  host = { getState, update, getExamState, examPlanFor, examAdjust, onExamDone };
   const start = (user) => {
     setStatus({ user });
     if (user) subscribe(user);

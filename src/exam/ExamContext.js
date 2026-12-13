@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { keyOf, addDays } from './engine/time';
 import { review as srsReview, isDue } from './engine/srs';
-import { planForDay, readiness, trimAttempts, wordDeck, startOf, isOffDay, isExcusedDay } from './engine/brain';
+import { planForDay, readiness, trimAttempts, wordDeck, startOf, isOffDay, isExcusedDay, applyPostpone, postponeTaskKey, postponeFrom } from './engine/brain';
 import { scheduleStudyReminders, scheduleEvening } from './notify';
 import { mergeExam } from './engine/merge';
 import { attachExamSync, notifyExamChanged } from './examSync';
@@ -123,6 +123,15 @@ export function ExamProvider({ children }) {
           next.settingsAt = Date.now();
         }
       }
+      // הבדיקה השבועית של 11.12 (השלמה) נדחתה ליום שלישי 15.12 — בקשה מפורשת
+      if (!next.postWeekly1) {
+        next.postWeekly1 = true;
+        const key = 'weekly|2026-12-11';
+        const doneAfter = (next.sessions || []).some((x) => x.mode === 'weekly' && x.complete && x.d >= '2026-12-11');
+        if (next.diagnosticDone && !doneAfter && !next.postpone?.[key] && keyOf() <= '2026-12-15') {
+          next.postpone = { ...(next.postpone || {}), [key]: { task: 'weekly', from: '2026-12-11', to: '2026-12-15', at: Date.now() } };
+        }
+      }
       setState(next);
     })();
   }, []);
@@ -206,6 +215,7 @@ export function ExamProvider({ children }) {
     setExamApi({
       getState: () => stateRef.current,
       planFor: (day) => (stateRef.current ? planForDay(stateRef.current, day, { noCatch: day !== keyOf() }) : null),
+      adjust: (day, plan) => (stateRef.current ? applyPostpone(stateRef.current, day, plan) : plan),
       setTaskDone,
     });
     return () => setExamApi(null);
@@ -315,12 +325,22 @@ export function ExamProvider({ children }) {
     });
   }, []);
 
+  // דחה לתאריך: המשימה יוצאת מהיום שלה ונכנסת ביום to. to = null מבטל
+  const postponeTask = useCallback((task, day, to) => {
+    if (!task) return;
+    const key = `${postponeTaskKey(task)}|${postponeFrom(task, day)}`;
+    setState((s) => ({ ...s, postpone: { ...(s.postpone || {}), [key]: { task: postponeTaskKey(task), from: postponeFrom(task, day), to: to || null, at: Date.now() } } }));
+  }, []);
+  const cancelPostpone = useCallback((key) => {
+    setState((s) => (s.postpone?.[key] ? { ...s, postpone: { ...s.postpone, [key]: { ...s.postpone[key], to: null, at: Date.now() } } } : s));
+  }, []);
+
   const saveSim = useCallback((sim) => setState((s) => ({ ...s, activeSim: sim, simAt: Date.now() })), []);
 
   const resetExam = useCallback(() => setState(defaultExamState(keyOf(), Date.now())), []);
 
   const value = useMemo(() => ({
-    state, today, markTask, ensureDayPlan, recordSession, reviewWord, undoWord, setLesson, setErrorReason, updateSettings, setOffToday, setExcused, saveSim, resetExam,
+    state, today, markTask, ensureDayPlan, recordSession, reviewWord, undoWord, setLesson, setErrorReason, updateSettings, setOffToday, setExcused, saveSim, resetExam, postponeTask, cancelPostpone,
   }), [state, today]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -356,7 +376,7 @@ export function useToday() {
   if (!ex?.state) return null;
   const { state, today } = ex;
   const saved = today >= startOf(state) ? state.daily?.[today] : null;
-  const plan = saved?.plan || planForDay(state, today);
+  const plan = applyPostpone(state, today, saved?.plan || planForDay(state, today));
   const done = saved?.done || {};
   const off = !!plan.off;
   const excused = isExcusedDay(state, today);

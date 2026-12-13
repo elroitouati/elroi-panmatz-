@@ -137,6 +137,7 @@ export function AppProvider({ children }) {
       // משימות הלימוד הפסיכוטכני — דרך הגשר של עולם המבחן
       getExamState: () => examApi()?.getState() || null,
       examPlanFor: (day) => examApi()?.planFor(day),
+      examAdjust: (day, plan) => (examApi()?.adjust ? examApi().adjust(day, plan) : plan),
       onExamDone: (taskId, day, done) => examApi()?.setTaskDone(taskId, day, done),
     }),
     []
