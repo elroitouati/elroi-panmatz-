@@ -16,6 +16,7 @@ import {
   rowKey,
   rowsForRange,
   diffRows,
+  ownsRow,
   enqueue,
   applyRemoteDone,
   EXAM,
@@ -144,7 +145,7 @@ async function applyRemoteRows(rows) {
   let touched = false;
   const updates = [];
   rows.forEach((r) => {
-    if (!r || !r.date || !r.goal_id) return;
+    if (!r || !r.date || !r.goal_id || !ownsRow(r.goal_id)) return; // לא של פנמ"צ (למשל claude:) — לא נוגעים
     const key = rowKey(r);
     const mine = meta.queue.find((q) => rowKey(q) === key);
     if (mine && ts(mine.updated_at) >= ts(r.updated_at)) return; // השינוי המקומי חדש יותר

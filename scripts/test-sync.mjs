@@ -194,5 +194,20 @@ t('applyDone עם מזהה exam לא משנה יעדי אימון', () => {
   ok(S.applyDone(st, TODAY, 'exam:practice', true) === st);
 });
 
+t('ownsRow: יעדים, exam, stage, task — כן; claude ושאר קידומות — לא', () => {
+  ok(S.ownsRow('goal-pushups') && S.ownsRow('pullups') && S.ownsRow('exam:practice') && S.ownsRow('stage:interview') && S.ownsRow('task:x'));
+  ok(!S.ownsRow('claude:lashon-study') && !S.ownsRow('other:abc'));
+});
+t('שורת claude שנכנסה ל-pushed לא מסומנת deleted', () => {
+  const foreign = { date: '2026-10-26', goal_id: 'claude:lashon-study', title: 'למידה ללשון', target: '', done: false, deleted: false };
+  const d = S.diffRows({}, { [S.rowKey(foreign)]: foreign }, '2026-10-25', '2026-10-25', '2026-10-27');
+  ok(d.length === 0);
+});
+t('יעד של פנמ"צ שנעלם עדיין מסומן deleted', () => {
+  const mine = { date: '2026-10-26', goal_id: 'goal-pushups', title: 'שכיבות', target: '', done: false, deleted: false };
+  const d = S.diffRows({}, { [S.rowKey(mine)]: mine }, '2026-10-25', '2026-10-25', '2026-10-27');
+  ok(d.length === 1 && d[0].deleted === true);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

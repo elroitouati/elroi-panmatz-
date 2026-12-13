@@ -47,6 +47,14 @@ export const EXAM = 'exam:';
 export const STAGE = 'stage:';
 export const TASK = 'task:';
 
+// שורות ש"שייכות" לפנמ"צ: יעדי אימון (מזהה בלי קידומת) ו-exam: / stage: / task:.
+// שורות עם כל קידומת אחרת (למשל claude: — משימות שהעוזר כותב ל-My Day) לא של פנמ"צ:
+// היא לא מאמצת אותן, לא סופרת אותן, ולעולם לא מסמנת אותן deleted.
+export function ownsRow(goalId) {
+  const id = String(goalId || '');
+  return !id.includes(':') || id.startsWith(EXAM) || id.startsWith(STAGE) || id.startsWith(TASK);
+}
+
 // מזהה שורה → סוג + מזהה פנימי
 export function parseGoalId(goalId) {
   const id = String(goalId || '');
@@ -114,7 +122,7 @@ export function diffRows(current, pushed, todayKey, fromKey, toKey) {
     if (!pushed[k] || signature(pushed[k]) !== signature(r)) out.push(r);
   });
   Object.entries(pushed).forEach(([k, p]) => {
-    if (current[k] || p.deleted) return;
+    if (current[k] || p.deleted || !ownsRow(p.goal_id)) return;
     if (p.date < todayKey || p.date < fromKey || p.date > toKey) return;
     out.push({ ...p, deleted: true });
   });
