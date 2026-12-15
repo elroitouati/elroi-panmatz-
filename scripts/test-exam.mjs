@@ -253,6 +253,17 @@ for (let sd = 1; sd < 400; sd++) {
 }
 ok(gram === 0, `logic grammar (${gram})`);
 
+// ---- מכשיר חדש לא דורס הגדרות; הקצב נמדד מיום האבחון ----
+{
+  const real = { ...base, diagnosticDone: true, createdAt: '2026-11-23', attempts: [{ t: 1, d: '2026-11-24', topic: 'series', sub: 'add', seed: 1, ok: true, ms: 20000 }],
+    sessions: [{ id: 'd0', mode: 'diagnostic', complete: true, d: '2026-11-24', t: 1 }],
+    settings: { ...base.settings, startDate: '2026-11-24', offDays: ['2026-12-11'], examDate: '2027-01-19' }, settingsAt: 100 };
+  const blankDev = { ...base, createdAt: '2026-12-15', settings: { ...base.settings, startDate: '2026-12-16', offDays: [] }, settingsAt: 999999 };
+  ok(mergeExam(blankDev, real).settings.startDate === '2026-11-24' && mergeExam(real, blankDev).settings.offDays.length === 1, 'מכשיר ריק לא דורס הגדרות');
+  ok(brain.startOf({ ...real, settings: { ...real.settings, startDate: '2026-12-16' } }) === '2026-11-24', 'startDate אחרי האבחון — ההתחלה נשארת ביום האבחון');
+  const p1 = brain.pace(real, '2026-12-15'), p2 = brain.pace({ ...real, settings: { ...real.settings, startDate: '2026-12-14' } }, '2026-12-15');
+  ok(Math.abs(p1.expected - p2.expected) < 1e-9 && p1.progress > 0.3, `הקצב לא תלוי ב-startDate (${p1.expected.toFixed(3)} / ${p2.expected.toFixed(3)})`);
+}
 // ---- דחה לתאריך ----
 {
   const ski = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'];

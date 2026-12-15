@@ -70,6 +70,9 @@ export function ExamProvider({ children }) {
       try { const raw = await AsyncStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch (e) { /* מתחילים מחדש */ }
       const base = defaultExamState();
       const next = s ? { ...base, ...s, settings: { ...base.settings, ...(s.settings || {}) } } : base;
+      // מכשיר בלי התקדמות (חדש, או שעוד לא סונכרן): ההגדרות שלו הן ברירות מחדל ולא
+      // בחירה. settingsAt נשאר 0 — כדי שבסנכרון הראשון ההגדרות מהענן ינצחו ולא יידרסו.
+      const blank = !next.diagnosticDone && !(next.attempts || []).length && !(next.settingsAt > 0);
       // תאריך התחלה: מי שעוד לא התחיל לענות — התוכנית היומית מתחילה מחר
       if (!next.settings.startDate) {
         const today = keyOf();
@@ -123,6 +126,7 @@ export function ExamProvider({ children }) {
           next.settingsAt = Date.now();
         }
       }
+      if (blank) next.settingsAt = 0;
       // הבדיקה השבועית של 11.12 (השלמה) נדחתה ליום שלישי 15.12 — בקשה מפורשת
       if (!next.postWeekly1) {
         next.postWeekly1 = true;

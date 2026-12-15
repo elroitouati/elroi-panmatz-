@@ -114,7 +114,8 @@ export function pace(state, today) {
   // נקודת הפתיחה מחושבת מחדש מהנתונים של יום האבחון (ולא מערך שנשמר בנוסחה ישנה)
   const diag = (state.sessions || []).find((x) => x.mode === 'diagnostic' && x.complete);
   const start = diag ? Math.max(START_BASE, readiness(state.attempts.filter((a) => a.d <= diag.d))) : START_BASE;
-  const from = startOf(state);
+  // הקצב נמדד מיום האבחון — לא מ-startDate, שאפשר לשנות בהגדרות
+  const from = diag?.d || startOf(state);
   const total = Math.max(1, dayDiff(from, exam));
   const elapsed = Math.min(total, Math.max(0, dayDiff(from, today)));
   const expected = start + (TARGET - start) * (elapsed / total);
@@ -276,8 +277,16 @@ export function wordDeck(state, day) {
 }
 
 // תאריך תחילת התוכנית היומית (לפני — אין משימות; אפשר לתרגל חופשי)
+// יום האבחון (ההתחלה האמיתית של התרגול)
+export function diagnosticDay(state) {
+  return (state.sessions || []).filter((x) => x.mode === 'diagnostic' && x.complete).map((x) => x.d).filter(Boolean).sort()[0] || null;
+}
+// תחילת התוכנית. לעולם לא אחרי יום האבחון: אם startDate זז קדימה (למשל מכשיר חדש
+// שדרס את ההגדרות) — לא מסתירים את התוכנית ולא מאבדים את ההיסטוריה.
 export function startOf(state) {
-  return state.settings?.startDate || state.createdAt;
+  const set = state.settings?.startDate || state.createdAt;
+  const diag = diagnosticDay(state);
+  return diag && set && diag < set ? diag : set;
 }
 
 // יום חופש: חופש חד-פעמי (offDays), או יום קבוע בשבוע (weeklyOff, ברירת מחדל שבת),

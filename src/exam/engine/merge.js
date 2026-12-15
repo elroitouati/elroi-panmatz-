@@ -77,7 +77,11 @@ export function mergeExam(a, b) {
   }
 
   // ---- הגדרות: האחרונה שנשמרה ----
-  const settings = (b.settingsAt || 0) > (a.settingsAt || 0) ? b.settings : a.settings;
+  // מכשיר בלי שום התקדמות לא דורס את ההגדרות של מכשיר שיש בו התקדמות (גם אם settingsAt שלו חדש)
+  const blankA = !a.diagnosticDone && !(a.attempts || []).length;
+  const blankB = !b.diagnosticDone && !(b.attempts || []).length;
+  const settings = blankA !== blankB ? (blankA ? b.settings : a.settings)
+    : (b.settingsAt || 0) > (a.settingsAt || 0) ? b.settings : a.settings;
   const settingsAt = Math.max(a.settingsAt || 0, b.settingsAt || 0);
 
   // ---- סימולציה פתוחה ----
