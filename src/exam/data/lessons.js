@@ -81,6 +81,16 @@ export const LESSONS = {
     { tag: 'שיטה', title: 'כל שאלה', steps: ['קורא כותרת וצירים.', 'מסמן את הערכים שהשאלה צריכה.', 'מחשב — בשינוי באחוזים מחלק בערך ההתחלתי.', 'בודק שהתשובה הגיונית בגודלה.'] },
     { tag: 'בדיקה', title: 'נסה בעצמך', check: { q: 'מכירות עלו מ־80 ל־100. בכמה אחוזים?', options: ['25%', '20%', '80%', '125%'], answer: 0, explain: 'שינוי 20, חלקי 80 (ערך ההתחלה) = 25%.' } },
   ],
+  english: [
+    { tag: 'איך זה נראה', title: 'השלמת משפט והבנת הנקרא', body: ['שני סוגי שאלות, 4 תשובות בכל אחת: משפט עם מקום ריק (דקדוק), וקטע קצר עם שאלות על רעיון מרכזי, פרט, הסקה ומטרה.', 'השעון לא מוצג — עובדים מהר מהשאלה הראשונה. יעד: דקדוק עד 20 שניות, שאלת קריאה עד 30.'] },
+    { tag: 'חוק 1', title: 'הרמז שבמשפט קובע את הזמן', body: ['yesterday, last, ago → עבר פשוט (went, bought). now, Look!, Listen! → הווה מתמשך (is playing).', 'every day, usually → הווה פשוט (he walks). since, for, already, yet, ever → הווה מושלם (have lived).', 'when + פעולה שנקטעה → עבר מתמשך (was watching). tomorrow, next, If + הווה → will.'] },
+    { tag: 'חוק 2', title: 'צורת הפועל אחרי מילות עזר', body: ['אחרי did, does, can, must, should, will, let, help → פועל בסיס: Did you hear, let me stay.', 'have/has + V3: has lost, have been. be + V3 = סביל: was made, is spoken.', 'תנאי דמיוני: If I were / If I had → I would.'] },
+    { tag: 'חוק 3', title: 'מילות יחס, השוואה וכמויות', body: ['at שעה · on יום/תאריך · in חודש/שנה/עונה. good at, interested in, afraid of, depend on.', 'קצר: taller / the tallest. ארוך: more / the most. חריגים: better/best, worse/worst.', 'much לא נספר, many נספר. a few / a little. an לפני צליל של תנועה.'] },
+    { tag: 'חוק 4', title: 'מילות קישור', body: ['but ניגוד · so תוצאה · because + משפט · because of + שם עצם.', 'although בתוך משפט, however פותח משפט חדש. unless = אלא אם כן. in case = למקרה ש.', 'who אדם · which דבר · where מקום · whose של מי.'] },
+    { tag: 'חוק 5', title: 'ארבעה סוגי שאלות קריאה', body: ['רעיון מרכזי: התשובה מכסה את כל הקטע, לא משפט אחד.', 'פרט: מוצאים בקטע את מילת המפתח מהשאלה וקוראים סביבה.', 'הסקה: לא כתוב במפורש אבל חייב לנבוע מהקטע. מטרה: למה הכותב כתב משהו (to show, to explain).', 'מלכודות: נכון בעולם אבל לא בקטע, מופיע בקטע אבל לא עונה, NOT / EXCEPT.'] },
+    { tag: 'שיטה', title: 'כל שאלה', steps: ['מחפש את מילת הרמז במשפט (זמן, יחיד/רבים, לפני שם עצם או משפט).', 'פוסל תשובות בצורה לא נכונה (פועל אחרי did, er עם more).', 'בקטע: קורא קודם את השאלה, ואז את הקטע.', 'בודק שהתשובה מתאימה למשפט כולו — לא רק למילה שלפני הרווח.'] },
+    { tag: 'בדיקה', title: 'נסה בעצמך', check: { q: 'We ___ dinner when the lights went out.', options: ['were eating', 'eat', 'have eaten', 'will eat'], answer: 0, explain: 'פעולה מתמשכת בעבר שנקטעה (when the lights went out): were + ing.' } },
+  ],
 };
 
 export const lessonLength = (topic) => (LESSONS[topic] || []).length;

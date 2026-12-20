@@ -7,7 +7,7 @@ import { FocusBar } from '../components/Page';
 import { useX, Btn, SectionTitle, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { openErrors, REASONS, fmtDay } from '../engine/brain';
-import { TOPICS } from '../topics';
+import { ALL_TOPICS as TOPICS } from '../topics';
 import { makeQuestion } from '../gen';
 
 // ============================================================================
@@ -21,7 +21,7 @@ export default function Errors({ navigation }) {
   const { c, t } = useX();
   const insets = useSafeAreaInsets();
   const { state } = useExam();
-  const errs = openErrors(state);
+  const errs = openErrors(state, { all: true });
   const groups = TOPICS.map((tp) => ({ tp, list: errs.filter((e) => e.topic === tp.id) })).filter((g) => g.list.length);
 
   return (

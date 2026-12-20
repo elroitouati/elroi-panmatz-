@@ -17,6 +17,7 @@ import { expandFor } from '../data/expand';
 // ============================================================================
 
 export const LETTERS = ['א', 'ב', 'ג', 'ד'];
+const EN_TEXT = { writingDirection: 'ltr', textAlign: 'left' };
 
 export default function QuestionView({ q, chosen, onChoose, reveal, width = 340, wide }) {
   // במסך רחב: השאלה מימין, התשובות משמאל
@@ -47,6 +48,33 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
         return <ChartView chart={q.chart} width={Math.min(colW - 24, 340)} />;
       case 'tech':
         return <TechDiagram d={q.diagram} width={Math.min(colW - 24, 340)} />;
+      // אנגלית: הטקסט משמאל לימין
+      case 'en':
+        return (
+          <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 22, paddingHorizontal: 18 }}>
+            <Text style={[EN_TEXT, { fontFamily: font.m, fontSize: 21, lineHeight: 32, color: c.ink }]}>{q.sentence.replace('___', '______')}</Text>
+          </View>
+        );
+      case 'enctx': {
+        const i = q.sentence.indexOf(q.word);
+        return (
+          <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 22, paddingHorizontal: 18 }}>
+            <Text style={[EN_TEXT, { fontFamily: font.m, fontSize: 21, lineHeight: 32, color: c.ink }]}>
+              {q.sentence.slice(0, i)}<Text style={{ fontFamily: font.h, color: c.deep, textDecorationLine: 'underline' }}>{q.word}</Text>{q.sentence.slice(i + q.word.length)}
+            </Text>
+          </View>
+        );
+      }
+      case 'enread':
+        return (
+          <View style={{ gap: 14 }}>
+            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 18, paddingHorizontal: 18 }}>
+              <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 18, color: c.ink, marginBottom: 6 }]}>{q.passage.t}</Text>
+              <Text style={[EN_TEXT, { fontFamily: font.r, fontSize: 17, lineHeight: 27, color: c.ink }]}>{q.passage.p}</Text>
+            </View>
+            <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 19, lineHeight: 27, color: c.ink }]}>{q.question}</Text>
+          </View>
+        );
       default:
         return null;
     }
@@ -103,7 +131,7 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
                 <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: L.kbg, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontFamily: font.b, fontSize: 16, color: L.kfg }}>{LETTERS[i]}</Text>
                 </View>
-                <Text style={[t.body, { flex: 1, fontFamily: font.m, fontSize: 19, lineHeight: 26, fontVariant: ['tabular-nums'] }]}>{q.kind === 'series' ? ltr(String(o)) : String(o)}</Text>
+                <Text style={[t.body, { flex: 1, fontFamily: font.m, fontSize: 19, lineHeight: 26, fontVariant: ['tabular-nums'] }, (q.kind === 'en' || q.kind === 'enread') && EN_TEXT]}>{q.kind === 'series' ? ltr(String(o)) : String(o)}</Text>
                 {st === 'ok' ? <Ionicons name="checkmark-circle" size={24} color={c.ok} /> : st === 'bad' ? <Ionicons name="close-circle" size={24} color={c.bad} /> : <Kbd k={i + 1} />}
               </Press>
             );

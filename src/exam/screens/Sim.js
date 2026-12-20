@@ -10,6 +10,8 @@ import ExamSheet from '../components/ExamSheet';
 import { useX, Btn, Bar, ON_FLOW, font, useContentWidth, useKeys } from '../ui';
 import { useExam } from '../ExamContext';
 import { SIM_SECTIONS, TOPIC } from '../topics';
+import { buildEnBlock, EN_DAILY_FROM } from '../engine/english';
+import { keyOf } from '../engine/time';
 import { seedFrom } from '../gen/rng';
 import { makeQuestion } from '../gen';
 import { fmtClock } from './Quiz';
@@ -22,12 +24,19 @@ import { haptic } from '../../design/haptics';
 //  ההתקדמות נשמרת אחרי כל תשובה — אפשר לעצור ולהמשיך מאותה נקודה.
 // ============================================================================
 
-function freshSim() {
+// מ־26.12: פרק תשיעי — 8 שאלות אנגלית, 6 דקות, בלי שעון גלוי
+const EN_SECTION = { topic: 'english', count: 8, minutes: 6 };
+const sectionsOf = (sim) => sim.sections || SIM_SECTIONS;
+
+function freshSim(state) {
   const startedAt = Date.now();
+  const sections = keyOf() >= EN_DAILY_FROM ? [...SIM_SECTIONS, EN_SECTION] : SIM_SECTIONS;
   return {
-    startedAt, section: 0, phase: 'intro', qIdx: 0, secElapsed: 0,
-    items: SIM_SECTIONS.map((sec) => Array.from({ length: sec.count }, (_, i) => ({ topic: sec.topic, sub: null, seed: seedFrom('sim', startedAt, sec.topic, i) }))),
-    answers: SIM_SECTIONS.map((sec) => Array.from({ length: sec.count }, () => ({ chosen: null, ms: 0, first: null, changes: 0 }))),
+    startedAt, section: 0, phase: 'intro', qIdx: 0, secElapsed: 0, sections,
+    items: sections.map((sec) => (sec.topic === 'english'
+      ? buildEnBlock(`sim-${startedAt}`, state)
+      : Array.from({ length: sec.count }, (_, i) => ({ topic: sec.topic, sub: null, seed: seedFrom('sim', startedAt, sec.topic, i) })))),
+    answers: sections.map((sec) => Array.from({ length: sec.count }, () => ({ chosen: null, ms: 0, first: null, changes: 0 }))),
     meta: [],
   };
 }
@@ -37,7 +46,7 @@ export default function Sim({ navigation, route }) {
   const width = useContentWidth();
   const insets = useSafeAreaInsets();
   const ex = useExam();
-  const [sim, setSim] = useState(() => (route.params?.resume && ex.state.activeSim ? ex.state.activeSim : freshSim()));
+  const [sim, setSim] = useState(() => (route.params?.resume && ex.state.activeSim ? ex.state.activeSim : freshSim(ex.state)));
   const [now, setNow] = useState(Date.now());
   const [exitOpen, setExitOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
@@ -46,7 +55,8 @@ export default function Sim({ navigation, route }) {
   const done = useRef(false);
   const scroll = useRef(null);
 
-  const sec = SIM_SECTIONS[sim.section];
+  const SECS = sectionsOf(sim);
+  const sec = SECS[sim.section];
   const limit = sec.minutes * 60000;
   const used = sim.phase === 'run' ? sim.secElapsed + (now - runStart.current) : sim.secElapsed;
   const left = limit - used;
@@ -99,8 +109,9 @@ export default function Sim({ navigation, route }) {
       const arr = s.answers[s.section];
       const qs = s.items[s.section].map((it) => makeQuestion(it));
       const ok = arr.filter((x, k) => x.chosen === qs[k].answer).length;
-      const meta = [...s.meta, { topic: SIM_SECTIONS[s.section].topic, n: arr.length, ok, ms: Math.min(s.secElapsed, SIM_SECTIONS[s.section].minutes * 60000) }];
-      if (s.section === SIM_SECTIONS.length - 1) {
+      const SS = sectionsOf(s);
+      const meta = [...s.meta, { topic: SS[s.section].topic, n: arr.length, ok, ms: Math.min(s.secElapsed, SS[s.section].minutes * 60000) }];
+      if (s.section === SS.length - 1) {
         setTimeout(() => finishAll({ ...s, meta }), 0);
         return { ...s, meta };
       }
@@ -156,13 +167,13 @@ export default function Sim({ navigation, route }) {
   const warn = left < 5 * 60000;
 
   if (sim.phase === 'intro') {
-    const totalQ = SIM_SECTIONS.reduce((s, x) => s + x.count, 0);
+    const totalQ = SECS.reduce((s, x) => s + x.count, 0);
     return (
       <View style={{ flex: 1, backgroundColor: c.paper }}>
         <FocusBar onClose={() => setExitOpen(true)} title="סימולציה מלאה" />
         <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 30 }}>
           <Flow variant="exam" style={{ padding: 22 }}>
-            <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>פרק {sim.section + 1} מתוך {SIM_SECTIONS.length}</Text>
+            <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>פרק {sim.section + 1} מתוך {SECS.length}</Text>
             <Text style={{ fontFamily: font.h, fontSize: 30, lineHeight: 36, color: ON_FLOW.ink, marginTop: 4, textAlign: dir.start }}>{TOPIC[sec.topic].name}</Text>
             <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 6, textAlign: dir.start }}>
               {sec.count} שאלות · {sec.minutes} דקות. {sim.secElapsed ? 'ממשיכים מאיפה שעצרת.' : 'השעון מתחיל כשלוחצים.'}
@@ -182,7 +193,7 @@ export default function Sim({ navigation, route }) {
             </View>
           ) : null}
           <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6, marginTop: 14 }}>
-            {SIM_SECTIONS.map((s, i) => {
+            {SECS.map((s, i) => {
               const m = sim.meta[i];
               return (
                 <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist, opacity: i < sim.section ? 0.55 : 1 }}>
@@ -203,7 +214,7 @@ export default function Sim({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <FocusBar onClose={() => setExitOpen(true)} title={`${TOPIC[sec.topic].short} · ${sim.qIdx + 1}/${sec.count}`}
-        right={(
+        right={sec.topic === 'english' ? null : (
           <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: warn ? c.deep : c.deepSoft }}>
             <Text style={{ fontFamily: font.b, fontSize: 17, color: warn ? c.onDeep : c.ink, fontVariant: ['tabular-nums'] }}>{fmtClock(left)}</Text>
           </View>

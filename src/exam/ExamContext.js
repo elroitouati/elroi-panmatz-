@@ -284,7 +284,8 @@ export function ExamProvider({ children }) {
       // חזרה מוקדמת (לפני שהגיע הזמן) לא מקדמת קופסה — רק רושמת שנראתה
       const next = card && !isDue(card, day) && knew ? { ...card, seen: card.seen + 1 } : srsReview(card, knew, day);
       const nt = s.newToday?.d === day ? s.newToday.n : 0;
-      return { ...s, cards: { ...s.cards, [wordId]: next }, newToday: { d: day, n: nt + (fresh ? 1 : 0) } };
+      // כרטיסיות אנגלית (e:) לא נספרות במכסת המילים החדשות בעברית
+      return { ...s, cards: { ...s.cards, [wordId]: next }, newToday: { d: day, n: nt + (fresh && !String(wordId).startsWith('e:') ? 1 : 0) } };
     });
   }, []);
 
@@ -294,7 +295,7 @@ export function ExamProvider({ children }) {
       const cards = { ...s.cards };
       if (prevCard) cards[wordId] = prevCard; else delete cards[wordId];
       const nt = s.newToday?.d === day ? s.newToday.n : 0;
-      return { ...s, cards, newToday: { d: day, n: Math.max(0, nt - (wasNew ? 1 : 0)) } };
+      return { ...s, cards, newToday: { d: day, n: Math.max(0, nt - (wasNew && !String(wordId).startsWith('e:') ? 1 : 0)) } };
     });
   }, []);
 

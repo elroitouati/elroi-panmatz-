@@ -8,7 +8,8 @@ import Reveal from '../../components/Reveal';
 import { FocusBar } from '../components/Page';
 import { useX, Btn, Bar, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
-import { TOPICS, TOPIC } from '../topics';
+import { ALL_TOPICS, TOPIC } from '../topics';
+import { enSubName, enBudget, enStartLevel, enDiagResult, EN_LEVEL_NAMES } from '../engine/english';
 import { fmtClock } from './Quiz';
 import { makeQuestion } from '../gen';
 import { dir } from '../../design/rtl';
@@ -19,7 +20,7 @@ import { levelFor, LEVEL_NAMES } from '../engine/brain';
 //  להסבר ולבחירת "למה טעיתי". סקירת טעויות היא החלק שבו הכי לומדים.
 // ============================================================================
 
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול נושא', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה' };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול נושא', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', endiag: 'אבחון אנגלית', english: 'אנגלית' };
 
 export default function Results({ navigation, route }) {
   const { c, t } = useX();
@@ -32,14 +33,14 @@ export default function Results({ navigation, route }) {
   const answered = s.items.filter((x) => x.chosen != null);
   const pct = Math.round((s.correct / Math.max(1, s.n)) * 100);
   const wrong = s.items.map((x, i) => ({ ...x, i })).filter((x) => !x.ok);
-  const per = TOPICS.map((tp) => {
+  const per = ALL_TOPICS.map((tp) => {
     const list = s.items.filter((x) => x.topic === tp.id);
     return { ...tp, n: list.length, ok: list.filter((x) => x.ok).length };
   }).filter((x) => x.n);
   const unanswered = s.n - answered.length;
   // שינויי רמה שקרו בגלל התרגול הזה: הרמה לפני (בלי הניסיונות של התרגול) מול אחרי
   const before = state.attempts.filter((a) => a.sid !== s.id);
-  const moves = per.map((tp) => {
+  const moves = per.filter((tp) => tp.id !== 'english').map((tp) => {
     const a = levelFor(before, tp.id).level, b = levelFor(state.attempts, tp.id);
     return a !== b.level ? { name: tp.name, from: a, to: b.level, why: b.last?.why } : null;
   }).filter(Boolean);
@@ -84,7 +85,24 @@ export default function Results({ navigation, route }) {
           </Reveal>
         ) : null}
 
-        {s.sections ? (
+        {s.mode === 'endiag' || s.mode === 'english' ? (
+          <Reveal index={1}>
+            <SectionTitle>{s.mode === 'endiag' ? 'לפי נושא · רמת פתיחה' : 'לפי נושא'}</SectionTitle>
+            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+              {enRows(s).map((r, i) => (
+                <View key={r.sub} style={{ paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
+                  <View style={{ flexDirection: 'row', marginBottom: 6, gap: 8 }}>
+                    <Text style={[t.strong, { flex: 1, fontSize: 16 }]}>{enSubName(r.sub)}</Text>
+                    <Text style={[t.sub, { fontFamily: font.b }]}>{`${r.ok}/${r.n} · ${Math.round(r.ms / r.n / 1000)}ש׳`}</Text>
+                  </View>
+                  <Text style={t.sub}>{s.mode === 'endiag'
+                    ? `רמת פתיחה: ${EN_LEVEL_NAMES[enStartLevel(enDiagResult(state), r.sub)]}${r.ok / r.n < 0.8 || r.ms / r.n > enBudget(r.sub) ? ' · בראש התור' : ''}`
+                    : r.ms / r.n > enBudget(r.sub) ? 'איטי מהיעד' : 'בזמן'}</Text>
+                </View>
+              ))}
+            </View>
+          </Reveal>
+        ) : s.sections ? (
           <Reveal index={1}>
             <SectionTitle>לפי פרק</SectionTitle>
             <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
@@ -145,4 +163,15 @@ export default function Results({ navigation, route }) {
       </View>
     </View>
   );
+}
+
+// אנגלית: שורה לכל תת־נושא (נכונות וזמן ממוצע)
+function enRows(s) {
+  const m = {};
+  for (const it of s.items || []) {
+    if (it.topic !== 'english' || !it.sub) continue;
+    const r = (m[it.sub] = m[it.sub] || { sub: it.sub, n: 0, ok: 0, ms: 0 });
+    r.n++; if (it.ok) r.ok++; r.ms += it.ms || 0;
+  }
+  return Object.values(m);
 }

@@ -9,6 +9,7 @@ import { useX, Bar, Tile, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES } from '../engine/brain';
 import { dir } from '../../design/rtl';
+import { enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
 
 // ============================================================================
 //  התקדמות — כאן (ורק כאן) המוח מראה את עצמו: מוכנות, קצב מול היעד,
@@ -113,6 +114,10 @@ export default function ExamProgress({ navigation }) {
       </Reveal>
 
       <Reveal index={3}>
+        <EnglishCard state={state} navigation={navigation} />
+      </Reveal>
+
+      <Reveal index={3}>
         <View style={{ marginTop: 12, gap: 10 }}>
           <Tile icon="bookmark-outline" title="מחברת הטעויות" sub="כל טעות עם הסבר וסיבה" big={errs || null} onPress={() => navigation.navigate('Errors')} />
           <Tile icon="document-text-outline" title={copied ? 'הדוח הועתק' : 'דוח מצב'} sub="סיכום כל הנתונים — לשלוח או להדביק לניתוח" onPress={shareReport} />
@@ -137,5 +142,42 @@ export default function ExamProgress({ navigation }) {
         ) : null}
       </Reveal>
     </Page>
+  );
+}
+
+// אנגלית — מוכנות נפרדת, ורמה ודיוק לכל תת־נושא (מה שמתחת ל־80% או איטי — ראשון בתור)
+function EnglishCard({ state, navigation }) {
+  const { c, t } = useX();
+  const er = enReadiness(state);
+  const done = enDiagDone(state);
+  const res = enDiagResult(state);
+  const rows = EN_SUBS.map((sub) => ({ sub, st: enSubStats(state, sub), lv: enLevel(state, sub, res) }));
+  return (
+    <View>
+      <SectionTitle>אנגלית</SectionTitle>
+      <Press scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} onPress={() => navigation.navigate('TopicHub', { topic: 'english' })} accessibilityLabel="אנגלית"
+        style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+          <Text style={[t.strong, { flex: 1, fontSize: 17 }]}>מוכנות באנגלית</Text>
+          <Text style={[t.sub, { fontFamily: font.b, color: er.n ? c.deep : c.steel }]}>{er.n ? `${Math.round(er.value * 100)}%` : 'עוד לא תורגל'}</Text>
+        </View>
+        <Bar value={er.n ? er.value : 0} color={er.value >= 0.85 ? c.ok : c.deep} />
+        <Text style={[t.sub, { fontSize: 14, marginTop: 6 }]}>
+          {done ? `${er.n} שאלות · ${er.covered} מתוך ${er.total} נושאים תורגלו · נפרד ממוכנות הפסיכוטכני` : `אבחון הפתיחה ב־${fmtDay(EN_DIAG_DAY)}, ואחריו 10 דקות ביום`}
+        </Text>
+        {done ? (
+          <View style={{ marginTop: 10, gap: 6 }}>
+            {rows.filter((r) => r.st.n).map((r) => (
+              <View key={r.sub} style={{ flexDirection: 'row', gap: 8 }}>
+                <Text style={[t.sub, { flex: 1, fontSize: 14 }]} numberOfLines={1}>{enSubName(r.sub)}</Text>
+                <Text style={[t.sub, { fontSize: 14, fontFamily: font.b, color: (r.st.acc ?? 1) < 0.8 || r.st.slow ? c.bad : c.slate }]}>
+                  {`${EN_LEVEL_NAMES[r.lv]} · ${r.st.acc == null ? '—' : Math.round(r.st.acc * 100) + '%'}${r.st.slow ? ' · איטי' : ''}`}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </Press>
+    </View>
   );
 }

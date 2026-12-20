@@ -14,6 +14,7 @@ import { seedFrom, makeRng } from '../gen/rng';
 import { dayDiff, weekdayOf, addDays } from './time';
 import { WORDS } from '../data/words';
 import { todaysDeck, wordStats } from './srs';
+import { englishTasks, buildEnBlock, EN_DIAG_DAY, enReadiness, enDiagResult, enLevel, enSubStats, enSubName, EN_SUBS, enDiagDone, EN_LEVEL_NAMES } from './english';
 
 export const TARGET = 0.9;           // היעד ביום המבחן ("100, לא 95")
 export const START_BASE = 0.25;      // הערכת פתיחה לפני שיש נתונים (= ניחוש)
@@ -71,7 +72,7 @@ export function statsFor(attempts, topic, sub) {
 // חוזק בנושא = ממוצע השליטה בכל סוגי השאלות שלו. סוג שעוד לא תורגל נחשב כניחוש (25%),
 // ולכן נושא שתרגלת בו רק סוג אחד קל לא ייראה חזק. coverage = כמה סוגים תורגלו (5+ שאלות).
 export function strengthOf(attempts, topicId) {
-  const t = TOPICS.find((x) => x.id === topicId);
+  const t = TOPIC[topicId];
   const subs = t.subs.map(([id]) => statsFor(attempts, topicId, id));
   const strength = subs.reduce((a, x) => a + x.mastery, 0) / subs.length;
   const covered = subs.filter((x) => x.n >= 5).length;
@@ -99,7 +100,7 @@ export function readiness(attempts) {
 
 // כמה אפשר לסמוך על המדד: צריך לפחות 15 שאלות בכל נושא ו־200 בסך הכול
 export function readinessConfidence(attempts) {
-  const real = attempts.filter((a) => a.mode !== 'lesson');
+  const real = attempts.filter((a) => a.mode !== 'lesson' && a.topic !== 'english');
   const perTopic = TOPICS.map((t) => real.filter((a) => a.topic === t.id).length);
   const minTopic = Math.min(...perTopic);
   const conf = Math.min(1, real.length / 200, minTopic / 15);
@@ -237,7 +238,7 @@ export function buildDaily(state, day, count) {
 
 export function buildTopic(state, topic, sub, count = 10, salt = '') {
   const r = makeRng(seedFrom('topic', topic, sub || '', salt));
-  const lv = levelFor(state.attempts, topic).level;
+  const lv = topic === 'english' ? (sub ? enLevel(state, sub) : 2) : levelFor(state.attempts, topic).level;
   return Array.from({ length: count }, (_, i) => ({
     topic, sub: sub || pickSub(state.attempts, topic, r), seed: seedFrom('t', topic, sub || '', salt, i), lv,
   }));
@@ -248,9 +249,10 @@ export function buildDiagnostic() {
   return interleave(groups);
 }
 
-export function buildWeekly(day) {
+export function buildWeekly(day, state) {
   const groups = TOPICS.map((t) => Array.from({ length: 4 }, (_, i) => ({ topic: t.id, sub: null, seed: seedFrom('weekly', day, t.id, i) })));
-  return interleave(groups);
+  // מ־25.12: בלוק של 8 שאלות אנגלית בסוף (בלי שעון גלוי)
+  return day >= EN_DIAG_DAY ? [...interleave(groups), ...buildEnBlock(`weekly-${day}`, state)] : interleave(groups);
 }
 
 export function buildErrors(state, max = 10) {
@@ -258,9 +260,12 @@ export function buildErrors(state, max = 10) {
   return openErrors(state).slice(0, max).map((e) => ({ topic: e.topic, sub: e.sub, seed: e.seed, ref: e.ref, qid: e.qid, retry: true }));
 }
 
-export function openErrors(state) {
+// טעויות האנגלית נפרדות: הן חוזרות ב"אנגלית 10 דק׳", לא ב"חזרה על טעויות" של הפסיכוטכני.
+// all = גם אנגלית (למחברת הטעויות)
+export function openErrors(state, { all = false } = {}) {
   return Object.entries(state.errors || {})
     .map(([qid, e]) => ({ qid, ...e }))
+    .filter((e) => all || e.topic !== 'english')
     .sort((a, b) => (a.at < b.at ? 1 : -1));
 }
 
@@ -485,7 +490,7 @@ export function makeupDays(state, today) {
     const plan = applyPostpone(state, d, saved?.plan || planForDay(state, d, { noCatch: true }));
     if (!plan || plan.off || plan.notStarted) continue;
     const done = saved?.done || {};
-    const tasks = plan.tasks.filter((t) => t.kind !== 'sim' && t.mode !== 'weekly' && t.mode !== 'diagnostic');
+    const tasks = plan.tasks.filter((t) => t.kind !== 'sim' && t.mode !== 'weekly' && t.mode !== 'diagnostic' && t.mode !== 'endiag');
     const left = tasks.filter((t) => !done[t.id]);
     if (left.length) out.push({ day: d, plan, left, minutes: left.reduce((a, t) => a + (t.minutes || 0), 0) });
   }
@@ -518,11 +523,18 @@ export function planForDay(state, day, opts = {}) {
   }
   const deck = wordDeck(state, day);
   const wordsMin = deck.length ? Math.max(3, Math.round(deck.length * 0.35)) : 0;
+  // אנגלית: אבחון / 10 דקות ביום — נוסף על התוכנית, לא במקום התרגול
+  const en = englishTasks(state, day);
+  const enMin = en.reduce((a, t) => a + t.minutes, 0);
   if (wd === 5 || cu.weeklyDue) {
     const makeup = wd !== 5;
-    tasks.push({ id: 'weekly', kind: 'quiz', mode: 'weekly', title: makeup ? 'בדיקה שבועית (השלמה)' : 'בדיקה שבועית', sub: makeup ? `מ${fmtDay(cu.weeklyDue)} · 32 שאלות · 30 דק׳` : '32 שאלות · 30 דק׳ בזמן אמת', minutes: 30, count: 32, ...(makeup ? { makeup: cu.weeklyDue, displaced: displacedPractice } : {}) });
+    // מ־25.12 יש בבדיקה גם בלוק של 8 שאלות אנגלית
+    const withEn = day >= EN_DIAG_DAY;
+    const wq = withEn ? 40 : 32, wm = withEn ? 36 : 30;
+    tasks.push({ id: 'weekly', kind: 'quiz', mode: 'weekly', title: makeup ? 'בדיקה שבועית (השלמה)' : 'בדיקה שבועית', sub: makeup ? `מ${fmtDay(cu.weeklyDue)} · ${wq} שאלות · ${wm} דק׳` : `${wq} שאלות · ${wm} דק׳ בזמן אמת${withEn ? ' · כולל אנגלית' : ''}`, minutes: wm, count: wq, ...(makeup ? { makeup: cu.weeklyDue, displaced: displacedPractice } : {}) });
     if (deck.length) tasks.push({ id: 'words', kind: 'cards', title: 'כרטיסיות מילים', sub: `${deck.length} מילים`, minutes: wordsMin, count: deck.length });
-    return { minutes: 30 + wordsMin, tasks, weekly: true };
+    tasks.push(...en);
+    return { minutes: wm + wordsMin + enMin, tasks, weekly: true };
   }
   if (deck.length) tasks.push({ id: 'words', kind: 'cards', title: 'כרטיסיות מילים', sub: `${deck.length} מילים`, minutes: wordsMin, count: deck.length });
   const errs = openErrors(state).length;
@@ -545,7 +557,8 @@ export function planForDay(state, day, opts = {}) {
   const practiceMin = basePractice + extra;
   const count = Math.max(8, Math.round((practiceMin * 60) / 55));
   tasks.push({ id: 'practice', kind: 'quiz', mode: 'daily', title: 'תרגול מעורב', sub: extra ? `${count} שאלות · ‎+${extra} דק׳ השלמה` : `${count} שאלות משולבות`, minutes: practiceMin, count, ...(extra ? { extra } : {}) });
-  return { minutes: minutes + extra, tasks, ...(extra ? { extra } : {}) };
+  tasks.push(...en);
+  return { minutes: minutes + extra + enMin, tasks, ...(extra ? { extra } : {}) };
 }
 
 export function nextLessonTopic(state, day) {
@@ -608,7 +621,7 @@ export function decisions(state, today) {
   if ((reasons.rule || 0) >= 3) out.push({ icon: 'book-outline', text: 'כמה טעויות של "לא ידעתי את החוק" — כדאי לחזור על הלימוד בנושאים האלה.' });
   const errs = openErrors(state).length;
   if (errs) out.push({ icon: 'bookmark-outline', text: `${errs} שאלות במחברת הטעויות. כל אחת חוזרת עד שעונים נכון פעמיים.` });
-  const ws = wordStats(WORDS, state.cards, today);
+  const ws = wordStats(WORDS.filter((w) => w.tier !== 'E'), state.cards, today);
   if (ws.due) out.push({ icon: 'albums-outline', text: `${ws.due} מילים לחזרה היום (חזרה מרווחת). ${ws.mastered} מילים כבר נשלטות.` });
   const next = nextSimDate(state, today);
   if (next) out.push({ icon: 'calendar-outline', text: `הסימולציה המלאה הבאה: ${fmtDay(next)} — 3 שעות בתנאי מבחן.` });
@@ -694,11 +707,11 @@ export function examMonthStats(state, keys, today) {
 // ---------------------------------------------------------------------------
 //  דוח מצב — טקסט קצר להעתקה (למשל כדי לשלוח לניתוח). רק מספרים, בלי פרטים אישיים.
 // ---------------------------------------------------------------------------
-const MODE_HE = { weekly: 'בדיקה שבועית', sim: 'סימולציה', diagnostic: 'אבחון', daily: 'תרגול', topic: 'תרגול נושא', errors: 'טעויות' };
+const MODE_HE = { weekly: 'בדיקה שבועית', sim: 'סימולציה', diagnostic: 'אבחון', daily: 'תרגול', topic: 'תרגול נושא', errors: 'טעויות', endiag: 'אבחון אנגלית', english: 'אנגלית' };
 const REASON_HE = { rule: 'לא ידעתי את החוק', calc: 'טעות בחישוב', read: 'קראתי לא נכון', time: 'לחץ זמן', guess: 'ניחשתי' };
 
 export function statusReport(state, today) {
-  const A = state.attempts.filter((a) => a.mode !== 'lesson');
+  const A = state.attempts.filter((a) => a.mode !== 'lesson' && a.topic !== 'english');
   const p = pace(state, today);
   const conf = readinessConfidence(state.attempts);
   const pct = (x) => `${Math.round(x * 100)}%`;
@@ -715,7 +728,20 @@ export function statusReport(state, today) {
     const subs = t.subs.map(([id, name]) => ({ name, s: statsFor(A, t.id, id) })).filter((x) => x.s.n);
     if (subs.length) L.push('   ' + subs.map((x) => `${x.name} ${x.s.n}ש׳/${pct(x.s.recentAcc)}`).join(' · ').replace(/ש׳\//g, ' שאלות, '));
   }
-  const tests = (state.sessions || []).filter((s) => ['weekly', 'sim', 'diagnostic'].includes(s.mode) && s.complete);
+  // אנגלית — מוכנות נפרדת
+  if (enDiagDone(state) || state.attempts.some((a) => a.topic === 'english')) {
+    const er = enReadiness(state);
+    const res = enDiagResult(state);
+    L.push('');
+    L.push(`אנגלית: מוכנות ${pct(er.value)} · ${er.n} שאלות${res ? '' : ' · אבחון עוד לא נעשה'}`);
+    L.push('תת־נושא | רמה | שאלות | דיוק ב־12 אחרונות | זמן לתשובה נכונה / יעד');
+    for (const sub of EN_SUBS) {
+      const s = enSubStats(state, sub);
+      if (!s.n) continue;
+      L.push(`${enSubName(sub)} | ${EN_LEVEL_NAMES[enLevel(state, sub, res)]} | ${s.n} | ${s.acc == null ? '—' : pct(s.acc)} | ${s.avgMs ? Math.round(s.avgMs / 1000) + 'ש׳' : '—'} / ${Math.round(s.budget / 1000)}ש׳`);
+    }
+  }
+  const tests = (state.sessions || []).filter((s) => ['weekly', 'sim', 'diagnostic', 'endiag'].includes(s.mode) && s.complete);
   if (tests.length) {
     L.push('');
     L.push('בדיקות:');

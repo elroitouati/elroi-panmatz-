@@ -8,6 +8,7 @@ import { useX, Btn, Pill, Bar, font, useContentWidth, useKeys, WEB } from '../ui
 import { useExam } from '../ExamContext';
 import { makeQuestion } from '../gen';
 import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors } from '../engine/brain';
+import { buildEnDiagnostic, buildEnDaily } from '../engine/english';
 import { TOPIC } from '../topics';
 import { haptic } from '../../design/haptics';
 import { ltr } from '../../design/rtl';
@@ -20,8 +21,8 @@ import { ltr } from '../../design/rtl';
 //  מעבר בין שאלות — מיידי, בלי אנימציה (פעולה של מאות פעמים ביום).
 // ============================================================================
 
-const FEEDBACK = { daily: true, topic: true, errors: true };
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית' };
+const FEEDBACK = { daily: true, topic: true, errors: true, english: true };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית' };
 const LIMIT_MIN = { weekly: 30 };
 
 export function fmtClock(ms) {
@@ -44,8 +45,10 @@ export default function Quiz({ navigation, route }) {
     if (mode === 'daily') list = buildDaily(s, forDay || ex.today, count || 18);
     else if (mode === 'topic') list = buildTopic(s, topic, sub, count || 10, String(Date.now()));
     else if (mode === 'diagnostic') list = buildDiagnostic();
-    else if (mode === 'weekly') list = buildWeekly(ex.today);
+    else if (mode === 'weekly') list = buildWeekly(ex.today, s);
     else if (mode === 'errors') list = buildErrors(s, count || 10);
+    else if (mode === 'endiag') list = buildEnDiagnostic();
+    else if (mode === 'english') list = buildEnDaily(s, forDay || ex.today);
     else list = [];
     return list.map((it) => {
       const q = makeQuestion(it);
@@ -54,7 +57,8 @@ export default function Quiz({ navigation, route }) {
   }, []);
 
   const feedback = !!FEEDBACK[mode];
-  const limit = LIMIT_MIN[mode] ? LIMIT_MIN[mode] * 60000 : null;
+  // בבדיקה השבועית עם בלוק אנגלית: עוד 6 דקות
+  const limit = LIMIT_MIN[mode] ? (LIMIT_MIN[mode] + (items.some((x) => x.topic === 'english') ? 6 : 0)) * 60000 : null;
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState(() => items.map(() => ({ chosen: null, first: null, changes: 0, ms: 0 })));
   const [checked, setChecked] = useState(false);
@@ -163,9 +167,12 @@ export default function Quiz({ navigation, route }) {
         right={(
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             {feedback ? <Pill label="לימוד" icon="book-outline" onPress={() => navigation.navigate('Lesson', { topic: cur.topic, peek: true })} /> : null}
-            <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: warn ? c.deep : c.deepSoft }}>
-              <Text style={{ fontFamily: font.b, fontSize: 17, color: warn ? c.onDeep : c.ink, fontVariant: ['tabular-nums'] }}>{fmtClock(left != null ? left : elapsed)}</Text>
-            </View>
+            {/* שעון נסתר באנגלית (כמו במבחן): באבחון, ובבלוק האנגלית של הבדיקה השבועית */}
+            {mode === 'endiag' || (mode === 'weekly' && cur.topic === 'english') ? null : (
+              <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: warn ? c.deep : c.deepSoft }}>
+                <Text style={{ fontFamily: font.b, fontSize: 17, color: warn ? c.onDeep : c.ink, fontVariant: ['tabular-nums'] }}>{fmtClock(left != null ? left : elapsed)}</Text>
+              </View>
+            )}
           </View>
         )}
       />

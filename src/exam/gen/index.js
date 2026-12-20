@@ -19,6 +19,7 @@ import { logicQuestion as logic1 } from './v1/logic';
 import { technicalQuestion as technical1 } from './v1/technical';
 import { vocabQuestion } from './vocab';
 import { analogiesQuestion } from './analogies';
+import { englishQuestion } from './english';
 
 export const GEN_VERSION = 4;
 
@@ -71,6 +72,8 @@ GEN[4] = {
   logic: (s, sub, ref, lv) => logicQuestion(s, sub, lv),
   technical: (s, sub, ref, lv) => (lv === 1 ? tidy(technical1(s, sub, ref)) : technicalQuestion(s, sub, ref)),
   charts: (s, sub, ref, lv) => (lv === 1 ? charts1(s, sub) : chartsQuestion(s, sub)),
+  // אנגלית: פריטים מהבנק (רמות 1–4)
+  english: (s, sub, ref, lv) => englishQuestion(s, sub, ref, lv),
 };
 export const LEVELS = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
 
@@ -92,9 +95,10 @@ export function levelOf(it) {
 export function makeQuestion(it) {
   const { topic, sub, seed, ref } = it;
   const v = versionOf(it);
-  const lv = v >= 4 ? Math.min(3, Math.max(1, levelOf(it))) : null;
-  const q = GEN[v][topic](seed >>> 0, sub, ref, lv);
-  q.ref = ref || q.wordId || q.itemId || null;
+  const en = topic === 'english';
+  const lv = v >= 4 ? Math.min(en ? 4 : 3, Math.max(1, levelOf(it))) : null;
+  const q = (en ? GEN[4] : GEN[v])[topic](seed >>> 0, sub, ref, lv);
+  q.ref = ref || (en ? q.ref : null) || q.wordId || q.itemId || null;
   q.v = v;
   // המזהה נבנה מהערכים שנבחרו בפועל — זהה בין יצירה ראשונה לשחזור
   q.lv = lv;

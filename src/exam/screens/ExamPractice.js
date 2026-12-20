@@ -7,7 +7,8 @@ import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
 import { useX, Btn, Tile, MiniRing, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
-import { TOPICS } from '../topics';
+import { ALL_TOPICS as TOPICS } from '../topics';
+import { enReadiness } from '../engine/english';
 import { statsFor, strengthOf, nextSimDate, fmtDay, buildErrors, openErrors } from '../engine/brain';
 import { dir } from '../../design/rtl';
 import PrepSheet, { PREP, prepCount } from '../components/ExamPrep';
@@ -50,7 +51,9 @@ export default function ExamPractice({ navigation }) {
         <SectionTitle>לפי נושא</SectionTitle>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {TOPICS.map((tp) => {
-            const s = { ...statsFor(state.attempts, tp.id), ...strengthOf(state.attempts, tp.id) };
+            const s = tp.id === 'english'
+              ? { n: enReadiness(state).n, strength: enReadiness(state).value }
+              : { ...statsFor(state.attempts, tp.id), ...strengthOf(state.attempts, tp.id) };
             return (
               <Press key={tp.id} wrapStyle={{ width: '48.5%' }} onPress={() => navigation.navigate('TopicHub', { topic: tp.id })} accessibilityLabel={tp.name}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.surface, borderRadius: 20, padding: 14, minHeight: 76 }}>

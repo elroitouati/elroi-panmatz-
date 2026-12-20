@@ -142,7 +142,7 @@ for (let s = 1; s < 300; s++) {
 
 // ---- תוכן ----
 ok(WORDS.length >= 480, `מאגר מילים: ${WORDS.length}`);
-ok(WORDS.every((w) => w.m && w.s && w.m.split(' ').length <= 6), 'כל מילה עם פירוש קצר ומשפט');
+ok(WORDS.filter((w) => w.tier !== 'E').every((w) => w.m && w.s && w.m.split(' ').length <= 6) && WORDS.filter((w) => w.tier === 'E').every((w) => w.w && w.m && w.s), 'כל מילה עם פירוש קצר ומשפט');
 ok(new Set(WORDS.map((w) => w.id)).size === WORDS.length, 'מזהי מילים ייחודיים');
 ok(ANALOGIES.length >= 60 && ANALOGIES.every((a) => a.wrong.length === 3 && a.pair.includes(':') && a.correct.includes(':')), `אנלוגיות: ${ANALOGIES.length}`);
 for (const t of TOPICS) {
@@ -263,6 +263,53 @@ ok(gram === 0, `logic grammar (${gram})`);
   ok(brain.startOf({ ...real, settings: { ...real.settings, startDate: '2026-12-16' } }) === '2026-11-24', 'startDate אחרי האבחון — ההתחלה נשארת ביום האבחון');
   const p1 = brain.pace(real, '2026-12-15'), p2 = brain.pace({ ...real, settings: { ...real.settings, startDate: '2026-12-14' } }, '2026-12-15');
   ok(Math.abs(p1.expected - p2.expected) < 1e-9 && p1.progress > 0.3, `הקצב לא תלוי ב-startDate (${p1.expected.toFixed(3)} / ${p2.expected.toFixed(3)})`);
+}
+// ---- אנגלית ----
+{
+  const E = await imp('engine/english.js');
+  const EB = await imp('data/english.js');
+  ok(EB.EN_GRAMMAR.length >= 200 && EB.EN_PASSAGES.length >= 35 && EB.EN_CARDS.length >= 53, `בנק אנגלית: ${EB.EN_GRAMMAR.length} דקדוק, ${EB.EN_PASSAGES.length} קטעים`);
+  ok(EB.EN_GRAMMAR.every((g) => g.s.includes('___') && new Set(g.o).size === 4 && g.lv >= 1 && g.lv <= 4), 'כל שאלת דקדוק: רווח, 4 תשובות שונות, רמה 1–4');
+  ok(E.EN_SUBS.filter((x) => x.startsWith('g')).every((sub) => EB.EN_GRAMMAR.filter((g) => g.sub === sub).length >= 10), 'לפחות 10 שאלות לכל נושא דקדוק');
+  // כל פריט נבנה, והתשובה הנכונה היא האפשרות הראשונה בבנק
+  let badQ = 0;
+  for (const g of EB.EN_GRAMMAR) { const q = makeQuestion({ topic: 'english', sub: g.sub, seed: 7, ref: g.id, lv: g.lv }); if (q.options[q.answer] !== g.o[0] || q.sentence !== g.s) badQ++; }
+  for (const p of EB.EN_PASSAGES) p.q.forEach((x, i) => { const q = makeQuestion({ topic: 'english', sub: x.type, seed: 9, ref: `${p.id}.${i}`, lv: p.lv }); if (q.options[q.answer] !== x.o[0] || q.passage.p !== p.p) badQ++; });
+  ok(badQ === 0, `שאלות אנגלית נבנות נכון (${badQ} שגויות)`);
+  const d = E.buildEnDiagnostic();
+  const cnt = (f) => d.filter(f).length;
+  ok(d.length === 24 && cnt((x) => x.sub.startsWith('g')) === 12 && new Set(d.filter((x) => x.sub.startsWith('g')).map((x) => x.sub)).size === 12
+    && cnt((x) => x.sub.startsWith('r')) === 6 && cnt((x) => x.sub === 'ctx') === 6, 'אבחון: 12 דקדוק (אחד מכל נושא), 6 קריאה, 6 מילים בהקשר');
+  // שחזור לפי המזהה (מחברת טעויות) נותן בדיוק אותה שאלה
+  const q1 = makeQuestion(d[3]); const q2 = makeQuestion({ topic: 'english', sub: q1.sub, seed: d[3].seed, ref: q1.ref, qid: q1.id });
+  ok(q1.id === q2.id && JSON.stringify(q1.options) === JSON.stringify(q2.options), 'שחזור שאלת אנגלית זהה');
+  const S = { ...base, diagnosticDone: true, createdAt: '2026-11-24',
+    settings: { ...base.settings, startDate: '2026-11-24', examDate: '2027-01-19', simDates: ['2026-12-18', '2027-01-01', '2027-01-15'], offDays: [], weeklyOff: [6] },
+    sessions: [{ id: 'd0', mode: 'diagnostic', complete: true, d: '2026-11-24', t: 1 }, { id: 's1', mode: 'sim', complete: true, d: '2026-12-18', t: 2 }, { id: 'w1', mode: 'weekly', complete: true, d: '2026-12-18', t: 3 }] };
+  const ids = (st, day) => brain.planForDay(st, day).tasks.map((x) => x.id);
+  ok(!ids(S, '2026-12-24').some((x) => /^en/.test(x)), 'לפני 25.12 — אין אנגלית');
+  const p25 = brain.planForDay(S, '2026-12-25');
+  ok(p25.tasks[0].id === 'weekly' && p25.tasks[0].count === 40 && p25.tasks.some((x) => x.id === 'endiag'), 'שישי 25.12: בדיקה שבועית (40 עם אנגלית) ואחריה אבחון אנגלית');
+  const done = { ...S, sessions: [...S.sessions, { id: 'e1', mode: 'endiag', complete: true, d: '2026-12-25', t: 4, items: d.map((x, k) => ({ ...x, ok: k % 4 !== 0, ms: 12000 })) }, { id: 'w2', mode: 'weekly', complete: true, d: '2026-12-25', t: 5 }] };
+  ok(brain.planForDay(done, '2026-12-26').off && !ids(done, '2026-12-26').length, 'שבת 26.12 — בלי אנגלית');
+  const p27 = brain.planForDay(done, '2026-12-27');
+  const practice = p27.tasks.find((x) => x.id === 'practice'), plain = brain.planForDay({ ...done, sessions: done.sessions.filter((x) => x.mode !== 'endiag') }, '2026-12-27').tasks.find((x) => x.id === 'practice');
+  ok(p27.tasks.some((x) => x.id === 'english') && p27.tasks.some((x) => x.id === 'encards'), 'מ־27.12: אנגלית 10 דק׳ + כרטיסיות');
+  ok(practice.minutes === plain.minutes && practice.count === plain.count, 'האנגלית לא מורידה זמן או שאלות מהתרגול המעורב');
+  const daily = E.buildEnDaily(done, '2026-12-27');
+  ok(daily.filter((x) => x.sub.startsWith('g')).length === 6 && daily.filter((x) => x.sub.startsWith('r')).length === 3, 'יומי: 6 דקדוק + קטע עם 3 שאלות');
+  // טעויות אנגלית מאתמול — באנגלית, לא בחזרה על טעויות של הפסיכוטכני
+  const errQ = makeQuestion(daily[0]);
+  const withErr = { ...done, errors: { [errQ.id]: { topic: 'english', sub: errQ.sub, seed: daily[0].seed, ref: errQ.ref, at: '2026-12-27', ts: 1 } } };
+  ok(brain.openErrors(withErr).length === 0 && brain.openErrors(withErr, { all: true }).length === 1, 'טעויות אנגלית לא בחזרה על טעויות של הפסיכוטכני');
+  ok(E.buildEnDaily(withErr, '2026-12-28')[0].retry, 'טעות אנגלית מאתמול פותחת את התרגול היומי');
+  ok(brain.buildWeekly('2026-12-25', done).length === 40 && brain.buildWeekly('2026-12-18', done).length === 32, 'בלוק 8 שאלות אנגלית בבדיקה השבועית מ־25.12');
+  // מוכנות הפסיכוטכני לא מושפעת מאנגלית
+  const enAtt = d.map((x, k) => ({ t: 10 + k, d: '2026-12-25', mode: 'endiag', topic: 'english', sub: x.sub, ref: x.ref, ok: false, ms: 9000 }));
+  ok(brain.readiness([...enAtt]) === brain.readiness([]), 'מוכנות הפסיכוטכני לא מדוללת באנגלית');
+  ok(E.enReadiness({ ...done, attempts: enAtt }).n === 24, 'מוכנות נפרדת לאנגלית');
+  const lv = E.enStartLevel({ gPres: { acc: 1, slow: false }, gPast: { acc: 1, slow: true }, gArt: { acc: 0, slow: false } }, 'gPres');
+  ok(lv === 3 && E.enStartLevel({ gPast: { acc: 1, slow: true } }, 'gPast') === 2 && E.enStartLevel({ gArt: { acc: 0 } }, 'gArt') === 1, 'רמת פתיחה: מדויק ומהיר 3, איטי 2, טעות 1');
 }
 // ---- מילים קשות יותר בחבילה היומית ----
 {

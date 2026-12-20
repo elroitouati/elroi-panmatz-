@@ -22,11 +22,19 @@ export const TOPICS = [
     subs: [['read', 'קריאת ערך'], ['compare', 'השוואה'], ['change', 'שינוי ואחוזים']] },
 ];
 
-export const TOPIC = Object.fromEntries(TOPICS.map((t) => [t.id, t]));
+// אנגלית — נושא תשיעי, נפרד: לא נכנס למוכנות הפסיכוטכני, לתרגול המעורב ולאבחון שלו.
+export const EN_TOPIC = { id: 'english', name: 'אנגלית', short: 'אנגלית', icon: 'language', weight: 0,
+  subs: [['gPres', 'הווה פשוט ומתמשך'], ['gPast', 'עבר פשוט וחריגים'], ['gPastCont', 'עבר מתמשך'], ['gPerf', 'הווה מושלם'],
+    ['gFut', 'עתיד ותנאי ראשון'], ['gComp', 'השוואה'], ['gPrep', 'מילות יחס'], ['gArt', 'a/an/the וכמויות'],
+    ['gConn', 'מילות קישור'], ['gRel', 'כינויי זיקה'], ['gModal', 'פעלים מודאליים'], ['gPass', 'סביל ותנאי שני'],
+    ['rMain', 'קריאה: רעיון מרכזי'], ['rDetail', 'קריאה: פרט'], ['rInfer', 'קריאה: הסקה'], ['rPurpose', 'קריאה: מטרה'],
+    ['ctx', 'מילים בהקשר']] };
+export const ALL_TOPICS = [...TOPICS, EN_TOPIC];
+export const TOPIC = Object.fromEntries(ALL_TOPICS.map((t) => [t.id, t]));
 export const TOTAL_WEIGHT = TOPICS.reduce((s, t) => s + t.weight, 0);
 
 // זמן יעד לשאלה (שניות) — לפי חלוקת הזמן בסימולציה
-export const TIME_BUDGET = { vocab: 24, analogies: 29, series: 43, arithmetic: 82, figures: 72, logic: 105, technical: 60, charts: 86 };
+export const TIME_BUDGET = { vocab: 24, analogies: 29, series: 43, arithmetic: 82, figures: 72, logic: 105, technical: 60, charts: 86, english: 25 };
 
 export function subName(topicId, subId) {
   const t = TOPIC[topicId];

@@ -166,6 +166,56 @@ async function applyRemoteRows(rows) {
   examMarks.forEach((r) => host?.onExamDone?.(r.goal_id.slice(EXAM.length), r.date, !!r.done));
 }
 
+// ---------------------------------------------------------------------------
+//  משימות מהמעקב (שורות claude:) — לא של פנמ"צ: מציגים אותן כמשימה יומית,
+//  ואפשר לסמן / לבטל done. לא יוצרים, לא מוחקים ולא משנים שום שדה אחר.
+// ---------------------------------------------------------------------------
+const CLAUDE = 'claude:';
+const claudeRows = {};
+const claudeListeners = new Set();
+function noteClaude(rows) {
+  let changed = false;
+  (rows || []).forEach((r) => {
+    if (!r || !r.date || !String(r.goal_id || '').startsWith(CLAUDE)) return;
+    const k = rowKey(r);
+    const prev = claudeRows[k];
+    if (prev && ts(prev.updated_at) > ts(r.updated_at)) return;
+    if (r.deleted) { if (prev) { delete claudeRows[k]; changed = true; } return; }
+    claudeRows[k] = r; changed = true;
+  });
+  if (changed) claudeListeners.forEach((fn) => fn());
+}
+export function claudeTasksFor(day) {
+  return Object.values(claudeRows).filter((r) => r.date === day).sort((a, b) => (a.goal_id < b.goal_id ? -1 : 1));
+}
+export function onClaudeTasks(fn) { claudeListeners.add(fn); return () => claudeListeners.delete(fn); }
+export async function fetchClaudeTasks(day) {
+  if (!supabaseConfigured) return;
+  try {
+    const user = await currentUser();
+    if (!user) return;
+    const { data } = await supabase.from(TABLE).select('date, goal_id, title, target, done, deleted, updated_at')
+      .eq('user_id', user.id).eq('date', day).like('goal_id', `${CLAUDE}%`);
+    noteClaude(data || []);
+  } catch {
+    // בלי רשת — נשאר מה שיש
+  }
+}
+export async function setClaudeTaskDone(row, done) {
+  if (!supabaseConfigured || !row) return false;
+  const user = await currentUser();
+  if (!user) return false;
+  const updated_at = new Date().toISOString();
+  const k = rowKey(row);
+  const prev = claudeRows[k];
+  claudeRows[k] = { ...row, done: !!done, updated_at };
+  claudeListeners.forEach((fn) => fn());
+  const { error } = await supabase.from(TABLE).update({ done: !!done, updated_at })
+    .eq('user_id', user.id).eq('date', row.date).eq('goal_id', row.goal_id);
+  if (error) { if (prev) claudeRows[k] = prev; claudeListeners.forEach((fn) => fn()); return false; }
+  return true;
+}
+
 async function pull() {
   const user = await currentUser();
   if (!user) return;
@@ -177,6 +227,7 @@ async function pull() {
     .gte('date', addDays(today, -SYNC_BACK_DAYS))
     .lte('date', addDays(today, SYNC_FORWARD_DAYS));
   if (error) throw error;
+  noteClaude(data || []);
   await applyRemoteRows(data || []);
 }
 
@@ -201,6 +252,7 @@ function subscribe(user) {
       'postgres_changes',
       { event: '*', schema: 'public', table: TABLE, filter: `user_id=eq.${user.id}` },
       (payload) => {
+        noteClaude([payload.new]);
         applyRemoteRows([payload.new]).catch(() => {});
       }
     )

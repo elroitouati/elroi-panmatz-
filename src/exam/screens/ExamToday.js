@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { claudeTasksFor, onClaudeTasks, fetchClaudeTasks, setClaudeTaskDone } from '../../sync/panmatzSync';
+import { haptic } from '../../design/haptics';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Flow from '../../components/Flow';
@@ -27,6 +30,7 @@ export default function ExamToday({ navigation }) {
   const day = useToday();
   const [makeup, setMakeup] = useState(null); // יום קודם שנבחר להשלמה
   const [moving, setMoving] = useState(null); // משימה שנבחרה לדחייה
+  const tracked = useClaudeTasks(today); // משימות מהמעקב (claude:)
   if (!state || !day) return null;
   const missed = makeupDays(state, today);
   const openMakeup = makeup ? missed.find((m) => m.day === makeup) : null;
@@ -43,7 +47,7 @@ export default function ExamToday({ navigation }) {
   const qCount = left.filter((x) => x.kind === 'quiz' || x.kind === 'sim').reduce((s, x) => s + (x.count || 0), 0);
   const wCount = left.find((x) => x.kind === 'cards')?.count || 0;
   const dayMin = plan.tasks.reduce((s, x) => s + (x.minutes || 0), 0);
-  const ws = wordStats(WORDS, state.cards, today);
+  const ws = wordStats(WORDS.filter((w) => w.tier !== 'E'), state.cards, today);
   const wd = weekdayOf(today);
   const toFriday = (5 - wd + 7) % 7;
 
@@ -115,6 +119,26 @@ export default function ExamToday({ navigation }) {
                 </Press>
               );
             })}
+          </View>
+        </Reveal>
+      ) : null}
+
+      {tracked.length ? (
+        <Reveal index={2}>
+          <SectionTitle>מהמעקב</SectionTitle>
+          <View style={{ backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' }}>
+            {tracked.map((r, i) => (
+              <Press key={r.goal_id} onPress={() => { haptic.selection(); setClaudeTaskDone(r, !r.done); }} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }}
+                accessibilityLabel={`${r.title}, ${r.done ? 'הושלם' : 'לא הושלם'}`} accessibilityRole="checkbox" accessibilityState={{ checked: !!r.done }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
+                <CheckDot done={!!r.done} />
+                <View style={{ flex: 1, minWidth: 0, opacity: r.done ? 0.55 : 1 }}>
+                  <Text style={t.strong} numberOfLines={2}>{r.title}</Text>
+                  {r.target ? <Text style={t.sub} numberOfLines={2}>{r.target}</Text> : null}
+                </View>
+                <Ionicons name="flag-outline" size={20} color={c.steel} />
+              </Press>
+            ))}
           </View>
         </Reveal>
       ) : null}
@@ -222,3 +246,17 @@ function Meta({ big, label }) {
 }
 
 export { fmtDay };
+
+// משימות שהמעקב (Claude) הוסיף להיום ב־My Day — מסמנים כאן, והסימון חוזר לשם
+function useClaudeTasks(day) {
+  const [list, setList] = useState(() => claudeTasksFor(day));
+  useEffect(() => {
+    const update = () => setList(claudeTasksFor(day));
+    const off = onClaudeTasks(update);
+    update();
+    fetchClaudeTasks(day);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') fetchClaudeTasks(day); });
+    return () => { off(); sub.remove(); };
+  }, [day]);
+  return list;
+}

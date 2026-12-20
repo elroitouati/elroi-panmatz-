@@ -10,6 +10,7 @@ import { useExam } from '../ExamContext';
 import { TOPIC } from '../topics';
 import { LESSONS } from '../data/lessons';
 import { statsFor, strengthOf, levelFor, LEVEL_NAMES } from '../engine/brain';
+import { enReadiness } from '../engine/english';
 
 // ============================================================================
 //  מרכז נושא: לפני הלימוד — "לימוד" ראשי ו"ישר לתרגול" משני. אחרי — הפוך.
@@ -38,7 +39,7 @@ export default function TopicHub({ navigation, route }) {
               <Ionicons name={tp.icon} size={26} color={c.deep} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={t.over}>{s.n ? `חוזק ${Math.round(s.strength * 100)}% · ${LEVEL_NAMES[levelFor(state.attempts, topic).level]} · ${s.n} שאלות` : `מתחילים ב${LEVEL_NAMES[1]}`}</Text>
+              <Text style={t.over}>{topic === 'english' ? `מוכנות באנגלית ${Math.round(enReadiness(state).value * 100)}% · ${enReadiness(state).n} שאלות` : s.n ? `חוזק ${Math.round(s.strength * 100)}% · ${LEVEL_NAMES[levelFor(state.attempts, topic).level]} · ${s.n} שאלות` : `מתחילים ב${LEVEL_NAMES[1]}`}</Text>
               <Text style={t.title}>{tp.name}</Text>
             </View>
           </View>
