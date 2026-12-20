@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Press from '../../components/Press';
@@ -7,6 +8,7 @@ import { TOPIC } from '../topics';
 import { Matrix, FigureCell, Sequence, ChartView, TechDiagram } from './Visuals';
 import { haptic } from '../../design/haptics';
 import { ltr, isoNums } from '../../design/rtl';
+import { expandFor } from '../data/expand';
 
 // ============================================================================
 //  שאלה אחת: גוף לפי סוג (סדרה / מילה / זוג / מטריצה / תרשים / טקסט)
@@ -123,6 +125,48 @@ export function Explain({ q, ok }) {
         <Text style={[t.strong, { color: ok ? c.ok : c.bad }]}>{ok ? 'נכון' : `התשובה הנכונה: ${LETTERS[q.answer]}`}</Text>
       </View>
       <Text style={t.body}>{isoNums(q.explain)}</Text>
+      <ExpandMore q={q} accent={ok ? c.ok : c.bad} />
+    </View>
+  );
+}
+
+// הסבר מורחב: הכלל מהשיעור שמתאים לסוג השאלה + שיטת העבודה, וקישור לשיעור המלא
+function ExpandMore({ q, accent }) {
+  const { c, t } = useX();
+  const nav = useNavigation();
+  const [open, setOpen] = useState(false);
+  const more = expandFor(q);
+  if (!more || (!more.rule && !more.method)) return null;
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Press onPress={() => setOpen((x) => !x)} accessibilityLabel={open ? 'להסתיר את ההסבר המורחב' : 'הסבר מורחב'} scaleTo={0.97}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6 }}>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={accent} />
+        <Text style={[t.strong, { color: accent }]}>{open ? 'להסתיר' : 'הסבר מורחב'}</Text>
+      </Press>
+      {open ? (
+        <View style={{ gap: 12, marginTop: 4 }}>
+          {more.rule ? (
+            <View>
+              <Text style={[t.strong, { marginBottom: 4 }]}>{`הכלל: ${more.rule.title}`}</Text>
+              {more.rule.lines.map((l, i) => <Text key={i} style={[t.body, { marginBottom: 4 }]}>{isoNums(l)}</Text>)}
+            </View>
+          ) : null}
+          {more.method ? (
+            <View>
+              <Text style={[t.strong, { marginBottom: 4 }]}>{`איך ניגשים: ${more.method.title}`}</Text>
+              {more.method.steps.map((s, i) => <Text key={i} style={[t.body, { marginBottom: 3 }]}>{`${i + 1}. ${isoNums(s)}`}</Text>)}
+            </View>
+          ) : null}
+          {nav ? (
+            <Press onPress={() => nav.navigate('Lesson', { topic: q.topic, peek: true })} accessibilityLabel="לשיעור המלא" scaleTo={0.97}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 }}>
+              <Ionicons name="book-outline" size={18} color={c.deep} />
+              <Text style={[t.strong, { color: c.deep }]}>לשיעור המלא</Text>
+            </Press>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
