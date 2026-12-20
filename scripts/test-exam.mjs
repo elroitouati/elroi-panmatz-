@@ -264,6 +264,17 @@ ok(gram === 0, `logic grammar (${gram})`);
   const p1 = brain.pace(real, '2026-12-15'), p2 = brain.pace({ ...real, settings: { ...real.settings, startDate: '2026-12-14' } }, '2026-12-15');
   ok(Math.abs(p1.expected - p2.expected) < 1e-9 && p1.progress > 0.3, `הקצב לא תלוי ב-startDate (${p1.expected.toFixed(3)} / ${p2.expected.toFixed(3)})`);
 }
+// ---- מילים קשות יותר בחבילה היומית ----
+{
+  const S0 = { ...base, diagnosticDone: true, cards: {}, newToday: { d: '2026-12-21', n: 0 } };
+  const d0 = brain.wordDeck(S0, '2026-12-21');
+  ok(d0.length === 10 && d0.every((w) => w.tier !== 'A') && d0.some((w) => w.tier === 'C'), `מילים חדשות: קשות ונדירות קודם (${d0.map((w) => w.tier).join('')})`);
+  const easy = WORDS.find((w) => w.tier === 'A'), weak = WORDS.filter((w) => w.tier === 'A')[1];
+  const cards = { [easy.id]: { box: 3, seen: 3, lapses: 0, last: '2026-12-10', due: '2026-12-14' }, [weak.id]: { box: 2, seen: 4, lapses: 2, last: '2026-12-10', due: '2026-12-12' } };
+  const d1 = brain.wordDeck({ ...S0, cards }, '2026-12-21');
+  ok(!d1.some((w) => w.id === easy.id) && d1.some((w) => w.id === weak.id), 'מילה נפוצה שתמיד ידעת לא חוזרת; מילה שטעית בה כן');
+  ok(WORDS.filter((w) => w.tier === 'C').every((c) => WORDS.filter((w) => w.w === c.w).length === 1), 'מילים קשות לא כפולות במאגר');
+}
 // ---- דחה לתאריך ----
 {
   const ski = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'];

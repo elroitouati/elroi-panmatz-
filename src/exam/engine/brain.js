@@ -271,9 +271,24 @@ export function isSimDay(state, day) {
   return (state.settings.simDates || []).includes(day);
 }
 
+// סדר המילים החדשות בתרגול היומי: קודם מילים קשות ונדירות (ג׳, ב׳, ג׳, ב׳, ביטוי…),
+// ומילים נפוצות (א׳) רק אחרי שהן נגמרות. בקשה: "המילים קלות מדי".
+const byTier = (t) => WORDS.filter((w) => w.tier === t);
+const HARD_ORDER = (() => {
+  const C = byTier('C'), B = byTier('B'), P = byTier('P'), out = [];
+  for (let i = 0; C.length || B.length || P.length; i++) {
+    const take = [C, B, C, B, P][i % 5];
+    const w = take.shift() || C.shift() || B.shift() || P.shift();
+    if (w) out.push(w);
+  }
+  return [...out, ...byTier('A')];
+})();
+// מילה נפוצה שתמיד ידעת (אף פעם לא טעית, כבר בקופסה 2 ומעלה) — לא חוזרת בחבילה היומית
+const easyKnown = (w, c) => w.tier === 'A' && !!c && !(c.lapses > 0) && (c.box || 0) >= 2;
 export function wordDeck(state, day) {
   const newToday = state.newToday?.d === day ? state.newToday.n : 0;
-  return todaysDeck(WORDS, state.cards, day, { newIntroducedToday: newToday });
+  const pool = HARD_ORDER.filter((w) => !easyKnown(w, state.cards?.[w.id]));
+  return todaysDeck(pool, state.cards, day, { newIntroducedToday: newToday });
 }
 
 // תאריך תחילת התוכנית היומית (לפני — אין משימות; אפשר לתרגל חופשי)

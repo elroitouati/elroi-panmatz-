@@ -51,7 +51,7 @@ export default function ExamWords({ navigation }) {
             const pack = todaysDeck(words, state.cards, today, { newLimit: 15, max: 20 });
             const free = pack.length ? pack : words.slice().sort(() => Math.random() - 0.5).slice(0, 15);
             return (
-              <Tile key={tier.id} icon={tier.id === 'P' ? 'chatbubbles-outline' : tier.id === 'A' ? 'text-outline' : 'diamond-outline'}
+              <Tile key={tier.id} icon={tier.id === 'P' ? 'chatbubbles-outline' : tier.id === 'A' ? 'text-outline' : tier.id === 'C' ? 'flame-outline' : 'diamond-outline'}
                 title={tier.name} sub={`${st.mastered} מתוך ${st.total} נשלטות${st.due ? ` · ${st.due} לחזרה` : ''}`}
                 onPress={() => navigation.navigate('Cards', { words: free.map((w) => w.id), title: tier.name })}>
                 <View style={{ marginTop: 8 }}><Bar value={st.total ? st.mastered / st.total : 0} /></View>
