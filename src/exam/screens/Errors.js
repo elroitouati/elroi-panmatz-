@@ -37,7 +37,7 @@ export default function Errors({ navigation }) {
         ) : groups.map(({ tp, list }) => (
           <View key={tp.id}>
             <SectionTitle>{tp.name} · {list.length}</SectionTitle>
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+            <View style={{ ...c.card, paddingVertical: 6 }}>
               {list.map((e, i) => {
                 const q = makeQuestion(e);
                 const r = REASON[e.reason];

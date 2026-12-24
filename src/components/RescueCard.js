@@ -60,7 +60,7 @@ export default function RescueCard({ missKey, plan, onRescue, canMakeUp = true, 
       ) : null}
       {onSave ? (
         <Button
-          label={savesLeft > 0 ? `הצלת רצף בלי השלמה · נשארו ${savesLeft}/${STREAK_SAVES} החודש` : `ניצלת את ${STREAK_SAVES} הצלות הרצף של החודש`}
+          label={savesLeft > 0 ? `הצלת רצף · נשארו ${savesLeft}/${STREAK_SAVES}` : `ניצלת את ${STREAK_SAVES} הצלות הרצף של החודש`}
           icon="shield-checkmark-outline"
           variant={canMakeUp ? 'secondary' : 'primary'}
           disabled={savesLeft <= 0}

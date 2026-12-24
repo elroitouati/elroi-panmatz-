@@ -182,7 +182,7 @@ export default function Sim({ navigation, route }) {
           </Flow>
           {sim.section === 0 && !sim.secElapsed ? (
             // תנאי המבחן של תיל: במחשב, שני דפי טיוטה ריקים, בלי טלפון ובלי עוד לשוניות
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, padding: 16, marginTop: 14, gap: 8 }}>
+            <View style={{ ...c.card, padding: 16, marginTop: 14, gap: 8 }}>
               <Text style={t.strong}>כמו ביום המבחן</Text>
               {['במחשב, לא בטלפון — המבחן עצמו רק במחשב', 'שני דפי טיוטה ריקים ועט — לא יותר', 'הטלפון כבוי ומחוץ לחדר', 'חדר סגור, ובדפדפן רק הלשונית הזאת'].map((x) => (
                 <View key={x} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
@@ -192,7 +192,7 @@ export default function Sim({ navigation, route }) {
               ))}
             </View>
           ) : null}
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6, marginTop: 14 }}>
+          <View style={{ ...c.card, paddingVertical: 6, marginTop: 14 }}>
             {SECS.map((s, i) => {
               const m = sim.meta[i];
               return (

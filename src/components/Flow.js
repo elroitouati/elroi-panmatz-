@@ -5,14 +5,15 @@ import Svg, { Defs, LinearGradient, RadialGradient, Stop, Rect } from 'react-nat
 // ============================================================================
 //  הרקע הזורם — אותה טכניקה בשני העולמות:
 //  מעבר צבע אלכסוני + הילה בהירה בפינה העליונה + צל עמוק בפינה התחתונה.
-//  exam: כחול עמוק ו"ערפל". olive: זית וזהב של פנמ"צ. task: כרטיס משימות המבחן.
+//  exam: כחול לילה והילה זהובה. olive: זית וזהב של פנמ"צ. task: כרטיס משימות המבחן.
 //  רק בכרטיס הראשי של כל מסך — לא בכל מקום (אחרת הוא מפסיק להיות מיוחד).
 // ============================================================================
 
 const PAL = {
-  exam: { stops: ['#3B5578', '#263B55', '#1C2C44'], glow: '#A0B8D8', glowO: 0.55, shade: '#111827', shadeO: 0.55 },
-  olive: { stops: ['#55673A', '#3c4a28', '#2c3720'], glow: '#f0c239', glowO: 0.3, shade: '#141a0c', shadeO: 0.55 },
-  oliveDeep: { stops: ['#4a5a32', '#35421f', '#262f18'], glow: '#f0c239', glowO: 0.22, shade: '#10150a', shadeO: 0.6 },
+  // כחול לילה עם הילה זהובה חמה בפינה העליונה ("חצות וזהב")
+  exam: { stops: ['#22385C', '#14243E', '#0B1628'], glow: '#EBC25A', glowO: 0.26, shade: '#03060D', shadeO: 0.6 },
+  olive: { stops: ['#53653A', '#3A4727', '#28321B'], glow: '#EBC25A', glowO: 0.3, shade: '#141a0c', shadeO: 0.55 },
+  oliveDeep: { stops: ['#45542F', '#323E20', '#222B16'], glow: '#EBC25A', glowO: 0.2, shade: '#10150a', shadeO: 0.6 },
 };
 
 let counter = 0;
@@ -30,7 +31,7 @@ export default function Flow({ variant = 'exam', radius = 24, style, children, p
     if (!size || size.w !== w || size.h !== h) setSize({ w, h });
   };
   return (
-    <View onLayout={onLayout} style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: p.stops[1] }, style]} pointerEvents={pointerEvents}>
+    <View onLayout={onLayout} style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: p.stops[1], borderWidth: 1, borderColor: 'rgba(247,244,234,0.08)' }, style]} pointerEvents={pointerEvents}>
       {size ? (
       <Svg style={{ position: 'absolute', top: 0, left: 0, width: size.w, height: size.h }} width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} pointerEvents="none">
         <Defs>

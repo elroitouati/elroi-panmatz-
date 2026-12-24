@@ -251,11 +251,11 @@ export default function Cards({ navigation, route }) {
           </Text>
           {queue.length ? (
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 28 }}>
-              <View style={{ backgroundColor: c.surface, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 22, minWidth: 120, alignItems: 'center' }}>
+              <View style={{ ...c.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 22, minWidth: 120, alignItems: 'center' }}>
                 <Text style={{ fontFamily: font.h, fontSize: 32, color: c.ok }}>{know.length}</Text>
                 <Text style={t.sub}>ידעתי</Text>
               </View>
-              <View style={{ backgroundColor: c.surface, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 22, minWidth: 120, alignItems: 'center' }}>
+              <View style={{ ...c.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 22, minWidth: 120, alignItems: 'center' }}>
                 <Text style={{ fontFamily: font.h, fontSize: 32, color: c.bad }}>{learn.length}</Text>
                 <Text style={t.sub}>עוד לומד</Text>
               </View>

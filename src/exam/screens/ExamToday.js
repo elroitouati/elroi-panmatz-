@@ -8,7 +8,7 @@ import Flow from '../../components/Flow';
 import Press from '../../components/Press';
 import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
-import { useX, Btn, Tile, CheckDot, SectionTitle, ON_FLOW, font } from '../ui';
+import { useX, Btn, Tile, CheckDot, SectionTitle, HeroRing, IconCircle, ON_FLOW, font } from '../ui';
 import { useExam, useToday } from '../ExamContext';
 import { startTask, TASK_ICON } from '../actions';
 import { dayDiff, weekdayOf, addDays } from '../engine/time';
@@ -64,7 +64,7 @@ export default function ExamToday({ navigation }) {
 
   return (
     <Page title="היום" over={`יום ${HEB_WEEKDAYS_FULL[wd]} · ${examCountdown(state, today).replace(/ \(.*\)$/, '')}`}
-      action={<Press onPress={() => navigation.navigate('ExamSettings')} accessibilityLabel="הגדרות" scaleTo={0.94} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="settings-outline" size={24} color={c.ink} /></Press>}>
+      action={<IconCircle icon="settings-outline" label="הגדרות" onPress={() => navigation.navigate('ExamSettings')} />}>
       {state.activeSim ? (
         <Reveal index={0}>
           <View style={{ marginBottom: 12 }}>
@@ -75,11 +75,19 @@ export default function ExamToday({ navigation }) {
 
       <Reveal index={1}>
         <Flow variant="exam" style={{ padding: 22 }}>
-          <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>{notStarted ? `התוכנית · ${fmtDay(startOf(state))}` : off ? 'מנוחה' : allDone ? `${dayMin} דקות היום` : left.length < plan.tasks.length ? `נשארו ${totalMin} דקות` : `${totalMin} דקות`}</Text>
-          <Text style={{ fontFamily: font.h, fontSize: 30, lineHeight: 36, color: ON_FLOW.ink, marginTop: 4, textAlign: dir.start }}>{heroTitle}</Text>
-          <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 6, textAlign: dir.start }}>{heroText}</Text>
+          {/* כותרת + טבעת זהב: כמה מהיום כבר הושלם */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>{notStarted ? `התוכנית · ${fmtDay(startOf(state))}` : off ? 'מנוחה' : allDone ? `${dayMin} דקות היום` : left.length < plan.tasks.length ? `נשארו ${totalMin} דקות` : `${totalMin} דקות`}</Text>
+              <Text style={{ fontFamily: font.h, fontSize: 28, lineHeight: 34, color: ON_FLOW.ink, marginTop: 4, textAlign: dir.start }}>{heroTitle}</Text>
+            </View>
+            {!off && !notStarted && plan.tasks.length ? (
+              <HeroRing value={(plan.tasks.length - left.length) / plan.tasks.length} label={`${plan.tasks.length - left.length}/${plan.tasks.length}`} sub="משימות" size={88} />
+            ) : null}
+          </View>
+          <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 10, textAlign: dir.start }}>{heroText}</Text>
           {!off && !allDone && !notStarted ? (
-            <View style={{ flexDirection: 'row', gap: 22, marginTop: 16 }}>
+            <View style={{ flexDirection: 'row', gap: 26, marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderColor: ON_FLOW.faint }}>
               <Meta big={totalMin} label="דקות" />
               {qCount ? <Meta big={qCount} label="שאלות" /> : null}
               {wCount ? <Meta big={wCount} label="מילים" /> : null}
@@ -96,7 +104,7 @@ export default function ExamToday({ navigation }) {
       {!off && !notStarted && plan.tasks.length ? (
         <Reveal index={2}>
           <SectionTitle>המשימות של היום</SectionTitle>
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' }}>
+          <View style={{ ...c.card, overflow: 'hidden' }}>
             {plan.tasks.map((task, i) => {
               const isDone = !!done[task.id];
               return (
@@ -105,11 +113,10 @@ export default function ExamToday({ navigation }) {
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
                   <CheckDot done={isDone} />
                   <View style={{ flex: 1, minWidth: 0, opacity: isDone ? 0.55 : 1 }}>
-                    <Text style={t.strong} numberOfLines={1}>{task.title}</Text>
-                    <Text style={t.sub} numberOfLines={1}>{task.sub}</Text>
+                    <Text style={t.strong} numberOfLines={2}>{task.title}</Text>
+                    <Text style={t.sub} numberOfLines={2}>{task.sub}</Text>
                   </View>
                   <Text style={[t.sub, { fontFamily: font.b }]}>{task.minutes} דק׳</Text>
-                  <Ionicons name={TASK_ICON[task.kind]} size={20} color={c.steel} />
                   {!isDone ? (
                     <Press onPress={() => setMoving(task)} accessibilityLabel={`לדחות לתאריך: ${task.title}`} scaleTo={0.9} hitSlop={8}
                       style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginEnd: -6 }}>
@@ -126,7 +133,7 @@ export default function ExamToday({ navigation }) {
       {tracked.length ? (
         <Reveal index={2}>
           <SectionTitle>מהמעקב</SectionTitle>
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' }}>
+          <View style={{ ...c.card, overflow: 'hidden' }}>
             {tracked.map((r, i) => (
               <Press key={r.goal_id} onPress={() => { haptic.selection(); setClaudeTaskDone(r, !r.done); }} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }}
                 accessibilityLabel={`${r.title}, ${r.done ? 'הושלם' : 'לא הושלם'}`} accessibilityRole="checkbox" accessibilityState={{ checked: !!r.done }}
@@ -146,7 +153,7 @@ export default function ExamToday({ navigation }) {
       {moved.length ? (
         <Reveal index={2}>
           <SectionTitle>נדחו לימים הבאים</SectionTitle>
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' }}>
+          <View style={{ ...c.card, overflow: 'hidden' }}>
             {moved.map(([key, p], i) => (
               <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
                 <Ionicons name="arrow-undo-outline" size={20} color={c.deep} />
@@ -184,7 +191,7 @@ export default function ExamToday({ navigation }) {
       {missed.length ? (
         <Reveal index={3}>
           <SectionTitle>השלמת ימים קודמים</SectionTitle>
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' }}>
+          <View style={{ ...c.card, overflow: 'hidden' }}>
             {missed.map((m, i) => (
               <Press key={m.day} onPress={() => setMakeup(m.day)} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} accessibilityLabel={`להשלים את ${dayName(m.day)}`}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
@@ -239,7 +246,7 @@ const TASK_NAME = (k) => ({ weekly: 'בדיקה שבועית', sim: 'סימול�
 function Meta({ big, label }) {
   return (
     <View>
-      <Text style={{ fontFamily: font.h, fontSize: 24, lineHeight: 28, color: '#fff', fontVariant: ['tabular-nums'], textAlign: dir.start }}>{big}</Text>
+      <Text style={{ fontFamily: font.h, fontSize: 26, lineHeight: 30, color: ON_FLOW.ink, fontVariant: ['tabular-nums'], textAlign: dir.start }}>{big}</Text>
       <Text style={{ fontFamily: font.r, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>{label}</Text>
     </View>
   );

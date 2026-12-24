@@ -74,7 +74,7 @@ export function Row({
 const styles = StyleSheet.create({
   header: { paddingHorizontal: layout.gutter, paddingTop: space[6], paddingBottom: 7 },
   footer: { paddingHorizontal: layout.gutter, paddingTop: space[2], lineHeight: 19 },
-  group: { backgroundColor: colors.group, borderRadius: radius.group, overflow: 'hidden' },
+  group: { backgroundColor: colors.group, borderRadius: radius.group, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: space[3],
     minHeight: layout.rowMin, paddingVertical: 10, paddingHorizontal: layout.gutter,

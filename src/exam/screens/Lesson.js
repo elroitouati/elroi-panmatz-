@@ -27,7 +27,7 @@ const LTR_ROW = IS_RTL ? 'row-reverse' : 'row';
 function Diagram({ d, width }) {
   const { c, t } = useX();
   if (!d) return null;
-  const box = { backgroundColor: c.surface, borderRadius: 20, padding: 18, marginVertical: 6, marginBottom: 16 };
+  const box = { ...c.card, borderRadius: 20, padding: 18, marginVertical: 6, marginBottom: 16 };
   switch (d.kind) {
     case 'seq': return <View style={{ marginBottom: 16 }}><Sequence items={d.items} notes={d.notes} /></View>;
     case 'pair': return (
@@ -161,7 +161,7 @@ export default function Lesson({ navigation, route }) {
           {slide.steps ? (
             <View style={{ gap: 10 }}>
               {slide.steps.map((s, k) => (
-                <View key={k} style={{ flexDirection: 'row', gap: 12, backgroundColor: c.surface, borderRadius: 16, padding: 14 }}>
+                <View key={k} style={{ flexDirection: 'row', gap: 12, ...c.card, borderRadius: 16, padding: 14 }}>
                   <Text style={{ fontFamily: font.h, fontSize: 19, color: c.steel, width: 20 }}>{k + 1}</Text>
                   <Text style={[t.lead, { flex: 1, fontSize: 18, lineHeight: 27 }]}>{s}</Text>
                 </View>

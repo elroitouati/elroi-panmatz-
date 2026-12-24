@@ -43,7 +43,17 @@ const EXPR = /\u200e?[-+\u2212]?[\d(][\d\s.,+\-\u2212\u00d7\u00f7=:/()kx%\u200e\
 const HAS_OP = /\d\s*[,+\-\u2212\u00d7\u00f7=:/]\s*[\d(\u200ekx+\-\u2212]|[)k]\s*[+\-\u2212\u00d7=:]/;
 export function isoNums(text) {
   if (!text) return text;
-  return String(text).replace(EXPR, (m) => (HAS_OP.test(m) ? LRI + m + PDI : m));
+  return String(text).replace(EXPR, isoExpr);
+}
+// "רבעון 4: 15" או "2024: 45, 2025: 50" — תווית ואחריה ערך, לא יחס (5:12). אם מבודדים
+// הכול יחד זה מוצג הפוך ("15 :4"), ולכן מפרידים בנקודתיים ומבודדים רק תרגילים של ממש.
+function isoExpr(m) {
+  const k = m.search(/[\d%)]:\s/);
+  if (k >= 0) {
+    const left = m.slice(0, k + 1);
+    return `${/[+\u2212\u00d7\u00f7=/]/.test(left) ? LRI + left + PDI : left}:${isoNums(m.slice(k + 2))}`;
+  }
+  return HAS_OP.test(m) ? LRI + m + PDI : m;
 }
 
 // טקסט שכיוונו נקבע לפי התו החזק הראשון (שם קובץ, כתובת, שם באנגלית).

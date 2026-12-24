@@ -65,7 +65,7 @@ export default function TopicHub({ navigation, route }) {
               const seen = learned || (lesson.step || 0) > i;
               return (
                 <Press key={i} onPress={() => navigation.navigate('Lesson', { topic, start: i })} accessibilityLabel={slide.title}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16 }}>
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 14, ...c.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16 }}>
                   <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: seen ? c.okSoft : c.deepSoft }}>
                     {seen ? <Ionicons name="checkmark" size={17} color={c.ok} /> : <Text style={{ fontFamily: font.b, fontSize: 14, color: c.slate }}>{i + 1}</Text>}
                   </View>
@@ -82,7 +82,7 @@ export default function TopicHub({ navigation, route }) {
 
         <Reveal index={2}>
           <SectionTitle>תרגול לפי סוג</SectionTitle>
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+          <View style={{ ...c.card, paddingVertical: 6 }}>
             {tp.subs.map(([id, name], i) => {
               const ss = statsFor(state.attempts, topic, id);
               return (

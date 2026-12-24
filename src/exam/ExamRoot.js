@@ -51,7 +51,7 @@ function ExamTabBar({ state, navigation, position }) {
     <View style={{ position: 'absolute', start: 0, end: 0, bottom: 0, flexDirection: 'row', paddingTop: 8, paddingBottom: Math.max(insets.bottom, 10) }}>
       {Platform.OS === 'ios' ? <BlurView intensity={50} tint={c.dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'ios' ? c.glass : c.paper }]} />
-      <View style={{ position: 'absolute', top: 0, start: 0, end: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.mist }} />
+      <View style={{ position: 'absolute', top: 0, start: 0, end: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.line }} />
       {state.routes.map((route, i) => ({ route, i })).reverse().map(({ route, i }) => {
         const focused = state.index === i;
         const icon = ICONS[route.name];
@@ -61,7 +61,9 @@ function ExamTabBar({ state, navigation, position }) {
           <Press key={route.key} scaleTo={1} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={route.name}
             wrapStyle={{ flex: 1 }} style={{ alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 50 }}
             onPress={() => { const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(route.name); }}>
-            <View style={{ width: 28, height: 26 }}>
+            <View style={{ width: 60, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+              {/* הטאב הפעיל: גלולה בגוון זהב רך מאחורי האייקון */}
+              <RNAnimated.View style={[StyleSheet.absoluteFill, { borderRadius: 15, backgroundColor: c.accentSoft, opacity: on }]} />
               <RNAnimated.View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', opacity: off }]}>
                 <Ionicons name={`${icon}-outline`} size={24} color={c.steel} />
               </RNAnimated.View>
@@ -99,6 +101,21 @@ function ExamTabs() {
   );
 }
 
+// טעינה: שלד בצורת מסך היום (חלקיק שנייה — בלי הבהוב)
+function ExamSkeleton({ c }) {
+  const insets = useSafeAreaInsets();
+  const box = (h, mt, extra) => <View style={[{ height: h, marginTop: mt, borderRadius: 22, backgroundColor: c.mist, opacity: 0.6 }, extra]} />;
+  return (
+    <View style={{ flex: 1, backgroundColor: c.paper, paddingTop: insets.top + 60, paddingHorizontal: 18 }}>
+      {box(36, 0, { width: 120, borderRadius: 10, alignSelf: 'flex-start' })}
+      {box(300, 18)}
+      {box(76, 40)}
+      {box(76, 10)}
+      {box(76, 10)}
+    </View>
+  );
+}
+
 export default function ExamRoot() {
   const { c } = useX();
   const ex = useExam();
@@ -124,7 +141,7 @@ export default function ExamRoot() {
     };
   }, [c]));
 
-  if (!ex?.state) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
+  if (!ex?.state) return <ExamSkeleton c={c} />;
 
   const focus = { animation: 'fade_from_bottom', contentStyle: { backgroundColor: c.paper } };
   return (

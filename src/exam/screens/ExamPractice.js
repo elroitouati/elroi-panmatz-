@@ -56,7 +56,7 @@ export default function ExamPractice({ navigation }) {
               : { ...statsFor(state.attempts, tp.id), ...strengthOf(state.attempts, tp.id) };
             return (
               <Press key={tp.id} wrapStyle={{ width: '48.5%' }} onPress={() => navigation.navigate('TopicHub', { topic: tp.id })} accessibilityLabel={tp.name}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.surface, borderRadius: 20, padding: 14, minHeight: 76 }}>
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, ...c.card, borderRadius: 20, padding: 14, minHeight: 76 }}>
                 <View style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ position: 'absolute' }}><MiniRing value={s.n ? s.strength : 0} /></View>
                   <Ionicons name={tp.icon} size={18} color={c.deep} />

@@ -7,8 +7,8 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "elroipanmatz",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#3c4a28",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#28321B",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -51,7 +51,7 @@
       }
     },
     "androidNavigationBar": {
-      "backgroundColor": "#2f3a20",
+      "backgroundColor": "#1D2513",
       "barStyle": "light-content"
     },
     "androidStatusBar": {

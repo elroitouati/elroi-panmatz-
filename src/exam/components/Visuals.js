@@ -134,7 +134,7 @@ export function Matrix({ cells, width = 300 }) {
   // קוראים משמאל לימין, כמו במבחן של תיל: התא הראשון למעלה משמאל, החסר — למטה מימין.
   // כל שורה נבנית בכיוון LTR מפורש, כדי שגם ממשק מימין לשמאל לא יהפוך אותה.
   return (
-    <View style={{ width, alignSelf: 'center', backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' }}>
+    <View style={{ width, alignSelf: 'center', ...c.card, overflow: 'hidden' }}>
       {[0, 1, 2].map((row) => (
         <View key={row} style={{ flexDirection: LTR_ROW }}>
           {[0, 1, 2].map((col) => {
@@ -160,7 +160,7 @@ export function Sequence({ items, notes, big = true, width = 340 }) {
   const mh = n > 8 ? 3 : n > 6 ? 4 : 6;
   const fs = Math.max(13, Math.min(big ? 28 : 24, Math.floor((width - 24 - n * (2 * mh + 2)) / (n * maxLen * 0.62))));
   return (
-    <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 26, paddingHorizontal: 10 }}>
+    <View style={{ ...c.card, paddingVertical: 26, paddingHorizontal: 10 }}>
       <View style={{ flexDirection: LTR_ROW, justifyContent: 'center', alignItems: 'flex-end', flexWrap: 'wrap', rowGap: 10 }}>
         {items.map((it, i) => {
           const q = it === '?' || it === '_';
@@ -190,12 +190,12 @@ export function Sequence({ items, notes, big = true, width = 340 }) {
   );
 }
 
-export function ChartView({ chart, width = 320, height = 220 }) {
+export function ChartView({ chart, width = 320, height = 250 }) {
   if (chart.type === 'bars2') return <Bars2 chart={chart} width={width} height={height} />;
   return <SimpleChart chart={chart} width={width} height={height} />;
 }
 
-// שתי סדרות זו לצד זו. סדר עברי: התקופה הראשונה מימין. סדרה א׳ מלאה, סדרה ב׳ בהירה עם מסגרת.
+// שתי סדרות זו לצד זו. סדר עברי: התקופה הראשונה מימין. סדרה א׳ כהה, סדרה ב׳ זהב.
 function Bars2({ chart, width, height }) {
   const { c } = useX();
   const { values: [A, B], labels, title, step, series } = chart;
@@ -207,26 +207,26 @@ function Bars2({ chart, width, height }) {
   const y = (v) => T + h - (v / max) * h;
   const ticks = [];
   for (let v = 0; v <= max; v += step) ticks.push(v);
-  const every = ticks.length > 8 ? 2 : 1;
+  const every = ticks.length > 13 ? 2 : 1;
   const sw = (fill, stroke) => <View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: fill, borderWidth: stroke ? 1.5 : 0, borderColor: stroke }} />;
   return (
-    <View style={{ backgroundColor: c.surface, borderRadius: 22, padding: 12, alignItems: 'center' }}>
+    <View style={{ ...c.card, padding: 12, alignItems: 'center' }}>
       <Text style={{ fontFamily: font.b, fontSize: 16, color: c.ink, textAlign: 'center' }}>{title}</Text>
       <View style={{ flexDirection: 'row', gap: 16, marginTop: 6, marginBottom: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{sw(c.deep)}<Text style={{ fontFamily: font.m, fontSize: 14, color: c.slate }}>{series[0]}</Text></View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{sw(c.deepSoft, c.deep)}<Text style={{ fontFamily: font.m, fontSize: 14, color: c.slate }}>{series[1]}</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{sw(c.accent)}<Text style={{ fontFamily: font.m, fontSize: 14, color: c.slate }}>{series[1]}</Text></View>
       </View>
       <Svg width={width} height={height}>
         {ticks.map((v, k) => (
           <G key={v}>
             <Line x1={L} x2={width - R} y1={y(v)} y2={y(v)} stroke={v === 0 ? c.steel : c.mist} strokeWidth={1} />
-            {k % every === 0 ? <SvgText x={L - 6} y={y(v) + 5} fontSize="12" fill={c.slate} textAnchor="end" fontFamily={font.m}>{v}</SvgText> : null}
+            {k % every === 0 ? <SvgText x={L / 2} y={y(v) + 4} fontSize="12" fill={c.slate} textAnchor="middle" fontFamily={font.m}>{v}</SvgText> : null}
           </G>
         ))}
         {labels.map((lb, i) => (
           <G key={i}>
             <Rect x={gx(i)} y={y(A[i])} width={bw} height={y(0) - y(A[i])} fill={c.deep} />
-            <Rect x={gx(i) - bw} y={y(B[i])} width={bw} height={y(0) - y(B[i])} fill={c.deepSoft} stroke={c.deep} strokeWidth={1.5} />
+            <Rect x={gx(i) - bw} y={y(B[i])} width={bw} height={y(0) - y(B[i])} fill={c.accent} />
             <SvgText x={gx(i)} y={height - 8} fontSize="12" fill={c.slate} textAnchor="middle" fontFamily={font.m}>{lb}</SvgText>
           </G>
         ))}
@@ -245,16 +245,17 @@ function SimpleChart({ chart, width, height }) {
   const x = (i) => L + (w / n) * (i + 0.5);
   const y = (v) => T + h - (v / max) * h;
   const ticks = [];
-  const tickStep = max / step > 8 ? step * 2 : step;
+  const tickStep = max / step > 12 ? step * 2 : step; // מספר על כל קו, כל עוד יש מקום
   for (let v = 0; v <= max; v += step) ticks.push(v);
   return (
-    <View style={{ backgroundColor: c.surface, borderRadius: 22, padding: 12, alignItems: 'center' }}>
+    <View style={{ ...c.card, padding: 12, alignItems: 'center' }}>
       <Text style={{ fontFamily: font.b, fontSize: 16, color: c.ink, marginBottom: 6, textAlign: 'center' }}>{title}</Text>
       <Svg width={width} height={height}>
         {ticks.map((v) => (
           <G key={v}>
-            <Line x1={L} x2={width - R} y1={y(v)} y2={y(v)} stroke={c.mist} strokeWidth={1} />
-            {v % tickStep === 0 ? <SvgText x={L - 6} y={y(v) + 5} fontSize="13" fill={c.slate} textAnchor="end" fontFamily={font.m}>{v}</SvgText> : null}
+            <Line x1={L} x2={width - R} y1={y(v)} y2={y(v)} stroke={v === 0 ? c.steel : c.mist} strokeWidth={1} />
+            {/* ממורכז בשוליים: עוגן "end" מתהפך ב-RTL ודוחף את המספר על העמודה הראשונה */}
+            {v % tickStep === 0 ? <SvgText x={L / 2} y={y(v) + 4} fontSize="12" fill={c.slate} textAnchor="middle" fontFamily={font.m}>{v}</SvgText> : null}
           </G>
         ))}
         {type === 'bar'
@@ -262,7 +263,7 @@ function SimpleChart({ chart, width, height }) {
           : (
             <G>
               <Path d={values.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join(' ')} stroke={c.deep} strokeWidth={3} fill="none" />
-              {values.map((v, i) => <Circle key={i} cx={x(i)} cy={y(v)} r={5} fill={c.deep} />)}
+              {values.map((v, i) => <Circle key={i} cx={x(i)} cy={y(v)} r={6} fill={c.accent} stroke={c.deep} strokeWidth={2.5} />)}
             </G>
           )}
         {labels.map((lb, i) => <SvgText key={i} x={x(i)} y={height - 8} fontSize="13" fill={c.slate} textAnchor="middle" fontFamily={font.m}>{lb}</SvgText>)}
@@ -284,7 +285,7 @@ export function TechDiagram({ d, width = 320 }) {
     let xCur = width - 10; // הראשון מימין
     const centers = radii.map((r) => { const cx = xCur - r * scale; xCur = cx - r * scale + 4 * scale; return cx; });
     return (
-      <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 10, alignItems: 'center' }}>
+      <View style={{ ...c.card, paddingVertical: 10, alignItems: 'center' }}>
         <Svg width={width} height={H}>
           {radii.map((r, i) => {
             const cx = centers[i], cy = H / 2, rr = r * scale;
@@ -318,7 +319,7 @@ export function TechDiagram({ d, width = 320 }) {
       </G>
     );
     return (
-      <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 10, alignItems: 'center' }}>
+      <View style={{ ...c.card, paddingVertical: 10, alignItems: 'center' }}>
         <Svg width={width} height={H}>
           <Line x1={16} x2={width - 16} y1={beamY} y2={beamY} stroke={c.ink} strokeWidth={6} strokeLinecap="round" />
           <Polygon points={`${mid},${beamY + 3} ${mid - 17},${beamY + 34} ${mid + 17},${beamY + 34}`} fill={c.steel} />
@@ -340,7 +341,7 @@ export function TechDiagram({ d, width = 320 }) {
     const beamY = 80;
     const xw = mid + d.d1 * unit, xq = mid - d.d2 * unit;
     return (
-      <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 10, alignItems: 'center' }}>
+      <View style={{ ...c.card, paddingVertical: 10, alignItems: 'center' }}>
         <Svg width={width} height={H}>
           <Line x1={24} x2={width - 24} y1={beamY} y2={beamY} stroke={c.ink} strokeWidth={6} strokeLinecap="round" />
           <Polygon points={`${mid},${beamY + 3} ${mid - 18},${beamY + 36} ${mid + 18},${beamY + 36}`} fill={c.steel} />
@@ -360,7 +361,7 @@ export function TechDiagram({ d, width = 320 }) {
     const spread = 18;
     const xs = Array.from({ length: n }, (_, i) => cx - ((n - 1) * spread) / 2 + i * spread);
     return (
-      <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 10, alignItems: 'center' }}>
+      <View style={{ ...c.card, paddingVertical: 10, alignItems: 'center' }}>
         <Svg width={width} height={H}>
           <Line x1={cx - 70} x2={cx + 70} y1={top} y2={top} stroke={c.ink} strokeWidth={5} />
           <Circle cx={cx} cy={top + 30} r={Math.max(16, (n * spread) / 2 + 6)} fill="none" stroke={c.steel} strokeWidth={4} />

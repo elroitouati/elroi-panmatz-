@@ -6,7 +6,7 @@ import Flow from '../../components/Flow';
 import Press from '../../components/Press';
 import Reveal from '../../components/Reveal';
 import { FocusBar } from '../components/Page';
-import { useX, Btn, Bar, SectionTitle, ON_FLOW, font } from '../ui';
+import { useX, Btn, Bar, SectionTitle, HeroRing, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { ALL_TOPICS, TOPIC } from '../topics';
 import { enSubName, enBudget, enStartLevel, enDiagResult, EN_LEVEL_NAMES } from '../engine/english';
@@ -51,14 +51,17 @@ export default function Results({ navigation, route }) {
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 110 }} showsVerticalScrollIndicator={false}>
         <Reveal index={0}>
           <Flow variant="exam" style={{ padding: 22 }}>
-            <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>
-              {timeUp ? 'הזמן נגמר' : 'הסתיים'} · {fmtClock(s.durationMs)} דקות
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 6 }}>
-              <Text style={{ fontFamily: font.h, fontSize: 56, lineHeight: 60, color: ON_FLOW.ink, fontVariant: ['tabular-nums'] }}>{pct}<Text style={{ fontSize: 26, color: ON_FLOW.dim }}>%</Text></Text>
-              <Text style={{ fontFamily: font.b, fontSize: 18, color: ON_FLOW.dim, marginBottom: 8 }}>{s.correct} מתוך {s.n}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+              <HeroRing value={pct / 100} label={`${pct}%`} size={116} stroke={10} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>
+                  {timeUp ? 'הזמן נגמר' : 'הסתיים'} · {fmtClock(s.durationMs)} דקות
+                </Text>
+                <Text style={{ fontFamily: font.h, fontSize: 28, lineHeight: 34, color: ON_FLOW.ink, marginTop: 4, textAlign: dir.start }}>{s.correct} מתוך {s.n}</Text>
+                <Text style={{ fontFamily: font.m, fontSize: 16, color: ON_FLOW.dim, textAlign: dir.start }}>תשובות נכונות</Text>
+              </View>
             </View>
-            <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 6, textAlign: dir.start }}>
+            <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 16, textAlign: dir.start }}>
               {unanswered ? `${unanswered} שאלות לא נענו. ` : ''}
               {s.mode === 'errors'
                 ? `${s.correct} תשובות נכונות — שאלה יוצאת מהמחברת אחרי שתי תשובות נכונות ברצף.`
@@ -69,7 +72,7 @@ export default function Results({ navigation, route }) {
 
         {moves.length ? (
           <Reveal index={1}>
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, padding: 16, marginTop: 12, gap: 10 }}>
+            <View style={{ ...c.card, padding: 16, marginTop: 12, gap: 10 }}>
               {moves.map((m) => (
                 <View key={m.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <Ionicons name={m.to > m.from ? 'arrow-up-circle' : 'arrow-down-circle'} size={28} color={m.to > m.from ? c.ok : c.deep} />
@@ -88,7 +91,7 @@ export default function Results({ navigation, route }) {
         {s.mode === 'endiag' || s.mode === 'english' ? (
           <Reveal index={1}>
             <SectionTitle>{s.mode === 'endiag' ? 'לפי נושא · רמת פתיחה' : 'לפי נושא'}</SectionTitle>
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+            <View style={{ ...c.card, paddingVertical: 6 }}>
               {enRows(s).map((r, i) => (
                 <View key={r.sub} style={{ paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
                   <View style={{ flexDirection: 'row', marginBottom: 6, gap: 8 }}>
@@ -105,7 +108,7 @@ export default function Results({ navigation, route }) {
         ) : s.sections ? (
           <Reveal index={1}>
             <SectionTitle>לפי פרק</SectionTitle>
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+            <View style={{ ...c.card, paddingVertical: 6 }}>
               {s.sections.map((sec, i) => (
                 <View key={i} style={{ paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
                   <View style={{ flexDirection: 'row', marginBottom: 8 }}>
@@ -120,7 +123,7 @@ export default function Results({ navigation, route }) {
         ) : per.length > 1 ? (
           <Reveal index={1}>
             <SectionTitle>לפי נושא</SectionTitle>
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+            <View style={{ ...c.card, paddingVertical: 6 }}>
               {per.map((p, i) => (
                 <View key={p.id} style={{ paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
                   <View style={{ flexDirection: 'row', marginBottom: 8 }}>
@@ -137,7 +140,7 @@ export default function Results({ navigation, route }) {
         {wrong.length ? (
           <Reveal index={2}>
             <SectionTitle>הטעויות ({wrong.length})</SectionTitle>
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+            <View style={{ ...c.card, paddingVertical: 6 }}>
               {wrong.slice(0, 40).map((w, k) => {
                 const q = makeQuestion(w);
                 return (

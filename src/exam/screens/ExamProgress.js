@@ -9,6 +9,7 @@ import { useX, Bar, Tile, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES } from '../engine/brain';
 import { dir } from '../../design/rtl';
+import PaceChart from '../components/PaceChart';
 import { enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
 
 // ============================================================================
@@ -46,7 +47,7 @@ export default function ExamProgress({ navigation }) {
       <Reveal index={0}>
         <Flow variant="exam" style={{ padding: 22 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-            <Text style={{ fontFamily: font.h, fontSize: 56, lineHeight: 60, color: ON_FLOW.ink, fontVariant: ['tabular-nums'] }}>
+            <Text style={{ fontFamily: font.h, fontSize: 64, lineHeight: 68, color: ON_FLOW.ink, fontVariant: ['tabular-nums'] }}>
               {pct == null ? '—' : pct}{pct == null ? null : <Text style={{ fontSize: 26, color: ON_FLOW.dim }}>%</Text>}
             </Text>
             <View style={{ flex: 1 }}>
@@ -62,16 +63,8 @@ export default function ExamProgress({ navigation }) {
               ) : <Text style={{ fontFamily: font.r, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>אחרי האבחון יופיע כאן מדד אמיתי</Text>}
             </View>
           </View>
-          {/* מסלול: המילוי = איפה אתה; הסימון = איפה הקצב מצפה שתהיה היום */}
-          <View style={{ height: 8, borderRadius: 99, backgroundColor: 'rgba(245,246,248,0.22)', marginTop: 18, marginBottom: 8 }}>
-            <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width: `${has ? Math.min(100, (p.now / TARGET) * 100) : 0}%`, borderRadius: 99, backgroundColor: ON_FLOW.ink }} />
-            <View style={{ position: 'absolute', top: -5, bottom: -5, start: `${Math.min(100, (p.expected / TARGET) * 100)}%`, width: 3, borderRadius: 2, backgroundColor: '#A0B8D8' }} />
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim }}>הקצב מצפה היום ל־{Math.round(p.expected * 100)}%</Text>
-            <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim }}>יעד: {Math.round(TARGET * 100)}% עד {fmtDay(state.settings.examDate)}</Text>
-          </View>
-          <Text style={{ fontFamily: font.r, fontSize: 13.5, lineHeight: 19, color: ON_FLOW.dim, textAlign: dir.start, marginTop: 10 }}>
+          <PaceChart state={state} today={today} p={p} />
+          <Text style={{ fontFamily: font.r, fontSize: 15, lineHeight: 22, color: ON_FLOW.dim, textAlign: dir.start, marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderColor: ON_FLOW.faint }}>
             הרמה בכל נושא מסתגלת אליך: מתחילים ברמת המבחן, ומי שמצליח עולה רמה. סוג שאלה שעוד לא תרגלת נחשב כניחוש, וסימולציות ובדיקות שבועיות שוקלות יותר.
           </Text>
         </Flow>
@@ -79,7 +72,7 @@ export default function ExamProgress({ navigation }) {
 
       <Reveal index={1}>
         <SectionTitle>מה המערכת החליטה</SectionTitle>
-        <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+        <View style={{ ...c.card, paddingVertical: 6 }}>
           {dec.map((d, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 14, paddingVertical: 12, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
               <Ionicons name={d.icon} size={22} color={c.deep} style={{ marginTop: 2 }} />
@@ -91,7 +84,7 @@ export default function ExamProgress({ navigation }) {
 
       <Reveal index={2}>
         <SectionTitle>חוזק לפי נושא</SectionTitle>
-        <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+        <View style={{ ...c.card, paddingVertical: 6 }}>
           {table.map((tp, i) => (
             <Press key={tp.id} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} onPress={() => navigation.navigate('TopicHub', { topic: tp.id })} accessibilityLabel={tp.name}
               style={{ paddingVertical: 13, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
@@ -125,7 +118,7 @@ export default function ExamProgress({ navigation }) {
         {tests.length ? (
           <>
             <SectionTitle>בדיקות וסימולציות</SectionTitle>
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 6 }}>
+            <View style={{ ...c.card, paddingVertical: 6 }}>
               {tests.map((s, i) => (
                 <Press key={s.id} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} onPress={() => navigation.navigate('Results', { sessionId: s.id })} accessibilityLabel={MODE_NAME[s.mode]}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
@@ -156,7 +149,7 @@ function EnglishCard({ state, navigation }) {
     <View>
       <SectionTitle>אנגלית</SectionTitle>
       <Press scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} onPress={() => navigation.navigate('TopicHub', { topic: 'english' })} accessibilityLabel="אנגלית"
-        style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 18 }}>
+        style={{ ...c.card, paddingVertical: 14, paddingHorizontal: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
           <Text style={[t.strong, { flex: 1, fontSize: 17 }]}>מוכנות באנגלית</Text>
           <Text style={[t.sub, { fontFamily: font.b, color: er.n ? c.deep : c.steel }]}>{er.n ? `${Math.round(er.value * 100)}%` : 'עוד לא תורגל'}</Text>

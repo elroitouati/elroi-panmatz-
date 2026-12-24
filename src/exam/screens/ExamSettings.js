@@ -29,7 +29,7 @@ function Seg({ value, options, onChange }) {
         const on = v === value;
         return (
           <Press key={String(v)} wrapStyle={{ flex: 1 }} scaleTo={0.97} onPress={() => { haptic.selection(); onChange(v); }} accessibilityLabel={label} accessibilityState={{ selected: on }}
-            style={{ height: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.surface : 'transparent' }}>
+            style={{ height: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.segOn : 'transparent' }}>
             <Text style={{ fontFamily: on ? font.b : font.m, fontSize: 16, color: on ? c.deep : c.slate }}>{label}</Text>
           </Press>
         );
@@ -94,7 +94,7 @@ export default function ExamSettings({ navigation }) {
         <SyncBlock />
 
         <SectionTitle>המבחן</SectionTitle>
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, overflow: 'hidden' }}>
+        <View style={{ ...c.card, borderRadius: 20, overflow: 'hidden' }}>
           <Row first title="המבחן — הכי מוקדם" value={`${fmtDay(st.examDate)} · ${HEB_WEEKDAYS_FULL[weekdayOf(st.examDate)]}`} onPress={() => { setDraftDate(st.examDate); setDateOpen('examDate'); }} />
           <Row title="המבחן — הכי מאוחר" value={`${fmtDay(st.examDateLast || st.examDate)} · ${HEB_WEEKDAYS_FULL[weekdayOf(st.examDateLast || st.examDate)]}`} onPress={() => { setDraftDate(st.examDateLast || st.examDate); setDateOpen('examDateLast'); }} />
           <Row title="התחלת התוכנית היומית" value={st.startDate ? fmtDay(st.startDate) : '—'} onPress={() => { setDraftDate(st.startDate || st.examDate); setDateOpen('startDate'); }} />
@@ -130,7 +130,7 @@ export default function ExamSettings({ navigation }) {
 
         {Platform.OS !== 'web' ? <SectionTitle>תזכורות</SectionTitle> : null}
         {Platform.OS !== 'web' ? <>
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, overflow: 'hidden' }}>
+        <View style={{ ...c.card, borderRadius: 20, overflow: 'hidden' }}>
           <Row first title="התראות">
             <Switch value={!!st.notify} onValueChange={(v) => updateSettings({ notify: v })} trackColor={{ true: c.deep, false: c.mist }} thumbColor="#fff" />
           </Row>
@@ -138,7 +138,7 @@ export default function ExamSettings({ navigation }) {
         </View>
 
         <SectionTitle>שעת לימוד לפי יום</SectionTitle>
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, overflow: 'hidden', opacity: st.notify ? 1 : 0.5 }}>
+        <View style={{ ...c.card, borderRadius: 20, overflow: 'hidden', opacity: st.notify ? 1 : 0.5 }}>
           {[0, 1, 2, 3, 4, 5, 6].map((d, i) => (
             <Row key={d} first={i === 0} title={`יום ${HEB_WEEKDAYS_FULL[d]}${d === 5 ? ' · בדיקה שבועית' : ''}`} value={fmtT(st.studyByDay[d])}
               onPress={() => setTimeEdit({ key: d, val: st.studyByDay[d] })} />
@@ -147,7 +147,7 @@ export default function ExamSettings({ navigation }) {
         </> : null}
 
         <SectionTitle>נתונים</SectionTitle>
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, overflow: 'hidden' }}>
+        <View style={{ ...c.card, borderRadius: 20, overflow: 'hidden' }}>
           <Row first title="איפוס כל נתוני המבחן" onPress={() => setResetOpen(true)} />
         </View>
         <Text style={[t.sub, { marginTop: 8, marginHorizontal: 4 }]}>הנתונים נשמרים על המכשיר. נתוני פנמ"צ (אימונים, לוח) לא מושפעים.</Text>
@@ -221,7 +221,7 @@ function SyncBlock() {
   return (
     <>
       <SectionTitle>חשבון וסנכרון</SectionTitle>
-      <View style={{ backgroundColor: c.surface, borderRadius: 20, overflow: 'hidden' }}>
+      <View style={{ ...c.card, borderRadius: 20, overflow: 'hidden' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
           <Ionicons name={st.user && !st.error ? 'cloud-done-outline' : 'cloud-offline-outline'} size={24} color={st.user && !st.error ? c.ok : c.steel} />
           <View style={{ flex: 1 }}>

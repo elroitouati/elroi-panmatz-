@@ -40,7 +40,7 @@ export function BackToPanmatz() {
       scaleTo={0.96}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.mist, backgroundColor: c.surface }}
     >
-      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3c4a28' }} />
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#5B6E3C' }} />
       <Text style={{ fontFamily: font.b, fontSize: 15, color: c.ink }}>פנמ״צ</Text>
       <Ionicons name="arrow-back" size={16} color={c.ink} />
     </Press>

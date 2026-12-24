@@ -32,13 +32,13 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
         return <Sequence items={[...q.seq.map(String), ...Array(q.blanks || 1).fill('?')]} width={colW} />;
       case 'word':
         return (
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 30, alignItems: 'center' }}>
+          <View style={{ ...c.card, paddingVertical: 30, alignItems: 'center' }}>
             <Text style={{ fontFamily: font.h, fontSize: 40, lineHeight: 48, color: c.ink, textAlign: 'center' }}>{q.word}</Text>
           </View>
         );
       case 'analogy':
         return (
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 28, alignItems: 'center' }}>
+          <View style={{ ...c.card, paddingVertical: 28, alignItems: 'center' }}>
             <Text style={{ fontFamily: font.h, fontSize: 32, lineHeight: 40, color: c.ink, textAlign: 'center' }}>{q.pair}</Text>
           </View>
         );
@@ -51,14 +51,14 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
       // אנגלית: הטקסט משמאל לימין
       case 'en':
         return (
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 22, paddingHorizontal: 18 }}>
+          <View style={{ ...c.card, paddingVertical: 22, paddingHorizontal: 18 }}>
             <Text style={[EN_TEXT, { fontFamily: font.m, fontSize: 21, lineHeight: 32, color: c.ink }]}>{q.sentence.replace('___', '______')}</Text>
           </View>
         );
       case 'enctx': {
         const i = q.sentence.indexOf(q.word);
         return (
-          <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 22, paddingHorizontal: 18 }}>
+          <View style={{ ...c.card, paddingVertical: 22, paddingHorizontal: 18 }}>
             <Text style={[EN_TEXT, { fontFamily: font.m, fontSize: 21, lineHeight: 32, color: c.ink }]}>
               {q.sentence.slice(0, i)}<Text style={{ fontFamily: font.h, color: c.deep, textDecorationLine: 'underline' }}>{q.word}</Text>{q.sentence.slice(i + q.word.length)}
             </Text>
@@ -68,7 +68,7 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
       case 'enread':
         return (
           <View style={{ gap: 14 }}>
-            <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 18, paddingHorizontal: 18 }}>
+            <View style={{ ...c.card, paddingVertical: 18, paddingHorizontal: 18 }}>
               <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 18, color: c.ink, marginBottom: 6 }]}>{q.passage.t}</Text>
               <Text style={[EN_TEXT, { fontFamily: font.r, fontSize: 17, lineHeight: 27, color: c.ink }]}>{q.passage.p}</Text>
             </View>

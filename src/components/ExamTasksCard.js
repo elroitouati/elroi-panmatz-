@@ -12,8 +12,10 @@ import { useGate } from '../exam/Gate';
 //  כדי שיהיה ברור שזה עולם אחר. הכפתור פותח את גיליון הכניסה.
 // ============================================================================
 
-const INK = '#F5F6F8';
-const DIM = 'rgba(245,246,248,0.75)';
+const INK = '#F7F4EA';
+const DIM = 'rgba(247,244,234,0.75)';
+const GOLD = '#EBC25A';
+const NIGHT = '#14213A';
 const F = { m: 'Heebo_500Medium', b: 'Heebo_700Bold', h: 'Heebo_900Black' };
 
 export default function ExamTasksCard({ style }) {
@@ -31,7 +33,7 @@ export default function ExamTasksCard({ style }) {
         <Ionicons name="reader" size={18} color={DIM} />
         <Text style={{ fontFamily: F.m, fontSize: 15, color: DIM, flex: 1, textAlign: dir.start }}>פסיכוטכני · היום</Text>
         {!off && total ? (
-          <View style={{ backgroundColor: 'rgba(245,246,248,0.16)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 }}>
+          <View style={{ backgroundColor: 'rgba(247,244,234,0.16)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 }}>
             <Text style={{ fontFamily: F.b, fontSize: 15, color: INK, fontVariant: ['tabular-nums'] }}>{ltr(`${finished} / ${total}`)}</Text>
           </View>
         ) : null}
@@ -40,9 +42,9 @@ export default function ExamTasksCard({ style }) {
       {!off ? plan.tasks.map((t, i) => {
         const isDone = !!done[t.id];
         return (
-          <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: 'rgba(245,246,248,0.14)' }}>
-            <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: isDone ? INK : 'rgba(245,246,248,0.55)', backgroundColor: isDone ? INK : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-              {isDone ? <Ionicons name="checkmark" size={16} color="#263B55" /> : null}
+          <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: 'rgba(247,244,234,0.14)' }}>
+            <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: isDone ? GOLD : 'rgba(247,244,234,0.4)', backgroundColor: isDone ? GOLD : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {isDone ? <Ionicons name="checkmark" size={16} color={NIGHT} /> : null}
             </View>
             <Text style={{ flex: 1, fontFamily: F.m, fontSize: 17, color: INK, opacity: isDone ? 0.6 : 1, textDecorationLine: isDone ? 'line-through' : 'none', textAlign: dir.start }} numberOfLines={1}>{t.title}</Text>
             <Text style={{ fontFamily: F.m, fontSize: 14, color: DIM }}>{t.minutes} דק׳</Text>
@@ -50,9 +52,9 @@ export default function ExamTasksCard({ style }) {
         );
       }) : null}
       <Press onPress={gate.open} accessibilityLabel="מעבר למשימות המבחן"
-        style={{ marginTop: 12, height: 52, borderRadius: 14, backgroundColor: INK, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <Text style={{ fontFamily: F.b, fontSize: 18, color: '#263B55' }}>{off || allDone || plan.notStarted ? 'לעולם המבחן' : finished ? 'להמשיך במשימות' : 'לעבור למשימות'}</Text>
-        <Ionicons name="arrow-back" size={18} color="#263B55" />
+        style={{ marginTop: 12, height: 52, borderRadius: 16, backgroundColor: GOLD, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <Text style={{ fontFamily: F.b, fontSize: 18, color: NIGHT }}>{off || allDone || plan.notStarted ? 'לעולם המבחן' : finished ? 'להמשיך במשימות' : 'לעבור למשימות'}</Text>
+        <Ionicons name="arrow-back" size={18} color={NIGHT} />
       </Press>
     </Flow>
   );

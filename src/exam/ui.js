@@ -2,16 +2,17 @@ import React, { useMemo, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
-import Animated, { useAnimatedStyle, withTiming, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useAnimatedProps, withTiming, useSharedValue } from 'react-native-reanimated';
 import Press from '../components/Press';
-import { dir } from '../design/rtl';
+import { dir, ltr } from '../design/rtl';
 import { ease, keep } from '../design/tokens';
 import { useExam } from './ExamContext';
 import { useExamColors, textStyles, ON_FLOW, font } from './theme';
 
 // ============================================================================
-//  אבני הבניין של עולם המבחן. פינות מעוגלות (20–24), טקסט גדול, משטחים לבנים
-//  על רקע "נייר". הכפתור הראשי — כחול עמוק; על רקע זורם — לבן.
+//  אבני הבניין של עולם המבחן ("חצות וזהב"). כרטיסים לבנים בקו דק וצל רך על
+//  רקע שנהב, פינות 22. הכפתור הראשי — כחול לילה; על הרקע הזורם — זהב.
+//  זהב = הצבע המבטא היחיד: התקדמות, השלמה, הפעולה הראשית בגיבור.
 // ============================================================================
 
 export function useX() {
@@ -23,7 +24,7 @@ export function useX() {
 function makeShared(c) {
   return StyleSheet.create({
     page: { flex: 1, backgroundColor: c.paper },
-    card: { backgroundColor: c.surface, borderRadius: 22, padding: 18 },
+    card: { ...c.card, padding: 18 },
     row: { flexDirection: 'row', alignItems: 'center' },
     hair: { height: StyleSheet.hairlineWidth, backgroundColor: c.mist },
   });
@@ -35,13 +36,15 @@ export function Btn({ label, onPress, variant = 'primary', icon, disabled, sub, 
     primary: { bg: c.deep, fg: c.onDeep, border: c.deep },
     line: { bg: c.surface, fg: c.ink, border: c.mist },
     flow: { bg: ON_FLOW.btnBg, fg: ON_FLOW.btnFg, border: ON_FLOW.btnBg },
-    flowLine: { bg: 'transparent', fg: ON_FLOW.ink, border: 'rgba(245,246,248,0.35)' },
+    flowLine: { bg: 'transparent', fg: ON_FLOW.ink, border: ON_FLOW.line },
+    accent: { bg: c.accent, fg: c.onAccent, border: c.accent },
     ok: { bg: c.okSoft, fg: c.ok, border: 'transparent' },
     bad: { bg: c.badSoft, fg: c.bad, border: 'transparent' },
   }[variant];
   return (
     <Press onPress={onPress} disabled={disabled} accessibilityLabel={label} wrapStyle={wrapStyle}
-      style={[{ minHeight: 56, borderRadius: 16, backgroundColor: v.bg, borderWidth: 1, borderColor: v.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, opacity: disabled ? 0.35 : 1 }, style]}>
+      style={[{ minHeight: 56, borderRadius: 16, backgroundColor: v.bg, borderWidth: 1, borderColor: v.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 8, opacity: disabled ? 0.32 : 1 },
+        variant === 'primary' && !c.dark && !disabled ? BTN_SHADOW : null, style]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {icon ? <Ionicons name={icon} size={20} color={v.fg} /> : null}
         <Text style={{ fontFamily: font.b, fontSize: 18, lineHeight: 24, color: v.fg, textAlign: 'center' }} numberOfLines={1}>{label}</Text>
@@ -51,12 +54,18 @@ export function Btn({ label, onPress, variant = 'primary', icon, disabled, sub, 
   );
 }
 
+// צל עדין לכפתור הראשי (בהיר בלבד)
+const BTN_SHADOW = Platform.select({
+  android: { elevation: 3 },
+  default: { shadowColor: '#0E1626', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
+});
+
 export function Pill({ label, icon, onPress, active, style }) {
   const { c } = useX();
   return (
     <Press onPress={onPress} accessibilityLabel={label} scaleTo={0.96}
       style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1,
-        borderColor: active ? c.deep : c.mist, backgroundColor: active ? c.deep : c.surface }, style]}>
+        borderColor: active ? c.deep : c.line, backgroundColor: active ? c.deep : c.surface }, style]}>
       {icon ? <Ionicons name={icon} size={18} color={active ? c.onDeep : c.deep} /> : null}
       {label ? <Text style={{ fontFamily: font.b, fontSize: 15, color: active ? c.onDeep : c.deep }}>{label}</Text> : null}
     </Press>
@@ -67,7 +76,7 @@ export function IconCircle({ icon, onPress, label, size = 44 }) {
   const { c } = useX();
   return (
     <Press onPress={onPress} accessibilityLabel={label} scaleTo={0.94} hitSlop={6}
-      style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1, borderColor: c.mist, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name={icon} size={22} color={c.ink} />
     </Press>
   );
@@ -76,9 +85,9 @@ export function IconCircle({ icon, onPress, label, size = 44 }) {
 export function Tile({ icon, title, sub, big, onPress, children }) {
   const { c, t } = useX();
   return (
-    <Press onPress={onPress} accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 22, paddingVertical: 16, paddingHorizontal: 18 }}>
+    <Press onPress={onPress} accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, ...c.card, paddingVertical: 16, paddingHorizontal: 18 }}>
       {icon ? (
-        <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: c.deepSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.deepSoft, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={icon} size={23} color={c.deep} />
         </View>
       ) : null}
@@ -111,7 +120,7 @@ export function MiniRing({ value, size = 42, stroke = 4 }) {
   return (
     <Svg width={size} height={size}>
       <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.mist} strokeWidth={stroke} fill="none" />
-      <Circle cx={size / 2} cy={size / 2} r={r} stroke={value >= 0.8 ? c.deep : c.steel} strokeWidth={stroke} fill="none" strokeLinecap="round"
+      <Circle cx={size / 2} cy={size / 2} r={r} stroke={value >= 0.8 ? c.ok : c.accent} strokeWidth={stroke} fill="none" strokeLinecap="round"
         strokeDasharray={`${C} ${C}`} strokeDashoffset={C * (1 - Math.max(0, Math.min(1, value)))} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
     </Svg>
   );
@@ -119,16 +128,38 @@ export function MiniRing({ value, size = 42, stroke = 4 }) {
 
 export function SectionTitle({ children, style }) {
   const { t } = useX();
-  return <Text style={[t.h2, { marginTop: 26, marginBottom: 10, marginHorizontal: 4 }, style]}>{children}</Text>;
+  return <Text style={[t.h2, { marginTop: 30, marginBottom: 12, marginHorizontal: 4 }, style]}>{children}</Text>;
 }
 
 export function CheckDot({ done, onFlow }) {
   const { c } = useX();
-  const border = onFlow ? 'rgba(245,246,248,0.55)' : c.mist;
-  const fill = onFlow ? ON_FLOW.ink : c.ok;
+  // הושלם = זהב (הצבע המבטא), עם וי כהה
+  const border = onFlow ? ON_FLOW.line : c.ring;
+  const fill = onFlow ? ON_FLOW.accent : c.accent;
   return (
     <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: done ? fill : border, backgroundColor: done ? fill : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-      {done ? <Ionicons name="checkmark" size={17} color={onFlow ? '#263B55' : '#fff'} /> : null}
+      {done ? <Ionicons name="checkmark" size={17} color={c.onAccent} /> : null}
+    </View>
+  );
+}
+
+// טבעת התקדמות בגיבור (על הרקע הזורם): זהב על מסלול שקוף, ומספר במרכז
+const ACircle = Animated.createAnimatedComponent(Circle);
+export function HeroRing({ value, size = 92, stroke = 8, label, sub }) {
+  const r = (size - stroke) / 2, C = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(1, value || 0));
+  const p = useSharedValue(0);
+  useEffect(() => { p.value = withTiming(v, { duration: 420, easing: ease.inOut, ...keep }); }, [v]);
+  const ring = useAnimatedProps(() => ({ strokeDashoffset: C * (1 - p.value), strokeOpacity: p.value > 0.002 ? 1 : 0 }));
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={ON_FLOW.track} strokeWidth={stroke} fill="none" />
+        <ACircle cx={size / 2} cy={size / 2} r={r} stroke={ON_FLOW.accent} strokeWidth={stroke} fill="none" strokeLinecap="round"
+          strokeDasharray={`${C} ${C}`} animatedProps={ring} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      </Svg>
+      {label != null ? <Text style={{ fontFamily: font.h, fontSize: Math.round(size * 0.26), lineHeight: Math.round(size * 0.31), color: ON_FLOW.ink, fontVariant: ['tabular-nums'] }}>{ltr(label)}</Text> : null}
+      {sub ? <Text style={{ fontFamily: font.m, fontSize: 13, lineHeight: 16, color: ON_FLOW.dim }}>{sub}</Text> : null}
     </View>
   );
 }
@@ -167,7 +198,7 @@ export function Kbd({ k }) {
   const { c } = useX();
   if (!WEB) return null;
   return (
-    <View style={{ borderWidth: 1, borderColor: c.mist, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}>
+    <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}>
       <Text style={{ fontFamily: font.m, fontSize: 13, color: c.steel }}>{k}</Text>
     </View>
   );

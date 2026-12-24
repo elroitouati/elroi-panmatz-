@@ -28,13 +28,13 @@ export default function Button({ label, onPress, variant = 'secondary', icon, di
     >
       <View style={styles.content}>
         {icon ? <Ionicons name={icon} size={18} color={v.fg} /> : null}
-        <Text style={[text.button, { color: v.fg }]} numberOfLines={1}>{label}</Text>
+        <Text style={[text.button, { color: v.fg, flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
       </View>
     </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  btn: { height: 50, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] },
-  content: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  btn: { height: 54, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] },
+  content: { flexDirection: 'row', alignItems: 'center', gap: space[2], maxWidth: '100%' },
 });
