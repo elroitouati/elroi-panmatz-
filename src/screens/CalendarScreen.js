@@ -4,13 +4,15 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, useReducedMotion } from 'react-native-reanimated';
 import Screen from '../components/Screen';
 import IconButton from '../components/IconButton';
-import DayCell, { EXAM_BLUE } from '../components/DayCell';
+import DayCell, { ExamBar, EXAM_BLUE, TILE_H } from '../components/DayCell';
+import Press from '../components/Press';
+import StreakPill from '../components/StreakPill';
 import { useExam } from '../exam/ExamContext';
 import { examDay, examMonthStats } from '../exam/engine/brain';
 import Reveal from '../components/Reveal';
-import Flow from '../components/Flow';
 import { Section, Row } from '../components/Group';
 import DaySheet from '../sheets/DaySheet';
+import CalendarKeySheet from '../sheets/CalendarKeySheet';
 import { colors, radius, space, ease, keep } from '../design/tokens';
 import { text } from '../design/typography';
 import { ltr } from '../design/rtl';
@@ -22,7 +24,8 @@ import { dayStatus, currentStreak, bestStreak, rangeStats, STREAK_SAVES, ACTIVIT
 
 // ============================================================================
 //  הלוח שלי — התוכנית מול הביצוע.
-//  כל יום מראה מה היה מתוכנן (אייקון) ומה קרה (צורת העיגול).
+//  העיצוב: "לוח · כיוון א · משבצות שקטות" בקובץ ה-Figma.
+//  כל יום מראה מה היה מתוכנן ומה קרה (DayCell); המקרא המלא נפתח ב"עוד".
 //  לחיצה על יום פותחת את הפירוט שלו; משם מסמנים, מבטלים או מצדיקים.
 //  מעבר חודש: החלפה עדינה בכיוון הקריאה (200ms, ease-out) — כדי שהרשת
 //  לא "תקפוץ" (preventing a jarring change). הפחתת תנועה: שקיפות בלבד.
@@ -39,6 +42,7 @@ export default function CalendarScreen() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [openDay, setOpenDay] = useState(null);
+  const [keyOpen, setKeyOpen] = useState(false);
 
   const gx = useSharedValue(0);
   const go = useSharedValue(1);
@@ -78,9 +82,9 @@ export default function CalendarScreen() {
   const m = stats.month;
 
   return (
-    <Screen title="הלוח שלי" overline="התוכנית מול הביצוע">
+    <Screen title="הלוח שלי" action={<StreakPill streak={stats.streak} tone="chip" />}>
       <Reveal index={0}>
-        <Flow variant="oliveDeep" radius={radius.card} style={styles.card}>
+        <View style={styles.card}>
           <View style={styles.monthNav}>
             <IconButton icon="chevron-forward" label="לחודש הקודם" onPress={() => changeMonth(-1)} tone="plain" />
             <Text style={[text.headlineStrong, styles.month]}>{monthLabel(year, month)}</Text>
@@ -96,7 +100,7 @@ export default function CalendarScreen() {
           <Animated.View style={gridStyle}>
             {weeks.map((week, wi) => (
               <View key={wi} style={styles.week}>
-                {/* פס של אימון חלופי ("שבוע סקי") — עובר על כל הימים הרצופים, בשורת האייקונים */}
+                {/* אימון חלופי ("שבוע סקי"): רקע אחד רגוע מאחורי כל הימים הרצופים */}
                 {activityRuns(week, state.logs).map((r) => {
                   const a = ACTIVITIES[r.activity];
                   const n = r.end - r.start + 1;
@@ -104,10 +108,12 @@ export default function CalendarScreen() {
                     <View
                       key={`run-${r.start}`}
                       pointerEvents="none"
-                      style={[styles.band, { start: `${(r.start / 7) * 100}%`, end: `${((6 - r.end) / 7) * 100}%` }]}
+                      style={[styles.bandWrap, { start: `${(r.start / 7) * 100}%`, end: `${((6 - r.end) / 7) * 100}%` }]}
                     >
-                      <Ionicons name={a.icon} size={10} color={colors.onGold} />
-                      <Text style={styles.bandText} numberOfLines={1}>{n >= 3 ? a.period : a.label}</Text>
+                      <View style={[styles.band, n === 1 && styles.bandOne]}>
+                        <Ionicons name={a.icon} size={13} color={colors.ice} />
+                        {n > 1 ? <Text style={styles.bandText} numberOfLines={1} allowFontScaling={false}>{n >= 3 ? a.period : a.label}</Text> : null}
+                      </View>
                     </View>
                   );
                 })}
@@ -130,7 +136,9 @@ export default function CalendarScreen() {
                       day={d.getDate()}
                       status={status}
                       isToday={key === today}
-                      planIcon={act ? null : recovery ? 'leaf-outline' : type === 'rest' ? null : WORKOUTS[type].icon}
+                      planIcon={type === 'rest' ? null : WORKOUTS[type].icon}
+                      recovery={recovery}
+                      inBand={!!act}
                       onPress={() => { haptic.selection(); setOpenDay({ key, status }); }}
                       label={`${d.getDate()} — ${act ? act.label : recovery ? 'יום התאוששות' : WORKOUTS[type].label}, ${
                         { done: 'בוצע', madeup: 'הושלם', saved: 'רצף נשמר', missed: 'פספוס', excused: 'מוצדק', today: 'היום', future: 'עתידי', rest: 'מנוחה' }[status]
@@ -143,85 +151,62 @@ export default function CalendarScreen() {
           </Animated.View>
 
           <View style={styles.legend}>
-            <Legend swatch={styles.lgDone} label="בוצע" />
-            <Legend swatch={styles.lgMissed} label="פספוס" />
-            <Legend swatch={styles.lgMadeUp} label="הושלם" />
-            <Legend swatch={styles.lgExcused} label="מוצדק" />
+            <Key label="בוצע"><Ionicons name={WORKOUTS.strength.icon} size={14} color={colors.gold} /></Key>
+            <Key label="פספוס"><Ionicons name="close" size={14} color={colors.red} /></Key>
+            <Key label="פסיכוטכני"><ExamBar value={1} /></Key>
+            <Press onPress={() => { haptic.selection(); setKeyOpen(true); }} accessibilityLabel="עוד — מה כל סימן אומר" hitSlop={10} style={styles.legendItem}>
+              <Ionicons name="information-circle-outline" size={17} color={colors.ink} />
+              <Text style={styles.more}>עוד</Text>
+            </Press>
           </View>
-          <View style={styles.legend}>
-            <Legend swatch={styles.lgExamDone} label="פסיכוטכני הושלם" />
-            <Legend swatch={styles.lgExamPart} label="חלקי / לא נעשה" />
-            <LegendIcon icon="stopwatch" label="סימולציה" color={EXAM_BLUE} />
-          </View>
-          <View style={styles.legend}>
-            <LegendIcon icon={WORKOUTS.strength.icon} label="כוח" />
-            <LegendIcon icon={WORKOUTS.run.icon} label="ריצה" />
-            <Text style={text.caption}>בלי אייקון = מנוחה</Text>
-          </View>
-        </Flow>
-        <Text style={[text.caption, styles.hint]}>לחיצה על יום מראה מה היה מתוכנן ומה בוצע.</Text>
+        </View>
       </Reveal>
 
       <Reveal index={1}>
-        <Section title="החודש">
-          <Row
-            title="רצף נוכחי"
-            value={plural(stats.streak, 'יום', 'ימים')}
-            valueStyle={styles.gold}
-            leading={<Ionicons name="flame" size={20} color={colors.gold} />}
-          />
+        <View style={styles.stats}>
+          {/* חודש שעוד לא התחיל: קו במקום 0% */}
+          <Stat value={m.due ? `${m.met}/${m.due}` : '—'} label="אימונים" />
+          <Stat value={m.due ? `${m.adherence}%` : '—'} label="לפי התוכנית" />
+          {stats.exam && stats.exam.due ? <Stat value={`${stats.exam.done}/${stats.exam.due}`} label="פסיכוטכני" color={EXAM_BLUE} /> : null}
+        </View>
+        <Section style={styles.rows}>
           <Row
             title="שיא רצף"
             value={plural(stats.best, 'יום', 'ימים')}
+            valueStyle={styles.strong}
             leading={<Ionicons name="trophy-outline" size={20} color={colors.ink2} />}
           />
           <Row
-            title="אימונים"
-            subtitle={`כוח ${ltr(m.strength)} · ריצה ${ltr(m.run)}`}
-            value={`${ltr(m.met)}/${ltr(m.due)}`}
-            leading={<Ionicons name="barbell-outline" size={20} color={colors.ink2} />}
+            title="הצלות רצף החודש"
+            value={`${ltr(m.saved)}/${ltr(STREAK_SAVES)}`}
+            valueStyle={styles.strong}
+            leading={<Ionicons name="shield-checkmark-outline" size={20} color={colors.ink2} />}
           />
           <Row
-            title="עמידה בתוכנית"
-            value={ltr(`${m.adherence}%`)}
-            valueStyle={m.adherence >= 80 ? styles.gold : null}
-            leading={<Ionicons name="checkmark-done-outline" size={20} color={colors.ink2} />}
+            title="כוח וריצה"
+            value={`כוח ${ltr(m.strength)} · ריצה ${ltr(m.run)}`}
+            leading={<Ionicons name="barbell-outline" size={20} color={colors.ink2} />}
           />
-          {stats.exam && stats.exam.due ? (
-            <Row
-              title="פסיכוטכני"
-              subtitle="ימים שבהם כל המשימות הושלמו"
-              value={`${ltr(stats.exam.done)}/${ltr(stats.exam.due)}`}
-              valueStyle={stats.exam.done === stats.exam.due ? styles.gold : null}
-              leading={<Ionicons name="reader-outline" size={20} color={EXAM_BLUE} />}
-            />
-          ) : null}
           {m.madeUp ? (
             <Row
               title="השלמות"
-              subtitle="פספוסים שהשלמת — הרצף נשמר"
               value={ltr(m.madeUp)}
-              leading={<Ionicons name="refresh" size={20} color={colors.gold} />}
-            />
-          ) : null}
-          {m.saved ? (
-            <Row
-              title="הצלות רצף"
-              subtitle="פספוסים שהרצף שלהם נשמר — 3 בחודש"
-              value={`${ltr(m.saved)}/${ltr(STREAK_SAVES)}`}
-              leading={<Ionicons name="shield-checkmark-outline" size={20} color={colors.gold} />}
+              valueStyle={styles.strong}
+              leading={<Ionicons name="refresh" size={20} color={colors.ink2} />}
             />
           ) : null}
           {m.excused ? (
             <Row
               title="ימים מוצדקים"
               value={ltr(m.excused)}
+              valueStyle={styles.strong}
               leading={<Ionicons name="bandage-outline" size={20} color={colors.ink2} />}
             />
           ) : null}
         </Section>
       </Reveal>
 
+      <CalendarKeySheet visible={keyOpen} onClose={() => setKeyOpen(false)} />
       <DaySheet
         target={openDay}
         state={state}
@@ -239,46 +224,55 @@ export default function CalendarScreen() {
   );
 }
 
-function Legend({ swatch, label }) {
+function Key({ children, label }) {
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.lg, swatch]} />
-      <Text style={text.caption}>{label}</Text>
+      {children}
+      <Text style={styles.key}>{label}</Text>
     </View>
   );
 }
 
-function LegendIcon({ icon, label, color }) {
+function Stat({ value, label, color }) {
   return (
-    <View style={styles.legendItem}>
-      <Ionicons name={icon} size={12} color={color || colors.ink2} />
-      <Text style={text.caption}>{label}</Text>
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={[styles.statValue, color && { color }]} numberOfLines={1} adjustsFontSizeToFit>{ltr(value)}</Text>
+      <Text style={styles.key} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: space[4] },
-  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space[3] },
-  month: { textAlign: 'center' },
-  week: { flexDirection: 'row', marginBottom: 2 },
-  band: {
-    position: 'absolute', top: 39, height: 14, borderRadius: 7, marginHorizontal: 3,
-    backgroundColor: colors.gold, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3,
-    paddingHorizontal: 4, overflow: 'hidden',
+  card: {
+    paddingHorizontal: space[3], paddingTop: space[4], paddingBottom: space[4],
+    backgroundColor: colors.group, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line,
   },
-  bandText: { fontFamily: 'Heebo_700Bold', fontSize: 10, lineHeight: 13, color: colors.onGold, includeFontPadding: false },
-  weekHead: { flex: 1, textAlign: 'center', marginBottom: space[1] },
+  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space[2] },
+  month: { textAlign: 'center' },
+  week: { flexDirection: 'row', marginBottom: 6 },
+  bandWrap: { position: 'absolute', top: 0, height: TILE_H, paddingHorizontal: 2 },
+  // התווית יושבת בשורת האייקונים; המספרים והפס הכחול של כל יום מצוירים מעליה
+  band: {
+    flex: 1, borderRadius: 14, backgroundColor: colors.iceSoft, paddingTop: 26, paddingHorizontal: 12,
+    flexDirection: 'row', alignItems: 'flex-start', gap: 5,
+  },
+  bandOne: { justifyContent: 'center', paddingHorizontal: 0 },
+  bandText: { fontFamily: 'Heebo_700Bold', fontSize: 12, lineHeight: 15, color: colors.ice, includeFontPadding: false },
+  weekHead: { flex: 1, textAlign: 'center' },
   empty: { flex: 1 },
-  legend: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space[4], marginTop: space[3] },
+  legend: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space[2],
+    marginTop: space[2], paddingTop: space[3], paddingHorizontal: space[1], borderTopWidth: 1, borderColor: colors.line,
+  },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  lg: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: 'transparent' },
-  lgDone: { backgroundColor: colors.gold, borderColor: colors.gold },
-  lgMissed: { borderColor: colors.red },
-  lgMadeUp: { borderColor: colors.gold },
-  lgExcused: { backgroundColor: colors.bgDeep, borderColor: colors.ink3 },
-  lgExamDone: { width: 9, height: 9, backgroundColor: EXAM_BLUE, borderColor: EXAM_BLUE },
-  lgExamPart: { width: 9, height: 9, borderColor: EXAM_BLUE },
-  hint: { paddingHorizontal: space[4], paddingTop: space[2] },
-  gold: { color: colors.gold, fontFamily: 'Heebo_700Bold' },
+  key: { ...text.caption, color: colors.ink2 },
+  more: { ...text.caption, fontFamily: 'Heebo_700Bold', color: colors.ink },
+  stats: { flexDirection: 'row', gap: 10, marginTop: space[3] },
+  stat: {
+    flex: 1, minWidth: 0, paddingVertical: space[3], paddingHorizontal: 12, gap: 2,
+    backgroundColor: colors.group, borderRadius: 18, borderWidth: 1, borderColor: colors.line,
+  },
+  statValue: { ...text.title, fontFamily: 'Heebo_900Black' },
+  rows: { marginTop: space[3] },
+  strong: { color: colors.ink, fontFamily: 'Heebo_700Bold' },
 });
