@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { View, Text } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, interpolateColor, useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import Press from '../../components/Press';
 import { useX, font, Kbd } from '../ui';
@@ -9,6 +10,8 @@ import { Matrix, FigureCell, Sequence, ChartView, TechDiagram } from './Visuals'
 import { haptic } from '../../design/haptics';
 import { ltr, isoNums } from '../../design/rtl';
 import { expandFor } from '../data/expand';
+import { ease, keep } from '../../design/tokens';
+import { Rise } from './Finale';
 
 // ============================================================================
 //  שאלה אחת: גוף לפי סוג (סדרה / מילה / זוג / מטריצה / תרשים / טקסט)
@@ -112,7 +115,8 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
             const L = look(stateOf(i));
             return (
               <Press key={i} wrapStyle={{ flex: 1 }} onPress={() => choose(i)} accessibilityLabel={`תשובה ${LETTERS[i]}`} accessibilityState={{ selected: chosen === i }}
-                style={{ borderWidth: 1.5, borderColor: L.border, backgroundColor: L.bg, borderRadius: 16, alignItems: 'center', paddingTop: 8, paddingBottom: 6 }}>
+                style={{ borderRadius: 16, alignItems: 'center', paddingTop: 9.5, paddingBottom: 7.5 }}>
+                <Tint bg={L.bg} border={L.border} fade={reveal} />
                 <FigureCell cell={o} size={wide ? 70 : 62} />
                 <Text style={{ fontFamily: font.b, fontSize: 16, color: c.slate, marginTop: 2 }}>{LETTERS[i]}</Text>
                 <View style={{ marginTop: 4 }}><Kbd k={i + 1} /></View>
@@ -127,12 +131,13 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
             const L = look(st);
             return (
               <Press key={i} onPress={() => choose(i)} accessibilityLabel={`תשובה ${LETTERS[i]}: ${o}`} accessibilityState={{ selected: chosen === i }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: L.border, backgroundColor: L.bg }}>
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 11.5, paddingHorizontal: 17.5, borderRadius: 16 }}>
+                <Tint bg={L.bg} border={L.border} fade={reveal} />
                 <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: L.kbg, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontFamily: font.b, fontSize: 16, color: L.kfg }}>{LETTERS[i]}</Text>
                 </View>
                 <Text style={[t.body, { flex: 1, fontFamily: font.m, fontSize: 19, lineHeight: 26, fontVariant: ['tabular-nums'] }, (q.kind === 'en' || q.kind === 'enread') && EN_TEXT]}>{q.kind === 'series' ? ltr(String(o)) : String(o)}</Text>
-                {st === 'ok' ? <Ionicons name="checkmark-circle" size={24} color={c.ok} /> : st === 'bad' ? <Ionicons name="close-circle" size={24} color={c.bad} /> : <Kbd k={i + 1} />}
+                {st === 'ok' ? <Pop><Ionicons name="checkmark-circle" size={24} color={c.ok} /></Pop> : st === 'bad' ? <Pop><Ionicons name="close-circle" size={24} color={c.bad} /></Pop> : <Kbd k={i + 1} />}
               </Press>
             );
           })}
@@ -144,17 +149,44 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
   return wide ? <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>{head}{answers}</View> : <View>{head}{answers}</View>;
 }
 
+// הרקע והמסגרת של תשובה. בגילוי התשובה הצבע מתחלף ב-180ms; בחירה ומעבר שאלה — מיד,
+// כי שם (ובמבחנים עם שעון) אסור שמשהו ירגיש איטי.
+function Tint({ bg, border, fade }) {
+  const from = useRef({ bg, border });
+  const to = useRef({ bg, border });
+  const p = useSharedValue(1);
+  if (to.current.bg !== bg || to.current.border !== border) { from.current = to.current; to.current = { bg, border }; }
+  const a = from.current;
+  useLayoutEffect(() => {
+    if (!fade) { p.value = 1; return; }
+    p.value = 0; p.value = withTiming(1, { duration: 180, easing: ease.out, ...keep });
+  }, [bg, border]);
+  const st = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(p.value, [0, 1], [a.bg, bg]), borderColor: interpolateColor(p.value, [0, 1], [a.border, border]),
+  }), [a.bg, a.border, bg, border]);
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 16, borderWidth: 1.5 }, st]} />;
+}
+
+// אייקון נכון / לא נכון שנכנס עם הצבע
+function Pop({ children }) {
+  const reduced = useReducedMotion();
+  const p = useSharedValue(0);
+  useEffect(() => { p.value = withTiming(1, { duration: 200, easing: ease.out, ...keep }); }, []);
+  const st = useAnimatedStyle(() => ({ opacity: p.value, transform: reduced ? [] : [{ scale: 0.7 + 0.3 * p.value }] }));
+  return <Animated.View style={st}>{children}</Animated.View>;
+}
+
 export function Explain({ q, ok }) {
   const { c, t } = useX();
   return (
-    <View style={{ marginTop: 16, borderRadius: 18, padding: 16, backgroundColor: ok ? c.okSoft : c.badSoft }}>
+    <Rise delay={60} duration={240} distance={14} style={{ marginTop: 16, borderRadius: 18, padding: 16, backgroundColor: ok ? c.okSoft : c.badSoft }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <Ionicons name={ok ? 'checkmark-circle' : 'information-circle'} size={22} color={ok ? c.ok : c.bad} />
         <Text style={[t.strong, { color: ok ? c.ok : c.bad }]}>{ok ? 'נכון' : `התשובה הנכונה: ${LETTERS[q.answer]}`}</Text>
       </View>
       <Text style={t.body}>{isoNums(q.explain)}</Text>
       <ExpandMore q={q} accent={ok ? c.ok : c.bad} />
-    </View>
+    </Rise>
   );
 }
 
@@ -173,7 +205,7 @@ function ExpandMore({ q, accent }) {
         <Text style={[t.strong, { color: accent }]}>{open ? 'להסתיר' : 'הסבר מורחב'}</Text>
       </Press>
       {open ? (
-        <View style={{ gap: 12, marginTop: 4 }}>
+        <Rise duration={220} distance={-10} style={{ gap: 12, marginTop: 4 }}>
           {more.rule ? (
             <View>
               <Text style={[t.strong, { marginBottom: 4 }]}>{`הכלל: ${more.rule.title}`}</Text>
@@ -193,7 +225,7 @@ function ExpandMore({ q, accent }) {
               <Text style={[t.strong, { color: c.deep }]}>לשיעור המלא</Text>
             </Press>
           ) : null}
-        </View>
+        </Rise>
       ) : null}
     </View>
   );

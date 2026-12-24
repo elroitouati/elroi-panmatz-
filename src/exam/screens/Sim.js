@@ -130,7 +130,7 @@ export default function Sim({ navigation, route }) {
       items.push({ topic: it.topic, sub: q2.sub, seed: it.seed, ref: q2.ref, qid: q2.id, chosen: x.chosen, ok: x.chosen === q2.answer, ms: x.ms, changes: x.changes, firstOk: x.first == null ? null : x.first === q2.answer });
     }));
     const id = ex.recordSession({ mode: 'sim', items, durationMs: s.meta.reduce((sum, m) => sum + m.ms, 0), taskId: route.params?.taskId || (ex.state.daily?.[ex.today]?.plan?.tasks?.some((x) => x.id === 'sim') ? 'sim' : null), sections: s.meta });
-    navigation.replace('Results', { sessionId: id });
+    navigation.replace('Results', { sessionId: id, fresh: true });
   }
 
   const pause = () => {

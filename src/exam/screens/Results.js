@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,6 +6,9 @@ import Flow from '../../components/Flow';
 import Press from '../../components/Press';
 import Reveal from '../../components/Reveal';
 import { FocusBar } from '../components/Page';
+import Moment from '../components/Moment';
+import Finale from '../components/Finale';
+import { ANIM } from '../anim';
 import { useX, Btn, Bar, SectionTitle, HeroRing, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { ALL_TOPICS, TOPIC } from '../topics';
@@ -26,8 +29,10 @@ export default function Results({ navigation, route }) {
   const { c, t } = useX();
   const insets = useSafeAreaInsets();
   const { state } = useExam();
-  const { sessionId, timeUp } = route.params || {};
+  // fresh = הגענו ישר מהתרגול. בפתיחה חוזרת מההיסטוריה האנימציות עומדות על הפריים האחרון
+  const { sessionId, timeUp, fresh } = route.params || {};
   const s = state?.sessions.find((x) => x.id === sessionId);
+  const [finale, setFinale] = useState(!!fresh && s?.mode === 'sim' && !!s?.complete);
   if (!s) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
 
   const answered = s.items.filter((x) => x.chosen != null);
@@ -45,8 +50,18 @@ export default function Results({ navigation, route }) {
     return a !== b.level ? { name: tp.name, from: a, to: b.level, why: b.last?.why } : null;
   }).filter(Boolean);
 
+  const ups = moves.filter((m) => m.to > m.from), downs = moves.filter((m) => m.to < m.from);
+  // שאלות שענה עליהן נכון פעמיים ברצף, ולכן התרגול הזה הוציא אותן מהמחברת
+  const gone = s.items.filter((x) => x.ok && (state.errorsGone?.[x.qid] || 0) >= s.t).length;
+  const play = !!fresh && !finale;
+  const chapters = s.sections?.length || 8;
+  const mins = Math.round(s.durationMs / 60000);
+
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
+      <Finale visible={finale} onClose={() => setFinale(false)} {...ANIM.sim(c, chapters)} title="הסימולציה הושלמה"
+        body={`עברת את כל ${chapters >= 9 ? 'תשעת' : 'שמונת'} הפרקים, כמו ביום המבחן`} button="לתוצאות"
+        stats={[{ value: String(answered.length), label: 'תשובות' }, { value: `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`, label: 'שעות' }, { value: `${chapters}/${chapters}`, label: 'פרקים' }]} />
       <FocusBar onClose={() => navigation.goBack()} title={TITLES[s.mode]} closeIcon="close" />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 110 }} showsVerticalScrollIndicator={false}>
         <Reveal index={0}>
@@ -70,17 +85,28 @@ export default function Results({ navigation, route }) {
           </Flow>
         </Reveal>
 
-        {moves.length ? (
+        {gone ? (
+          <Reveal index={1}>
+            <Highlight source={ANIM.errorOut(c)} play={play} title={gone === 1 ? 'שאלה אחת יצאה מהמחברת' : `${gone} שאלות יצאו מהמחברת`}
+              sub={gone === 1 ? 'ענית עליה נכון פעמיים ברצף' : 'ענית עליהן נכון פעמיים ברצף'} />
+          </Reveal>
+        ) : null}
+        {ups.map((m) => (
+          <Reveal key={m.name} index={1}>
+            <Highlight source={ANIM.level(c, m.to)} play={play} title={`עלית רמה ב${m.name}!`}
+              sub={`מעכשיו "${LEVEL_NAMES[m.to]}"${m.why ? ` · ${m.why}` : ''}`} />
+          </Reveal>
+        ))}
+
+        {downs.length ? (
           <Reveal index={1}>
             <View style={{ ...c.card, padding: 16, marginTop: 12, gap: 10 }}>
-              {moves.map((m) => (
+              {downs.map((m) => (
                 <View key={m.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Ionicons name={m.to > m.from ? 'arrow-up-circle' : 'arrow-down-circle'} size={28} color={m.to > m.from ? c.ok : c.deep} />
+                  <Ionicons name="arrow-down-circle" size={28} color={c.deep} />
                   <View style={{ flex: 1 }}>
-                    <Text style={t.strong}>{m.to > m.from ? `עלית רמה ב${m.name}!` : `ב${m.name} — רמה אחת למטה, זמנית`}</Text>
-                    <Text style={t.sub}>{m.to > m.from
-                      ? `מעכשיו "${LEVEL_NAMES[m.to]}"${m.why ? ` · ${m.why}` : ''}`
-                      : `"${LEVEL_NAMES[m.to]}" כדי לחזק את הבסיס · חוזרים למעלה אחרי 75% ב־8 שאלות`}</Text>
+                    <Text style={t.strong}>{`ב${m.name} — רמה אחת למטה, זמנית`}</Text>
+                    <Text style={t.sub}>{`"${LEVEL_NAMES[m.to]}" כדי לחזק את הבסיס · חוזרים למעלה אחרי 75% ב־8 שאלות`}</Text>
                   </View>
                 </View>
               ))}
@@ -166,6 +192,20 @@ export default function Results({ navigation, route }) {
       </View>
     </View>
   );
+}
+
+// רגע טוב מהתרגול הזה: האנימציה ומתחתיה הטקסט. במצב כהה על הרקע הזורם, בבהיר על כרטיס לבן.
+function Highlight({ source, play, title, sub }) {
+  const { c, t } = useX();
+  const body = (
+    <>
+      <Moment source={source} size={190} play={play} style={{ marginTop: -14, marginBottom: -12 }} />
+      <Text style={[t.h3, { fontSize: 22, lineHeight: 28, textAlign: 'center' }, c.dark && { color: ON_FLOW.ink }]}>{title}</Text>
+      <Text style={[t.sub, { fontSize: 16, lineHeight: 22, textAlign: 'center', marginTop: 2 }, c.dark && { color: ON_FLOW.dim }]}>{sub}</Text>
+    </>
+  );
+  const box = { marginTop: 12, paddingVertical: 20, paddingHorizontal: 18, alignItems: 'center' };
+  return c.dark ? <Flow variant="exam" style={box}>{body}</Flow> : <View style={{ ...c.card, ...box, overflow: 'hidden' }}>{body}</View>;
 }
 
 // אנגלית: שורה לכל תת־נושא (נכונות וזמן ממוצע)

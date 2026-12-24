@@ -126,7 +126,7 @@ function Root() {
             <RootStack.Screen
               name="Exam"
               component={ExamRoot}
-              options={{ animation: 'fade', contentStyle: { backgroundColor: '#F5F6F8' } }}
+              options={{ animation: 'fade', contentStyle: { backgroundColor: colors.bg } }}
             />
           </RootStack.Navigator>
         </NavigationContainer>

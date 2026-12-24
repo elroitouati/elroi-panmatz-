@@ -120,7 +120,7 @@ export default function Quiz({ navigation, route }) {
     const ansArr = answers.map((x, k) => (k === idx && addCurrent ? { ...x, ms: x.ms + extra } : x));
     const id = ex.recordSession({ mode, items: build(ansArr), durationMs: Date.now() - startedAt.current, taskId, topic, complete: true, forDay });
     haptic.success();
-    navigation.replace('Results', { sessionId: id, timeUp: !!timeUp });
+    navigation.replace('Results', { sessionId: id, timeUp: !!timeUp, fresh: true });
   }
 
   const next = () => {

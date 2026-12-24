@@ -1,6 +1,6 @@
 // ארבעת הרגעים הקטנים יותר. אותה שפה כמו סיום הסימולציה, קצר יותר — כדי שהסימולציה תישאר השיא.
 import { comp, layer, group, path, ellipse, rect, fill, stroke, grad, gradStroke, trim, arc, rng, E } from './lottie.mjs';
-import { G, metal, rad, leaf, star, checkPath, drawFrom, sparks, glow, flash, wave, shine } from './parts.mjs';
+import { G, T, metal, rad, leaf, star, checkPath, drawFrom, sparks, glow, flash, wave, shine } from './parts.mjs';
 
 const pop = (t, a = 40) => [[t, [a, a], E.out], [t + 10, [112, 112], E.inOut], [t + 20, [97, 97], E.inOut], [t + 30, [100, 100]]];
 
@@ -12,7 +12,7 @@ export function dayComplete() {
   // קרני שמש מעוגלות, רק בחצי העליון — למטה יושב הזר
   const sun = Array.from({ length: 17 }, (_, i) => {
     const a = -90 + (i - 8) * 14.6, long = i % 2 === 0, L = long ? 25 : 9, u = [Math.cos(rad(a)), Math.sin(rad(a))], t = B + 5 + Math.abs(i - 8) * 1.7, r = 106 + L / 2;
-    return group('קרן', [rect(long ? 6 : 7, L, 3.5), grad([[0, G.hi], [1, G.md]], [0, -L / 2], [0, L / 2])], {
+    return group('קרן', [rect(long ? 6 : 7, L, 3.5), grad([[0, T.name === 'light' ? G.md : G.hi], [1, T.name === 'light' ? G.dk : G.md]], [0, -L / 2], [0, L / 2])], {
       p: [[t, [u[0] * 82, u[1] * 82], E.out], [t + 13, [u[0] * (r + 7), u[1] * (r + 7)], E.inOut], [t + 23, [u[0] * r, u[1] * r]]], r: a + 90, s: [[t, [60, 10], E.out], [t + 13, [108, 122], E.inOut], [t + 23, [100, 100]]], o: [[t, 0, E.linear], [t + 2, 100]] });
   });
   const LR = 158, leaves = [], stems = [];
@@ -29,10 +29,10 @@ export function dayComplete() {
     ...shine(ellipse(168), C, B + 40, 168, { s: pop(B, 60) }),
     layer('וי', [group('וי', [checkPath(0.74), trim(0, drawFrom(B + 9, 16)), gradStroke([[0, G.hi], [0.6, G.md], [1, G.lt]], [-35, -25], [37, 30], 14)])], { p: C, o: [[B + 8, 0, E.linear], [B + 10, 100]] }),
     layer('צל', [group('צל', [checkPath(0.74), trim(0, drawFrom(B + 9, 16)), stroke('#050B16', 15, 55)])], { p: [C[0], C[1] + 6], o: [[B + 8, 0, E.linear], [B + 10, 100]] }),
-    layer('ראש הטבעת', [ellipse(54), grad([[0, '#FFFFFF', 1], [0.3, G.hi, 0.7], [1, G.md, 0]], [0, 0], [27, 0], true)], { p: sweep, o: [[3, 0, E.linear], [5, 100, E.linear], [B, 100, E.linear], [B + 3, 0]] }),
+    layer('ראש הטבעת', [ellipse(54), grad([[0, T.hit[0], 1], [0.3, T.hit[1], 0.7], [1, T.hit[2], 0]], [0, 0], [27, 0], true)], { p: sweep, o: [[3, 0, E.linear], [5, 100, E.linear], [B, 100, E.linear], [B + 3, 0]] }),
     layer('מדליה', [group('לב', [ellipse(146), grad([[0, '#2B4A78'], [0.6, G.night], [1, G.deep]], [-18, -30], [56, 44], true)]), group('שפה', [ellipse(170), grad(metal, [-60, -60], [60, 60])])], { p: C, s: pop(B, 88), r: [[B, -30, E.out], [B + 26, 0]], o: [[B - 1, 0, E.linear], [B, 100]] }),
-    layer('טבעת', [arc(R, -90, 270), trim(0, [[4, 0, E.linear], [34, 100]]), gradStroke([[0, G.hi], [0.5, G.md], [1, G.dk]], [-60, -60], [60, 60], 9)], { p: C, o: [[B, 100, E.linear], [B + 2, 0]] }),
-    layer('מסלול', [ellipse(R * 2), stroke('#F7F4EA', 9, 16)], { p: C, o: [[0, 0, E.outSoft], [6, 100, E.linear], [B, 100, E.linear], [B + 2, 0]] }),
+    layer('טבעת', [arc(R, -90, 270), trim(0, [[4, 0, E.linear], [34, 100]]), gradStroke([[0, T.seg[0]], [0.5, T.seg[1]], [1, T.seg[2]]], [-60, -60], [60, 60], 9)], { p: C, o: [[B, 100, E.linear], [B + 2, 0]] }),
+    layer('מסלול', [ellipse(R * 2), stroke(T.track[0], 9, T.track[1])], { p: C, o: [[0, 0, E.outSoft], [6, 100, E.linear], [B, 100, E.linear], [B + 2, 0]] }),
     layer('שמש', sun, { p: C }),
     layer('עלים', leaves, { p: C }), layer('ענפים', stems, { p: C }),
     wave(C, B, 7, 230), wave(C, B + 5, 3, 200, 60),
@@ -49,7 +49,7 @@ export function levelUp(to) {
   const chev = () => path([[0, -20], [44, 6], [44, 22], [0, -4], [-44, 22], [-44, 6]]);
   const chevron = (i, t) => group(`שברון ${i + 1}`, [chev(), grad([[0, G.hi], [0.5, G.md], [1, G.dk]], [-20, -20], [24, 24])], t);
   const old = Array.from({ length: to - 1 }, (_, i) => chevron(i, { p: [[B - 2, [0, yOf(i) + (gapY / 2)], E.out], [B + 6, [0, yOf(i) + 5], E.inOut], [B + 18, [0, yOf(i)]]], o: [[6 + i * 4, 0, E.outSoft], [14 + i * 4, 100]] }));
-  const streaks = Array.from({ length: 14 }, (_, i) => { const x = -74 + (148 / 13) * i + rnd() * 6, t = B + rnd() * 16, L = 26 + rnd() * 46; return group('אלומה', [path([[-1.6, 0], [0, -L], [1.6, 0]]), grad([[0, G.md, 0], [1, G.hi, 0.9]], [0, 0], [0, -L])], { p: [[t, [x, 70], [0.2, 0.7, 0.4, 1]], [t + 30, [x, -120 - rnd() * 40]]], o: [[t - 1, 0, E.linear], [t + 2, 90, E.linear], [t + 18, 70, E.linear], [t + 30, 0]] }); });
+  const streaks = Array.from({ length: 14 }, (_, i) => { const x = -74 + (148 / 13) * i + rnd() * 6, t = B + rnd() * 16, L = 26 + rnd() * 46; return group('אלומה', [path([[-1.6, 0], [0, -L], [1.6, 0]]), grad([[0, T.beam[1], 0], [1, T.beam[0], 0.9]], [0, 0], [0, -L])], { p: [[t, [x, 70], [0.2, 0.7, 0.4, 1]], [t + 30, [x, -120 - rnd() * 40]]], o: [[t - 1, 0, E.linear], [t + 2, 90, E.linear], [t + 18, 70, E.linear], [t + 30, 0]] }); });
   return comp({ name: `level-up-${to}`, size: S, frames: END, layers: [
     layer('כוכבים', [star(62, -78, 15, B + 26), star(-70, 20, 11, B + 36)], { p: C }),
     layer('ניצוצות', sparks({ n: 22, t: B, rnd, r0: 40, r1: 96, r2: 160, size: 4, spread: [-170, -10], fall: 70, life: 38 }), { p: C }),
@@ -90,7 +90,7 @@ export function errorOut() {
       group('שפה', [rect(166, 134, 17), grad(metal, [-70, -70], [70, 70])]),
     ], { p: C, s: [[0, [84, 84], E.out], [10, [103, 103], E.inOut], [18, [100, 100], E.linear], [seal, [100, 100], E.out], [seal + 4, [95, 95], E.inOut], [seal + 16, [100, 100]]], o: [[0, 0, E.outSoft], [6, 100]] }),
     layer('סימון בדף', [strokeX([-20, -20], [20, 20], X), strokeX([20, -20], [-20, 20], X + 5), group('וי', [checkPath(0.56), trim(0, drawFrom(V, 14)), gradStroke([[0, G.md], [1, G.dk]], [-26, 20], [28, -18], 12)], { o: [[V - 1, 0, E.linear], [V + 1, 100]] })], { ...pageT, a: [0, 18] }),
-    layer('דף', [group('שורות', [line(28, 92), line(43, 70), fill('#C9C2B0')]), group('דף', [rect(128, 126, 9), grad([[0, '#FFFFFF'], [1, '#EFE9DA']], [0, -63], [0, 63])])], pageT),
+    layer('דף', [group('שורות', [line(28, 92), line(43, 70), fill('#C9C2B0')]), group('דף', [rect(128, 126, 9), stroke('#B9AE93', 1.6, T.name === 'light' ? 80 : 0), grad([[0, '#FFFFFF'], [1, '#EFE9DA']], [0, -63], [0, 63])])], pageT),
     layer('כריכה אחורית', [group('אחור', [rect(158, 134, 14, [0, -5]), fill('#0E1B30')])], { p: C, o: [[0, 0, E.outSoft], [6, 100]] }),
     wave(C, seal, 5, 165, 70),
     glow('זוהר', 390, [C[0], C[1] - 40], { s: [[0, [66, 66], E.inOut], [seal, [72, 72], E.out], [seal + 10, [102, 102], E.inOut], [END, [92, 92]]], o: [[0, 0, E.inOut], [20, 30, E.linear], [seal, 90, E.outSoft], [END, 50]] }),

@@ -1,9 +1,12 @@
-import React, { useMemo, useEffect, useRef } from 'react';
+import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useAnimatedProps, withTiming, useSharedValue } from 'react-native-reanimated';
+import { useIsFocused } from '@react-navigation/native';
 import Press from '../components/Press';
+import Moment from './components/Moment';
+import taskCheck from '../../assets/anim/task-check.json';
 import { dir, ltr } from '../design/rtl';
 import { ease, keep } from '../design/tokens';
 import { useExam } from './ExamContext';
@@ -131,14 +134,23 @@ export function SectionTitle({ children, style }) {
   return <Text style={[t.h2, { marginTop: 30, marginBottom: 12, marginHorizontal: 4 }, style]}>{children}</Text>;
 }
 
+// הסימון "מתפוצץ" רק כשהמשימה הושלמה עכשיו — לא בטעינת המסך. אם זה קרה כשהמסך היה מאחור
+// (חזרה מתרגול), הוא מחכה עד שהמסך שוב מול העיניים.
 export function CheckDot({ done, onFlow }) {
   const { c } = useX();
+  const focused = useIsFocused();
+  const [shown, setShown] = useState(done);
+  const [burst, setBurst] = useState(false);
+  useEffect(() => {
+    if (!focused || done === shown) return;
+    setBurst(done); setShown(done);
+  }, [focused, done, shown]);
   // הושלם = זהב (הצבע המבטא), עם וי כהה
-  const border = onFlow ? ON_FLOW.line : c.ring;
   const fill = onFlow ? ON_FLOW.accent : c.accent;
+  if (shown && burst) return <View style={{ width: 28, height: 28 }}><Moment source={taskCheck} size={60} style={{ position: 'absolute', top: -16, start: -16 }} /></View>;
   return (
-    <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: done ? fill : border, backgroundColor: done ? fill : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-      {done ? <Ionicons name="checkmark" size={17} color={c.onAccent} /> : null}
+    <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: shown ? fill : onFlow ? ON_FLOW.line : c.ring, backgroundColor: shown ? fill : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+      {shown ? <Ionicons name="checkmark" size={17} color={c.onAccent} /> : null}
     </View>
   );
 }

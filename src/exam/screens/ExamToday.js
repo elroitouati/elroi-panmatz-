@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { claudeTasksFor, onClaudeTasks, fetchClaudeTasks, setClaudeTaskDone } from '../../sync/panmatzSync';
 import { haptic } from '../../design/haptics';
@@ -16,6 +18,8 @@ import { wordStats } from '../engine/srs';
 import { WORDS } from '../data/words';
 import { fmtDay, startOf, examCountdown, makeupDays } from '../engine/brain';
 import ExamSheet from '../components/ExamSheet';
+import Finale from '../components/Finale';
+import { ANIM } from '../anim';
 import { HEB_WEEKDAYS_FULL } from '../../utils/date';
 import { dir } from '../../design/rtl';
 
@@ -31,6 +35,7 @@ export default function ExamToday({ navigation }) {
   const [makeup, setMakeup] = useState(null); // יום קודם שנבחר להשלמה
   const [moving, setMoving] = useState(null); // משימה שנבחרה לדחייה
   const tracked = useClaudeTasks(today); // משימות מהמעקב (claude:)
+  const [dayFinale, closeDayFinale] = useDayFinale(state, day, today);
   if (!state || !day) return null;
   const missed = makeupDays(state, today);
   const openMakeup = makeup ? missed.find((m) => m.day === makeup) : null;
@@ -65,6 +70,8 @@ export default function ExamToday({ navigation }) {
   return (
     <Page title="היום" over={`יום ${HEB_WEEKDAYS_FULL[wd]} · ${examCountdown(state, today).replace(/ \(.*\)$/, '')}`}
       action={<IconCircle icon="settings-outline" label="הגדרות" onPress={() => navigation.navigate('ExamSettings')} />}>
+      <Finale visible={dayFinale} onClose={closeDayFinale} {...ANIM.day(c)} title="סיימת את היום" body="כל המשימות של היום הושלמו"
+        stats={[{ value: String(plan.tasks.length), label: plan.tasks.length === 1 ? 'משימה' : 'משימות' }, { value: String(dayMin), label: 'דקות' }]} />
       {state.activeSim ? (
         <Reveal index={0}>
           <View style={{ marginBottom: 12 }}>
@@ -266,4 +273,35 @@ function useClaudeTasks(day) {
     return () => { off(); sub.remove(); };
   }, [day]);
   return list;
+}
+
+// חגיגת סיום היום: פעם אחת ביום, ורק כשראינו את המשימה האחרונה מסתיימת כאן — לא בפתיחת האפליקציה,
+// ולא כשהסימון הגיע בסנכרון לפני שהמסך נפתח. ביום סימולציה יש כבר סיום משלו.
+// הסימון "כבר הוצג" נשמר במכשיר בלבד; זה לא נתון התקדמות.
+const FINALE_KEY = 'elroi-panmatz-day-finale';
+function useDayFinale(state, day, today) {
+  const focused = useIsFocused();
+  const [show, setShow] = useState(false);
+  const open = useRef(null); // היום שבו ראינו משימה פתוחה
+  const tasks = day?.plan?.tasks || [];
+  const ready = !!state && !!day && !day.off && !day.plan.notStarted && tasks.length > 0;
+  const allDone = ready && tasks.every((x) => day.done[x.id]);
+  useEffect(() => {
+    if (!ready) return undefined;
+    if (!allDone) { open.current = today; return undefined; }
+    if (!focused || open.current !== today) return undefined;
+    if (state.sessions.some((s) => s.mode === 'sim' && s.complete && s.d === today)) return undefined;
+    let live = true;
+    // קודם הסימון האחרון ברשימה, ואז החגיגה
+    const h = setTimeout(async () => {
+      const seen = await AsyncStorage.getItem(FINALE_KEY).catch(() => null);
+      if (!live) return;
+      open.current = null;
+      if (seen === today) return;
+      AsyncStorage.setItem(FINALE_KEY, today).catch(() => {});
+      setShow(true);
+    }, 750);
+    return () => { live = false; clearTimeout(h); };
+  }, [ready, allDone, focused, today]);
+  return [show, () => setShow(false)];
 }
