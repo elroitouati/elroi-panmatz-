@@ -2,12 +2,11 @@
 // והטבעת הופכת למדליה עם וי וזר עלי זית. הפריים האחרון הוא גם התמונה הנחה.
 // מספר הפרקים הוא פרמטר (8, ומ-26.12 גם 9 עם אנגלית).
 import { comp, layer, group, path, ellipse, rect, fill, stroke, grad, gradStroke, trim, arc, rng, E } from './lottie.mjs';
+import { G, metal, rad, leaf, star } from './parts.mjs';
 
 export function simComplete(chapters = 8) {
   const S = 640, C = [S / 2, S / 2], R = 112, END = 190;
-  const G = { hi: '#FFF1C4', lt: '#F8DD94', md: '#EBC25A', dk: '#B27E1E', dp: '#7A5212' };
-  const metal = [[0, G.hi], [0.28, G.md], [0.55, G.dk], [0.78, G.md], [1, G.lt]];
-  const rnd = rng(19), rad = (d) => (d * Math.PI) / 180;
+  const rnd = rng(19);
 
   // ---- נעילת הפרקים: הקצב מאיץ ----
   const FLY = 17, land = []; let t = 4;
@@ -52,13 +51,6 @@ export function simComplete(chapters = 8) {
 
   // ---- זר זית: שני ענפים שצומחים מלמטה ----
   const LR = 160, leaves = [], stems = [];
-  const leaf = (L, W, dir, t0, pos, rot, flip) => {
-    const half = (s, g) => group('חצי', [path([[0, 0], [0, -L]], [[s * W * 0.95, -L * 0.12], [s * W * 0.62, L * 0.3]], [[0, 0], [0, 0]].map((_, j) => (j ? [0, 0] : [0, 0])))].map((p) => { p.ks.k = { v: [[0, 0], [0, -L]], o: [[s * W * 1.05, -L * 0.2], [0, 0]], i: [[0, 0], [s * W * 0.72, L * 0.34]], c: true }; return p; }).concat(g));
-    const light = grad([[0, G.md], [1, G.hi]], [0, 0], [0, -L]), dark = grad([[0, G.dp], [0.6, G.dk], [1, G.md]], [0, 0], [0, -L]);
-    return group('עלה', [half(flip ? 1 : -1, light), half(flip ? -1 : 1, dark)], {
-      p: pos, s: [[t0, [0, 0], E.out], [t0 + 12, [112, 116], E.inOut], [t0 + 22, [100, 100]]], r: [[t0, rot - dir * 48, E.out], [t0 + 14, rot + dir * 6, E.inOut], [t0 + 24, rot]],
-    });
-  };
   for (const s of [1, -1]) {
     const a0 = 90 - s * 10, a1 = 90 - s * 132;
     stems.push(group('ענף', [arc(LR, a0, a1), trim(0, [[B + 10, 0, E.outSoft], [B + 44, 100]]), stroke(G.dk, 3.5)], {}));
@@ -88,8 +80,6 @@ export function simComplete(chapters = 8) {
       r: [[B, rnd() * 180, E.outSoft], [B + life + 14, 200 + rnd() * 380]],
     });
   });
-  const star = (x, y, r, t0) => group('כוכב', [path([[0, -r], [0, 0], [r, 0], [0, 0], [0, r], [0, 0], [-r, 0], [0, 0]].map((p, i) => (i % 2 ? [Math.sign(i === 1 || i === 3 ? 1 : -1) * r * 0.13, Math.sign(i === 3 || i === 5 ? 1 : -1) * r * 0.13] : p))), fill('#FFFFFF')], {
-    p: [x, y], s: [[t0, [0, 0], E.out], [t0 + 9, [100, 100], E.inOut], [t0 + 26, [0, 0]]], r: [[t0, -30, E.outSoft], [t0 + 26, 40]] });
   const stars = [star(82, -84, 26, B + 40), star(-128, 46, 18, B + 52), star(140, 78, 15, B + 61), star(-74, -96, 20, B + 72)];
 
   const wave = (t0, w, to, o) => layer('גל הדף', [ellipse(200), stroke(G.hi, [[t0, w, E.outSoft], [t0 + 34, 0.5]])], { p: C, s: [[t0, [70, 70], E.out], [t0 + 36, [to, to]]], o: [[t0 - 1, 0, E.linear], [t0, o, E.outSoft], [t0 + 34, 0]] });
