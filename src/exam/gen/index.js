@@ -92,6 +92,25 @@ export function levelOf(it) {
   return m ? Number(m[1]) : 1;
 }
 
+// תרשים קריא: כל ערך יושב על קו רשת, ויש מקום למספר ליד כל קו.
+export const MAX_GRID_ROWS = 13;
+export function readableChart(chart) {
+  const all = chart.values.flat();
+  return all.every((v) => v % chart.step === 0) && Math.max(...all) / chart.step + 1 <= MAX_GRID_ROWS;
+}
+// לכל שאלה חדשה לפני שמציגים אותה. מחולל "שינוי באחוזים" ברמת המבחן מזיז לפעמים ערך אל מחוץ לרשת
+// (30→15 ברשת של 10), ואז אי אפשר לקרוא אותו. מדלגים לזרע הבא במקום לשנות את המחולל — כך שאלה שמורה
+// (עם qid) נבנית בדיוק כמו שהייתה, וגם גרסה ישנה של האפליקציה במכשיר אחר בונה את אותה שאלה.
+export function freshItem(it) {
+  if (it.topic !== 'charts' || it.qid) return it;
+  let q = makeQuestion(it);
+  if (readableChart(q.chart)) return it;
+  const sub = q.sub; // תת־הנושא שנבחר נשמר, כדי שהתמהיל לא ישתנה
+  let seed = it.seed >>> 0;
+  for (let k = 0; k < 300 && !readableChart(q.chart); k++) { seed = (seed + 0x9e3779b1) >>> 0; q = makeQuestion({ ...it, sub, seed }); }
+  return { ...it, sub, seed };
+}
+
 export function makeQuestion(it) {
   const { topic, sub, seed, ref } = it;
   const v = versionOf(it);

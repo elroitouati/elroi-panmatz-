@@ -13,7 +13,7 @@ import { SIM_SECTIONS, TOPIC } from '../topics';
 import { buildEnBlock, EN_DAILY_FROM } from '../engine/english';
 import { keyOf } from '../engine/time';
 import { seedFrom } from '../gen/rng';
-import { makeQuestion } from '../gen';
+import { makeQuestion, freshItem } from '../gen';
 import { fmtClock } from './Quiz';
 import { dir } from '../../design/rtl';
 import { haptic } from '../../design/haptics';
@@ -35,7 +35,7 @@ function freshSim(state) {
     startedAt, section: 0, phase: 'intro', qIdx: 0, secElapsed: 0, sections,
     items: sections.map((sec) => (sec.topic === 'english'
       ? buildEnBlock(`sim-${startedAt}`, state)
-      : Array.from({ length: sec.count }, (_, i) => ({ topic: sec.topic, sub: null, seed: seedFrom('sim', startedAt, sec.topic, i) })))),
+      : Array.from({ length: sec.count }, (_, i) => freshItem({ topic: sec.topic, sub: null, seed: seedFrom('sim', startedAt, sec.topic, i) })))),
     answers: sections.map((sec) => Array.from({ length: sec.count }, () => ({ chosen: null, ms: 0, first: null, changes: 0 }))),
     meta: [],
   };

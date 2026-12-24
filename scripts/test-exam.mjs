@@ -567,6 +567,35 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
   ok(!brain.planForDay(E, '2026-11-26').off, 'יום מוצדק הוא לא יום חופש — המשימות נשארות');
 }
 
+// ---- תרשימים: בכל שאלה חדשה כל ערך יושב על קו ממוספר; שאלות שמורות לא משתנות ----
+{
+  const { freshItem, readableChart } = await imp('gen/index.js');
+  let bad = 0, moved = 0, subs = 0, wrong = 0, n = 0;
+  for (const lv of [undefined, 1, 2, 3]) for (const sub of [null, 'read', 'compare', 'change']) for (let s = 1; s <= 600; s++) {
+    const raw = { topic: 'charts', sub, seed: Math.imul(s, 104729) >>> 0, lv };
+    const it = freshItem(raw), q = makeQuestion(it), before = makeQuestion(raw); n++;
+    if (it.seed !== raw.seed) moved++;
+    if (!readableChart(q.chart)) bad++;
+    if (q.sub !== before.sub) subs++;
+    if (makeQuestion({ ...it, sub: q.sub, qid: q.id }).id !== q.id || new Set(q.options).size !== 4) wrong++;
+    if (q.sub === 'change' && (lv || 1) === 1) {
+      const v = q.chart.values, L = q.chart.labels;
+      const i = L.findIndex((l, k) => k < L.length - 1 && q.prompt.includes(`מ־${l} ל־${L[k + 1]}?`));
+      if (i < 0 || Number(q.options[q.answer].replace('%', '')) !== ((v[i + 1] - v[i]) / v[i]) * 100) wrong++;
+    }
+  }
+  ok(bad === 0, `תרשים חדש עם ערך שאי אפשר לקרוא: ${bad}/${n}`);
+  ok(moved > 0, 'הסינון באמת פועל');
+  ok(subs === 0, `תת־הנושא השתנה: ${subs}`);
+  ok(wrong === 0, `תשובה שגויה או שחזור שונה: ${wrong}`);
+  // ארבע השאלות השבורות שנמצאו ב־18.12: נשארות כמו שהיו במחברת, אבל לא נבחרות שוב
+  for (const seed of [109555984, 143111222, 310887412, 61342695]) {
+    const old = { topic: 'charts', sub: 'change', seed, qid: `charts:change:${seed}::v4:L1` };
+    ok(freshItem(old) === old && !readableChart(makeQuestion(old).chart), `שאלה שמורה ${seed} לא משתנה`);
+    ok(freshItem({ topic: 'charts', sub: 'change', seed }).seed !== seed, `שאלה ${seed} לא נבחרת שוב`);
+  }
+}
+
 console.log(`\n${pass} עברו, ${fail} נכשלו`);
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(fail ? 1 : 0);

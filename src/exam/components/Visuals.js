@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { View, Text, I18nManager } from 'react-native';
 import Svg, { Line, Circle, Rect, Polygon, G, Defs, ClipPath, Path, Text as SvgText } from 'react-native-svg';
 import { useX, font } from '../ui';
+import { MAX_GRID_ROWS } from '../gen';
 import { IS_RTL } from '../../design/rtl';
 
 // ============================================================================
@@ -207,7 +208,7 @@ function Bars2({ chart, width, height }) {
   const y = (v) => T + h - (v / max) * h;
   const ticks = [];
   for (let v = 0; v <= max; v += step) ticks.push(v);
-  const every = ticks.length > 13 ? 2 : 1;
+  const every = max / step > MAX_GRID_ROWS ? 2 : 1;
   const sw = (fill, stroke) => <View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: fill, borderWidth: stroke ? 1.5 : 0, borderColor: stroke }} />;
   return (
     <View style={{ ...c.card, padding: 12, alignItems: 'center' }}>
@@ -244,8 +245,10 @@ function SimpleChart({ chart, width, height }) {
   const n = values.length;
   const x = (i) => L + (w / n) * (i + 0.5);
   const y = (v) => T + h - (v / max) * h;
+  // נקודת שפל בקו: המספר יורד הצידה, כדי שלא ייגע בקו
+  const low = (i) => type !== 'bar' && [values[i - 1], values[i + 1]].every((u) => u === undefined || u > values[i]);
   const ticks = [];
-  const tickStep = max / step > 12 ? step * 2 : step; // מספר על כל קו, כל עוד יש מקום
+  const tickStep = max / step > MAX_GRID_ROWS ? step * 2 : step; // מספר על כל קו, כל עוד יש מקום
   for (let v = 0; v <= max; v += step) ticks.push(v);
   return (
     <View style={{ ...c.card, padding: 12, alignItems: 'center' }}>
@@ -266,6 +269,8 @@ function SimpleChart({ chart, width, height }) {
               {values.map((v, i) => <Circle key={i} cx={x(i)} cy={y(v)} r={6} fill={c.accent} stroke={c.deep} strokeWidth={2.5} />)}
             </G>
           )}
+        {/* שאלה ישנה שהערך בה לא יושב על קו ממוספר: כותבים את המספר עצמו */}
+        {values.map((v, i) => (v % tickStep ? <SvgText key={`v${i}`} x={x(i) - (low(i) ? 18 : 0)} y={y(v) + (low(i) ? 14 : type === 'bar' ? -6 : -12)} fontSize="13" fill={c.ink} textAnchor="middle" fontFamily={font.b}>{v}</SvgText> : null))}
         {labels.map((lb, i) => <SvgText key={i} x={x(i)} y={height - 8} fontSize="13" fill={c.slate} textAnchor="middle" fontFamily={font.m}>{lb}</SvgText>)}
       </Svg>
     </View>

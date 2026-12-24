@@ -6,7 +6,7 @@ import QuestionView, { Explain } from '../components/QuestionView';
 import ExamSheet from '../components/ExamSheet';
 import { useX, Btn, Pill, Bar, font, useContentWidth, useKeys, WEB } from '../ui';
 import { useExam } from '../ExamContext';
-import { makeQuestion } from '../gen';
+import { makeQuestion, freshItem } from '../gen';
 import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors } from '../engine/brain';
 import { buildEnDiagnostic, buildEnDaily } from '../engine/english';
 import { TOPIC } from '../topics';
@@ -50,7 +50,8 @@ export default function Quiz({ navigation, route }) {
     else if (mode === 'endiag') list = buildEnDiagnostic();
     else if (mode === 'english') list = buildEnDaily(s, forDay || ex.today);
     else list = [];
-    return list.map((it) => {
+    return list.map((raw) => {
+      const it = freshItem(raw);
       const q = makeQuestion(it);
       return { ...it, q, qid: q.id, sub: q.sub, ref: q.ref };
     });
