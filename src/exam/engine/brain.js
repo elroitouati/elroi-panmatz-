@@ -11,7 +11,7 @@
 // ============================================================================
 import { TOPICS, TOPIC, EXTRA_SUBS, TIME_BUDGET, TOTAL_WEIGHT, subName } from '../topics';
 import { seedFrom, makeRng } from '../gen/rng';
-import { dayDiff, weekdayOf, addDays } from './time';
+import { dayDiff, weekdayOf, addDays, keyOf } from './time';
 import { WORDS } from '../data/words';
 import { todaysDeck, wordStats } from './srs';
 import { okDaysOf, errorVariant, errorAfter } from './errors';
@@ -218,6 +218,25 @@ export function levelFor(attempts, topicId) {
   return { level, n, acc, avgMs, budget, slow, near, events, last: events[events.length - 1] || null };
 }
 
+// ---------------------------------------------------------------------------
+//  שמירה על הבסיס: מי שברמה גבוהה מקבל באמצע התרגול גם שאלות ברמות 1–2 — אלה הרמות שדומות למבחן
+//  של תיל. הן מפוזרות בין הקשות, בלי סדר קבוע. טעות בהן נכנסת למחברת הטעויות כרגיל, אבל לא מורידה רמה
+//  (levelFor סופרת רק שאלות ברמה הנוכחית).
+//  low = חלק השאלות ברמות 1–2:   תרגול מעורב 60%, תרגול נושא 30%.   בשבוע שלפני המבחן: 90% ו־60%.
+//  ברמה 2 — שממילא דומה למבחן — משלבים רק מעט רמה 1.
+// ---------------------------------------------------------------------------
+export const LAST_WEEK = 7;
+export function lowShare(level, mode, day, examDate) {
+  const left = examDate ? dayDiff(day, examDate) : 99, last = left >= 0 && left <= LAST_WEEK;
+  if (level <= 1) return 0;
+  if (level === 2) return last ? 0.5 : 0.3;
+  return mode === 'daily' ? (last ? 0.9 : 0.6) : last ? 0.6 : 0.3;
+}
+export function mixLevels(level, k, share, r) {
+  const x = k * share, n = Math.min(k, Math.floor(x) + (r.next() < x - Math.floor(x) ? 1 : 0)), first = r.chance(0.5) ? 1 : 2;
+  return r.shuffle(Array.from({ length: k }, (_, i) => (i >= n ? level : level === 2 ? 1 : i % 2 ? 3 - first : first)));
+}
+
 export function buildDaily(state, day, count) {
   const r = makeRng(seedFrom('daily', day));
   const pr = TOPICS.map((t) => ({ t, p: topicPriority(state.attempts, t, day) })).sort((a, b) => b.p - a.p);
@@ -225,19 +244,20 @@ export function buildDaily(state, day, count) {
   const total = chosen.reduce((s, x) => s + x.p, 0);
   const groups = chosen.map(({ t, p }, gi) => {
     const k = Math.max(2, Math.round((p / total) * count));
-    const lv = levelFor(state.attempts, t.id).level;
-    return Array.from({ length: k }, (_, i) => ({ topic: t.id, sub: pickSub(state.attempts, t.id, r), seed: seedFrom('d', day, t.id, i, gi), lv }));
+    const level = levelFor(state.attempts, t.id).level, lvs = mixLevels(level, k, lowShare(level, 'daily', day, state.settings?.examDate), makeRng(seedFrom('mix', day, t.id)));
+    return Array.from({ length: k }, (_, i) => ({ topic: t.id, sub: pickSub(state.attempts, t.id, r), seed: seedFrom('d', day, t.id, i, gi), lv: lvs[i] }));
   });
   let items = interleave(groups);
   if (items.length > count) items = items.slice(0, count);
   return items;
 }
 
-export function buildTopic(state, topic, sub, count = 10, salt = '') {
+export function buildTopic(state, topic, sub, count = 10, salt = '', day = keyOf()) {
   const r = makeRng(seedFrom('topic', topic, sub || '', salt));
   const lv = topic === 'english' ? (sub ? enLevel(state, sub) : 2) : levelFor(state.attempts, topic).level;
+  const lvs = topic === 'english' ? Array(count).fill(lv) : mixLevels(lv, count, lowShare(lv, 'topic', day, state.settings?.examDate), makeRng(seedFrom('mix', topic, salt)));
   return Array.from({ length: count }, (_, i) => ({
-    topic, sub: sub || pickSub(state.attempts, topic, r), seed: seedFrom('t', topic, sub || '', salt, i), lv,
+    topic, sub: sub || pickSub(state.attempts, topic, r), seed: seedFrom('t', topic, sub || '', salt, i), lv: lvs[i],
   }));
 }
 

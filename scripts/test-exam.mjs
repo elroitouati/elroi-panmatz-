@@ -795,15 +795,27 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
     let A = []; const path = [];
     for (let d = 0; d < 7; d++) {
       const items = brain.buildTopic(ST(A), t.id, null, 10, `x${d}`), h = g6.historyOf(A);
-      path.push(items[0].lv);
+      path.push(brain.levelFor(A, t.id).level);
       A = [...A, ...items.map((x, i) => { const q = makeQuestion(g6.freshItem(x, h)); return { t: d * 100 + i, d: '2026-12-27', mode: 'topic', topic: t.id, sub: q.sub, seed: q.seed, ref: q.ref, lv: q.lv, ok: true, ms: TIME_BUDGET[t.id] * 700 }; })];
     }
     ok(path[0] === 1 && path.join().startsWith('1,2,3,4,5') && brain.levelFor(A, t.id).level === 5, `${t.id}: עולה 1 → 5 (${path.join(',')})`);
     const daily = brain.buildDaily(ST(A), '2026-12-28', 40).filter((x) => x.topic === t.id), h = g6.historyOf(A);
-    ok(daily.every((x) => x.lv === 5 && /:L5$/.test(makeQuestion(g6.freshItem(x, h)).id)), `${t.id}: בתרגול המעורב מוגשת רמה 5 (${daily.length})`);
-    ok(brain.buildTopic(ST(A), t.id, null, 10, 'z').every((x) => /:L5$/.test(makeQuestion(g6.freshItem(x, h)).id)), `${t.id}: בתרגול נושא מוגשת רמה 5`);
+    ok(daily.every((x) => [1, 2, 5].includes(x.lv) && makeQuestion(g6.freshItem(x, h)).id.endsWith(`:L${x.lv}`)), `${t.id}: בתרגול המעורב מוגשות רמה 5 ורמות 1–2 (${daily.length})`);
+    ok(brain.buildTopic(ST(A), t.id, null, 10, 'z', '2026-12-28').filter((x) => /:L5$/.test(makeQuestion(g6.freshItem(x, h)).id)).length === 7, `${t.id}: בתרגול נושא 7 מתוך 10 ברמה 5`);
     const slow = A.map((a) => ({ ...a, lv: 1, ms: TIME_BUDGET[t.id] * 1800 })); ok(brain.levelFor(slow, t.id).level === 2 && brain.levelFor(slow, t.id).slow, `${t.id}: מדויק אבל איטי — עולים, עם אזהרה`);
     const down = [...A, ...[1, 2, 3].map((i) => ({ ...A[0], t: 9000 + i, lv: 5, ok: false }))]; ok(brain.levelFor(down, t.id).level === 4, `${t.id}: 3 טעויות ברצף — יורדים רמה`);
+  }
+  { // שמירה על רמות 1–2 גם כשהרמה גבוהה
+    const hi = (lv) => TOPICS.flatMap((t) => Array.from({ length: lv - 1 }, (_, l) => l + 1).flatMap((l) => [0, 1, 2, 3].map((i) => ({ t: l * 10 + i, d: '2026-12-20', mode: 'topic', topic: t.id, sub: t.subs[0][0], seed: i, lv: l, ok: true, ms: 9000 }))));
+    const S4 = ST(hi(4)), count = (days, f) => { const c = {}; let mixed = 0; for (const d of days) { const x = f(d).map((q) => q.lv); x.forEach((l) => { c[l] = (c[l] || 0) + 1; }); if (x[0] !== 4 || x.slice(1).some((l) => l === 4)) mixed++; } const n = Object.values(c).reduce((a, b) => a + b, 0); return { low: ((c[1] || 0) + (c[2] || 0)) / n, c, mixed }; };
+    ok(TOPICS.every((t) => brain.levelFor(S4.attempts, t.id).level === 4), 'מצב בדיקה: כל הנושאים ברמה 4');
+    const early = Array.from({ length: 16 }, (_, i) => `2026-12-${String(i + 16).padStart(2, '0')}`), last = Array.from({ length: 7 }, (_, i) => `2027-01-${12 + i}`);
+    const a = count(early, (d) => brain.buildDaily(S4, d, 24)), z = count(last, (d) => brain.buildDaily(S4, d, 24)), tp = count(early, (d) => brain.buildTopic(S4, 'logic', null, 10, d, d));
+    ok(a.low > 0.5 && a.low < 0.7 && Math.abs(a.c[1] - a.c[2]) < 30 && Object.keys(a.c).join() === '1,2,4', `תרגול מעורב ברמה 4: כ־60% ברמות 1–2 (${JSON.stringify(a.c)})`);
+    ok(z.low > 0.82 && z.low < 0.98, `השבוע שלפני המבחן: כ־90% (${JSON.stringify(z.c)})`); ok(Math.abs(tp.low - 0.3) < 0.01 && tp.mixed === 16, `תרגול נושא: 30%, מפוזרות (${JSON.stringify(tp.c)})`);
+    ok(brain.lowShare(4, 'daily', '2027-01-11', '2027-01-19') === 0.6 && brain.lowShare(4, 'daily', '2027-01-12', '2027-01-19') === 0.9, 'המעבר ב־12.1');
+    ok(brain.buildDaily(ST([]), '2026-12-28', 24).every((x) => x.lv === 1), 'ברמה 1 אין שינוי'); ok(brain.buildDaily(ST(hi(2)), '2026-12-28', 40).every((x) => x.lv <= 2), 'ברמה 2: רק 1–2');
+    const miss = [...S4.attempts, ...[1, 1, 2, 2].map((lv, i) => ({ t: 900 + i, d: '2026-12-27', mode: 'daily', topic: 'logic', sub: 'must', seed: i, lv, ok: false, ms: 9000 }))]; ok(brain.levelFor(miss, 'logic').level === 4, 'טעות בשאלת שימור לא מורידה רמה');
   }
   for (const t of TOPICS) for (const [sub] of t.subs) for (const [a, b] of [[1, 2], [2, 3], [3, 4], [4, 5]]) { // רמה גבוהה = שאלות אחרות, לא אותן שאלות
     const S = new Set(), N = 400; for (let i = 1; i <= N; i++) S.add(g6.signature(mk(t.id, sub, a, i))); let same = 0; for (let i = 1; i <= N; i++) { const q = mk(t.id, sub, b, i), p = /^(an|tc|m\d)/.test(q.ref || '') ? null : makeQuestion({ topic: t.id, sub, seed: q.seed, ref: t.id === 'vocab' ? (a === 1 ? q.ref.replace('~', '') : q.ref) : a === 3 && b === 4 ? (sub === 'order' || sub === 'match' ? null : 'g6') : a < 3 && (t.id === 'charts' || (sub === 'match' && a === 1)) ? null : q.ref, lv: a }); if (p && JSON.stringify([p.prompt, p.matrix, p.seq, p.chart, p.options]) === JSON.stringify([q.prompt, q.matrix, q.seq, q.chart, q.options])) same++; }
