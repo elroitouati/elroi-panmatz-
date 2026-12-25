@@ -23,6 +23,7 @@ import {
 } from '../notifications';
 import { attachSync, notifyStateChanged } from '../sync/panmatzSync';
 import { examApi } from '../exam/bridge';
+import { attachWidget, notifyWidget } from '../widget';
 
 const AppContext = createContext(null);
 
@@ -142,8 +143,10 @@ export function AppProvider({ children }) {
     }),
     []
   );
+  // הווידג'ט של מסך הבית (אנדרואיד)
+  useEffect(() => attachWidget({ getState: () => (loadedRef.current ? stateRef.current : null), update: (fn) => setState((s) => (s ? fn(s) : s)) }), []);
   useEffect(() => {
-    if (state && loadedRef.current) notifyStateChanged();
+    if (state && loadedRef.current) { notifyStateChanged(); notifyWidget(); }
   }, [state]);
 
   // סנכרון תזכורות אימון עם ימי האימון והעדפות

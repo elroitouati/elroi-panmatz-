@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { notifyWidget } from '../widget';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { keyOf, addDays } from './engine/time';
@@ -150,6 +151,7 @@ export function ExamProvider({ children }) {
     }, 400);
     notifyExamChanged();
     notifyMyDay(); // משימות הלימוד נשלחות גם ל-My Day (panmatz_daily)
+    notifyWidget();
   }, [state]);
 
   // סנכרון עם הענף (טלפון ↔ מחשב) — רק אם יש התחברות

@@ -42,6 +42,33 @@
         {
           "color": "#f0c239"
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/heebo/400Regular/Heebo_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/heebo/500Medium/Heebo_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/heebo/700Bold/Heebo_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/heebo/900Black/Heebo_900Black.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "Panmatz",
+              "label": "פנמ״צ · היום",
+              "description": "משימות הפסיכוטכני והאימון של היום, עם סימון ישירות ממסך הבית",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "600dp",
+              "maxResizeHeight": "900dp",
+              "previewImage": "./assets/widget-preview.png",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
       ]
     ],
     "extra": {
