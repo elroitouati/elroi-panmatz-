@@ -647,7 +647,7 @@ export function planForDay(state, day, opts = {}) {
   const practiceMin = basePractice + extra;
   const count = Math.max(8, Math.round((practiceMin * 60) / 55));
   // מ־25.12 התרגול המעורב ראשון: כשהוא היה אחרון ברשימה, הוא זה שנשאר בלי זמן
-  tasks[push ? 'unshift' : 'push']({ id: 'practice', kind: 'quiz', mode: 'daily', title: 'תרגול מעורב', sub: extra ? `${count} שאלות · ‎+${extra} דק׳ השלמה` : `${count} שאלות משולבות`, minutes: practiceMin, count, ...(extra ? { extra } : {}) });
+  tasks[push ? 'unshift' : 'push']({ id: 'practice', kind: 'quiz', mode: 'daily', title: 'תרגול מעורב', sub: extra ? push ? `${count} שאלות · כולל ${extra} דק׳ מהחוב` : `${count} שאלות · ‎+${extra} דק׳ השלמה` : `${count} שאלות משולבות`, minutes: practiceMin, count, ...(extra ? { extra } : {}) });
   tasks.push(...en);
   const total = push ? tasks.reduce((a, t) => a + (t.minutes || 0), 0) : minutes + extra + enMin;
   return { minutes: total, tasks, ...(extra ? { extra } : {}) };

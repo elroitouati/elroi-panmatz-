@@ -216,7 +216,7 @@ export function buildEnBlock(key, state) {
   const r = makeRng(seedFrom('en-block', key));
   const seen = state ? seenRefs(state) : new Map();
   const subs = r.sample(EN_GRAMMAR_SUBS, 5);
-  const items = subs.map((s, i) => asItem(choose(r, EN_POOL[s].filter((x) => x.lv <= 2), seen, 1)[0], seedFrom('en-block', key, s, i)));
+  const items = subs.map((s, i) => asItem(chooseNear(r, EN_POOL[s], 2, seen, 1)[0], seedFrom('en-block', key, s, i)));
   const p = pickPassage(r, 2, seen, null);
   p.qs.forEach((x, k) => items.push(asItem(x, seedFrom('en-block', key, p.pid, k))));
   return items;

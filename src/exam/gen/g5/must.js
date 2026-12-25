@@ -7,7 +7,7 @@ import { makeRng, withDistractors } from '../rng';
 
 const NAMES = ['דני', 'יואב', 'אורי', 'איתי', 'עידו', 'רון', 'גיל', 'עמית', 'נדב', 'תומר', 'אלון', 'שגיא'];
 // [ברבים, ביחיד]
-const SETS = [['טייסים', 'טייס'], ['קצינים', 'קצין'], ['רופאים', 'רופא'], ['מורים', 'מורה'], ['ספורטאים', 'ספורטאי'], ['חובשים', 'חובש'], ['צלמים', 'צלם'], ['שחיינים', 'שחיין'],
+export const SETS = [['טייסים', 'טייס'], ['קצינים', 'קצין'], ['רופאים', 'רופא'], ['מורים', 'מורה'], ['ספורטאים', 'ספורטאי'], ['חובשים', 'חובש'], ['צלמים', 'צלם'], ['שחיינים', 'שחיין'],
   ['רצים', 'רץ'], ['מדריכים', 'מדריך'], ['מתנדבים', 'מתנדב'], ['סטודנטים', 'סטודנט'], ['נהגים', 'נהג'], ['שחקנים', 'שחקן'], ['טבחים', 'טבח'], ['מטפסים', 'מטפס'], ['אספנים', 'אספן'], ['נגנים', 'נגן'], ['ציירים', 'צייר'], ['מהנדסים', 'מהנדס']];
 const ADJ = [['גבוה', 'הגבוה'], ['מהיר', 'המהיר'], ['מבוגר', 'המבוגר'], ['חזק', 'החזק'], ['כבד', 'הכבד']];
 
@@ -22,7 +22,7 @@ const REGIONS = Array.from({ length: 8 }, (_, i) => [!!(i & 1), !!(i & 2), !!(i 
 const MODELS = Array.from({ length: 255 }, (_, i) => REGIONS.filter((_, k) => (i + 1) & (1 << k)));
 const FULL = MODELS.filter((m) => [0, 1, 2].every((s) => m.some((z) => z[s])));  // בכל קבוצה יש מישהו
 
-function setsQ(r, lv) {
+export function setsQ(r, lv) {
   const n = r.sample(SETS, 3);
   const kinds = lv === 1 ? ['all', 'all', 'no', 'some'] : ['all', 'no', 'some', 'someNot'];
   for (let k = 0; k < 200; k++) {
@@ -55,8 +55,8 @@ function setsQ(r, lv) {
 }
 
 // ---- תנאים: מי מגיע ומי לא ----
-function ifQ(r, lv) {
-  const nm = r.sample(NAMES, lv === 1 ? 3 : 4), N = nm.length;
+export function ifQ(r, lv, size) {
+  const nm = r.sample(NAMES, size || (lv === 1 ? 3 : 4)), N = nm.length;
   const says = (i, v) => `${nm[i]} ${v ? 'הגיע' : 'לא הגיע'}`;
   const pres = (i, v, also) => `${also && v ? 'גם ' : ''}${nm[i]} ${v ? 'מגיע' : 'לא מגיע'}`;
   for (let k = 0; k < 200; k++) {
@@ -89,8 +89,9 @@ function ifQ(r, lv) {
 
 // ---- השוואה: מצב = סדר מלא של האנשים ----
 const perms = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
-function cmpQ(r, lv) {
-  const n = lv === 1 ? r.pick([3, 4]) : r.pick([4, 5]), nm = r.sample(NAMES, n), [adj, top] = r.pick(ADJ), idx = nm.map((_, i) => i);
+// strict: כל מי שמשתתף בהשוואה חייב להופיע בנתונים (אחרת "הגבוה מכולם" תלוי במישהו שלא הוזכר)
+export function cmpQ(r, lv, size, strict) {
+  const n = size || (lv === 1 ? r.pick([3, 4]) : r.pick([4, 5])), nm = r.sample(NAMES, n), [adj, top] = r.pick(ADJ), idx = nm.map((_, i) => i);
   const gt = (p, a, b) => p.indexOf(a) < p.indexOf(b); // ראשון ברשימה = הכי גבוה
   for (let k = 0; k < 200; k++) {
     const sol = r.shuffle(idx), pr = [];
@@ -100,7 +101,7 @@ function cmpQ(r, lv) {
       if (nx.length === ms.length) continue;
       pr.push([x, y, `${nm[x]} ${adj} מ${nm[y]}.`]); ms = nx;
     }
-    if (pr.length < 2) continue;
+    if (pr.length < 2 || (strict && new Set(pr.flatMap((p) => p.slice(0, 2))).size < n)) continue;
     const said = new Set(pr.map(([x, y]) => `${x}>${y}`));
     const cl = [];
     for (const a of idx) for (const b of idx) if (a !== b && !said.has(`${a}>${b}`)) cl.push({ t: `${nm[a]} ${adj} מ${nm[b]}`, ok: ms.every((p) => gt(p, a, b)), never: ms.every((p) => !gt(p, a, b)) });

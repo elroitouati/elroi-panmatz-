@@ -10,7 +10,7 @@ const imp = loadExam();
 const { makeQuestion, freshItem, signature, readableChart } = await imp('gen/index.js');
 const { TOPICS, EN_TOPIC } = await imp('topics.js');
 const { WORDS } = await imp('data/words.js');
-const { PAIR_GROUPS, clash } = await imp('data/analogyPairs.js');
+const { PAIR_GROUPS_6: PAIR_GROUPS } = await imp('data/analogyPairs.js');
 const { EN_GRAMMAR, EN_PASSAGES, EN_CONTEXT } = await imp('data/english.js');
 const { EN_POOL } = await imp('gen/english.js');
 
@@ -69,7 +69,7 @@ function solveFigures(q) {
     const step = (key) => { const s = rows.flatMap((L) => [mod8(L[1][key] - L[0][key]), mod8(L[2][key] - L[1][key])]); return same(s); };
     if (t === 'arrow' || t === 'flag') return step('a');
     if (t === 'hands' || t === 'move') return step('a') && step('b');
-    if (t === 'many') { const s = rows.flatMap((L) => [L[1].n - L[0].n, L[2].n - L[1].n]); return same(s) && rows.every((L) => L.every((c) => c.k === L[0].k)); }
+    if (t === 'many') { const kOk = rows.every((L) => L.every((c) => c.k === L[0].k)); if (kOk && (rows.every((L) => L[0].n + L[1].n === L[2].n) || rows.every((L) => L[0].n - L[1].n === L[2].n))) return true; const s = rows.flatMap((L) => [L[1].n - L[0].n, L[2].n - L[1].n]); return same(s) && rows.every((L) => L.every((c) => c.k === L[0].k)); }
     // צורה/כמות/מילוי: כל תכונה — קבועה בכל המטריצה, או פעם אחת בכל שורה וטור
     return ['k', 'n', 'f'].every((p) => { const v = g.map((c) => c[p]); return same2(v) || [...rows, ...cols].every((L) => new Set(L.map((c) => c[p])).size === 3); });
   });
@@ -191,11 +191,55 @@ function solveMust(q) {
     if ((m = /^אי אפשר לדעת אם יש (\S+) שהוא (\S+)$/.exec(t))) return ['unk', root(m[1]), root(m[2])];
     throw new Error(`טענה: ${t}`); };
   const names = [...new Set(prem.concat(q.options).flatMap((t) => stmt(t).slice(1)))];
+  if (names.length === 4) {
+    // ארבע קבוצות: מודל מרבי. העולם המותר הגדול ביותר, וממנו מוציאים מה שמקיים את הטענה
+    const ty = Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].map((b) => !!(i & (1 << b))));
+    const P2 = prem.map(stmt), ix = (x) => names.indexOf(x);
+    const uni = (z, [k, a, b]) => (k === 'all' ? !z[ix(a)] || z[ix(b)] : k === 'no' ? !(z[ix(a)] && z[ix(b)]) : true);
+    const hit = (z, [k, a, b]) => z[ix(a)] && (k === 'some' ? z[ix(b)] : !z[ix(b)]);
+    const okWorld = (w) => [0, 1, 2, 3].every((s) => w.some((z) => z[s])) && P2.every((p) => (p[0] === 'all' || p[0] === 'no' ? w.every((z) => uni(z, p)) : w.some((z) => hit(z, p))));
+    const max = ty.filter((z) => P2.every((p) => uni(z, p)));
+    if (!okWorld(max)) throw new Error('נתונים סותרים');
+    const must = (s) => (s[0] === 'all' || s[0] === 'no' ? max.every((z) => uni(z, s)) : !okWorld(max.filter((z) => !hit(z, s))));
+    return q.options.map((o) => { const s = stmt(o); return s[0] === 'unk' ? !must(['some', s[1], s[2]]) && !must(['no', s[1], s[2]]) : must(s); });
+  }
   if (names.length !== 3) throw new Error(`קבוצות: ${names}`);
   const ev = ([k, a, b]) => { const i = names.indexOf(a), j = names.indexOf(b); return (w) => (k === 'all' ? w.every((x) => !x[i] || x[j]) : k === 'no' ? !w.some((x) => x[i] && x[j]) : k === 'someNot' ? w.some((x) => x[i] && !x[j]) : w.some((x) => x[i] && x[j])); };
   const types = Array.from({ length: 8 }, (_, i) => [i & 1, i & 2, i & 4].map(Boolean)), worlds = [];
   for (let i = 1; i < 256; i++) { const w = types.filter((_, b) => i & (1 << b)); if ([0, 1, 2].every((s) => w.some((x) => x[s]))) worlds.push(w); }
   return judge(worlds.filter((w) => prem.every((t) => ev(stmt(t))(w))), (o) => ev(stmt(o)), (o) => { const s = stmt(o); return s[0] === 'unk' ? ev(['some', s[1], s[2]]) : null; });
+}
+
+// ------------------------------------------------------------------ עקרונות: כל סיפור מחושב מחדש מהטקסט
+const CONCEPT = [
+  [/הרעם אחרי (\d+) שניות/, (m) => m[1] * 340],
+  [/קפיץ נמתח (\d+) ס״מ כשתולים עליו (\d+) ק״ג\. .* עליו (\d+) ק״ג/, (m) => (m[1] / m[2]) * m[3]],
+  [/עומד (\d+) מטרים לפני מראה/, (m) => m[1] * 2], [/במראה שטוחה הוא (\d+) מטרים/, (m) => m[1] / 2],
+  [/גוף שמשקלו (\d+) גרם ונפחו (\d+) סמ״ק/, (m) => (+m[1] < +m[2] ? 'הוא יצוף' : 'הוא ישקע')],
+  [/^(\d+) נורות מחוברות (בטור|במקביל).*?\. (?:(\d+) נורות|(נורה אחת))/, (m) => (m[2] === 'בטור' ? 0 : m[1] - (m[4] ? 1 : m[3]))],
+  [/כלים זהים מחוברים.*באחד גובה המים (\d+) ס״מ ובשני (\d+)/, (m) => (+m[1] + +m[2]) / 2],
+  [/מערבבים (ליטר|כוס|דלי) מים בטמפרטורה (\d+) מעלות עם \1 מים בטמפרטורה (\d+)/, (m) => (+m[2] + +m[3]) / 2],
+  [/ארגז שמשקלו (\d+) ק״ג עומד על משטח של (\d+)/, (m) => m[1] / m[2]],
+  [/מערבבים (\d+) ליטר מים בטמפרטורה (\d+) מעלות עם (\d+) ליטר מים בטמפרטורה (\d+)/, (m) => (m[1] * m[2] + m[3] * m[4]) / (+m[1] + +m[3])],
+  [/הבוכנה הקטנה (\d+) סמ״ר ושטח הגדולה (\d+) סמ״ר\. .* בכוח של (\d+)/, (m) => (m[3] / m[1]) * m[2]],
+  [/ארגז של (\d+) ק״ג לגובה (?:(\d+) מטרים|(מטר אחד)) על משטח משופע באורך (\d+)/, (m) => (m[1] * (m[3] ? 1 : m[2])) / m[4]],
+  [/^גלגל בקוטר (\d+) ס״מ מחובר ברצועה לגלגל בקוטר (\d+) ס״מ\. הראשון השלים (\d+)/, (m) => (m[1] * m[3]) / m[2]],
+  [/ששטחו (\d+) סמ״ר\. .* ששטחו (\d+) סמ״ר/, (m) => `הוא יגדל פי ${m[1] / m[2]}`],
+  [/שומעים הד אחרי (\d+) שניות/, (m) => (m[1] * 340) / 2],
+  [/בכלי מדידה (\d+) סמ״ק מים\. .* שמשקלה (\d+) גרם, והמים עולים ל־(\d+)/, (m) => m[2] / (m[3] - m[1])],
+  [/קפיץ אחד ב־(\d+) ס״מ\. תולים אותו על (\d+) קפיצים/, (m) => m[1] / m[2]], [/קפיץ אחד ב־(\d+) ס״מ\. מחברים (\d+) קפיצים/, (m) => m[1] * m[2]],
+  [/נורה א׳ מחוברת בטור לקבוצה של (\d+) נורות .* במקביל\. (?:(נורה א׳ נשרפה)|(נורה אחת)|(\d+) נורות)/, (m) => (m[2] ? 0 : 1 + (m[1] - (m[3] ? 1 : m[4])))],
+  [/שלושה ענפים .*בראשון (\d+) .*בשני (\d+) .*בשלישי (\d+)/, (m) => +m[3]],
+  [/גלגל א׳ \(קוטר (\d+) .*גלגל ב׳ \(קוטר (\d+) .*גלגל ג׳ \(קוטר (\d+) .*לגלגל ד׳ \(קוטר (\d+) .*השלים (?:(\d+) סיבובים|(סיבוב אחד))/, (m) => ((m[6] ? 1 : +m[5]) * (m[1] / m[2]) * m[3]) / m[4]],
+  [/שנפחה (\d+) סמ״ק ומשקלה (\d+) גרם צפה .* נמצאים (מעל|מתחת)/, (m) => (m[3] === 'מעל' ? m[1] - m[2] : +m[2])],
+  [/ערבבו (\d+) ליטר מים בטמפרטורה (\d+) מעלות עם (\d+) ליטר מים אחרים, והתערובת יצאה (\d+)/, (m) => (m[4] * (+m[1] + +m[3]) - m[1] * m[2]) / m[3]],
+  [/משא של (\d+) ק״ג תלוי .* עם (\d+) חבלים\. .* במרחק (\d+) מ׳ .* במרחק (\d+) מ׳/, (m) => ((m[1] / m[2]) * m[3]) / m[4]],
+  [/לוחצים עליה במרחק (\d+) מ׳ .* גדול פי (\d+) מהקטנה\. לוחצים בכוח של (\d+)/, (m) => m[1] * m[2] * m[3]],
+];
+function solveConcept(q) {
+  if (/^tc/.test(q.ref || '')) return null; // המאגר הקבוע נבדק ידנית
+  for (const [re, f] of CONCEPT) { const m = re.exec(q.prompt); if (m) { const a = f(m); return q.options.map((o) => (typeof a === 'string' ? o === a : eq(parseFloat(o), a))); } }
+  throw new Error(`עיקרון בלי פותר: ${q.prompt}`);
 }
 
 // ------------------------------------------------------------------ טכני
@@ -214,7 +258,7 @@ function solveTechnical(q) {
   } else if ((m = /לגלגל א׳ (\d+) שיניים, לגלגל ב׳ \(באמצע\) \d+ שיניים, ולגלגל ג׳ (\d+) שיניים\. גלגל א׳ השלים (\d+)/.exec(P))) ans = (m[1] * m[3]) / m[2];
   else if ((m = /גלגל א׳ \((\d+) שיניים\) מסתובב (\d+) סיבובים בדקה ומשולב בגלגל ב׳ \((\d+) שיניים\)/.exec(P))) ans = (m[1] * m[2]) / m[3];
   else if ((m = /לגלגל א׳ יש (\d+) שיניים ולגלגל ב׳ יש (\d+) שיניים\. גלגל א׳ השלים (\d+)/.exec(P))) ans = (m[1] * m[3]) / m[2];
-  else return null; // עקרונות: מאגר קבוע, נבדק ידנית
+  else return solveConcept(q);
   if (d?.type === 'pulley' && !(P.includes(String(d.n)))) throw new Error('תרשים לא תואם');
   return q.options.map((o) => eq(v(o), ans));
 }
@@ -289,10 +333,10 @@ function solveAnalogy(q) {
 }
 const norm = (m) => m.split(/[,/;]| או /).map((x) => x.trim());
 const W = Object.fromEntries(WORDS.map((w) => [w.id, w]));
+const HEW = WORDS.filter((x) => x.tier !== 'E');
 function solveVocab(q) {
-  const w = W[q.wordId], tier = WORDS.filter((x) => x.tier === w.tier);
-  if (q.kind === 'word') return q.options.map((o) => o === w.m || norm(o).some((x) => norm(w.m).includes(x)));
-  return q.options.map((o) => { const x = tier.find((y) => y.w === o); return x.id === w.id || norm(x.m).some((y) => norm(w.m).includes(y)); });
+  const w = W[q.wordId];
+  return q.options.map((o) => HEW.some((x) => (q.kind === 'word' ? x.m === o : x.w === o) && (x.id === w.id || norm(x.m).some((y) => norm(w.m).includes(y)) || norm(x.m).includes(w.w) || norm(w.m).includes(x.w))));
 }
 
 const SOLVE = { vocab: solveVocab, analogies: solveAnalogy, series: solveSeries, arithmetic: solveArithmetic, figures: solveFigures, technical: solveTechnical, charts: solveCharts,

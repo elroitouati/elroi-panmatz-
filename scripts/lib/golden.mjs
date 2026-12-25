@@ -13,3 +13,12 @@ export function goldenHash(makeQuestion, topics, n = 250) {
   }
   return out;
 }
+// חותמת למהדורה 5 (ref 'g5')
+export function goldenG5(makeQuestion, topics, n = 200) {
+  const h = crypto.createHash('sha1');
+  for (const t of topics) for (const [sub] of t.subs) {
+    if (['vocab', 'charts'].includes(t.id) || ['order', 'match', 'concepts'].includes(sub)) continue;
+    for (const lv of [1, 2, 3]) for (let s = 1; s <= n; s++) { const q = makeQuestion({ topic: t.id, sub, seed: (s * 2654435761) >>> 0, ref: 'g5', lv }); h.update(JSON.stringify([q.id, q.prompt, q.pair, q.options, q.answer, q.seq, q.matrix, q.diagram])); }
+  }
+  return h.digest('hex').slice(0, 16);
+}

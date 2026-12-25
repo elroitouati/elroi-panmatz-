@@ -108,7 +108,11 @@ const RAW = `
 מד מהירות מראה 90 קמ״ש. מה הוא מודד?|את המהירות ברגע הזה|את המהירות הממוצעת בנסיעה;את המרחק שעברנו;את התאוצה|מד מהירות מראה מהירות רגעית. ממוצע מחשבים: דרך חלקי זמן.
 `;
 
+// רמת כל עיקרון (מספר שורה): 1 = מחיי היום־יום, 3 = דורש שני צעדי חשיבה. כל השאר — 2
+const LV1 = new Set([0, 2, 3, 7, 9, 10, 13, 14, 16, 18, 20, 21, 24, 25, 29, 32, 33, 37, 48, 50, 55, 61, 66, 67, 69, 73, 80, 94, 98, 102, 103, 105]);
+const LV3 = new Set([4, 22, 39, 41, 43, 49, 54, 64, 68, 72, 82, 87, 92, 93, 95, 96, 104]);
+
 export const TECH_CONCEPTS = RAW.trim().split('\n').map((line, i) => {
   const [q, correct, wrong, explain] = line.split('|');
-  return { id: `tc${i}`, q, correct, wrong: wrong.split(';'), explain };
+  return { id: `tc${i}`, lv: LV1.has(i) ? 1 : LV3.has(i) ? 3 : 2, q, correct, wrong: wrong.split(';'), explain };
 });

@@ -12,7 +12,7 @@ export const ERROR_DAYS = 2;
 // אותו פריט (זה מה שצריך לזכור), אבל בסדר אחר ועם מסיחים אחרים.
 export function errorVariant(e, day) {
   const m = /:L(\d)$/.exec(e.qid || ''), lv = m ? Number(m[1]) : /:v2/.test(e.qid || '') ? 2 : 1;
-  const keep = e.topic === 'vocab' || (e.topic === 'technical' && /^tc/.test(e.ref || '')) ? { ref: e.ref } : {};
+  const keep = e.topic === 'vocab' || (e.topic === 'technical' && /^tc/.test(e.ref || '')) ? { ref: String(e.ref || '').replace(/~$/, '') } : {};
   return { topic: e.topic, sub: e.sub, seed: seedFrom('err', e.qid, day, okDaysOf(e).length), lv, ...keep, errOf: e.qid, retry: true };
 }
 // תוצאה של תשובה על טעות: נכון ביום חדש — מתקדמים; נכון שוב באותו יום — לא משנה; טעות — מתחילים מחדש.

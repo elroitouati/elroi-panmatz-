@@ -19,13 +19,19 @@ import { logicQuestion as logic1 } from './v1/logic';
 import { technicalQuestion as technical1 } from './v1/technical';
 import { vocabQuestion, vocabTwin } from './vocab';
 import { analogiesQuestion } from './analogies';
-import { englishQuestion } from './english';
+import { englishQuestion, EN_POOL } from './english';
 import { series5 } from './g5/series';
 import { figures5 } from './g5/figures';
 import { arithmetic5 } from './g5/arithmetic';
 import { technical5 } from './g5/technical';
 import { analogies5 } from './g5/analogies';
 import { must5 } from './g5/must';
+import { series6 } from './g6/series';
+import { figures6 } from './g6/figures';
+import { concepts6 } from './g6/concepts';
+import { analogies6 } from './g6/analogies';
+import { must6 } from './g6/must';
+import { vocab6, vocabId } from './g6/vocab';
 import { MUST_ALL } from './v2/logic';
 import { makeRng, seedFrom, withDistractors } from './rng';
 import { WORDS } from '../data/words';
@@ -95,6 +101,14 @@ const EDITION5 = {
   series: series5, figures: figures5, arithmetic: arithmetic5, technical: technical5, analogies: analogies5,
   logic: (seed, sub, lv) => must5(seed, lv),
 };
+// מהדורה 6 (ref 'g6') — מה שכל שאלה חדשה משתמשת בו. מהדורה 5 נשארת כמו שהיא, בשביל שאלות שכבר נשמרו.
+export const G6 = 'g6';
+const EDITION6 = {
+  series: series6, figures: figures6, arithmetic: arithmetic5, analogies: analogies6,
+  technical: (seed, sub, lv) => (sub === 'concepts' ? concepts6(seed, lv) : technical5(seed, sub, lv)),
+  logic: (seed, sub, lv) => must6(seed, lv),
+};
+const EDITIONS = { [G5]: EDITION5, [G6]: EDITION6 };
 function fixedMust(seed, ref) {
   const m = MUST_ALL[Number(ref.slice(1))] || MUST_ALL[0];
   const r = makeRng(seed);
@@ -130,10 +144,10 @@ export function readableChart(chart) {
 //  שאלה ממאגר (מילה, אנלוגיה, עיקרון) מזוהה לפי ref; שאלה ממחולל — לפי התוכן שלה.
 // ---------------------------------------------------------------------------
 export const signature = (q) => JSON.stringify([q.prompt, q.word, q.pair, q.seq, q.matrix, q.chart, q.diagram, q.options[q.answer]]);
-const isBankRef = (ref) => !!ref && ref !== G5;
+const isBankRef = (ref) => !!ref && !EDITIONS[ref];
 export function historyOf(attempts = []) {
   const refs = new Map(), sigs = new Map();
-  attempts.forEach((a, i) => { if (isBankRef(a.ref)) refs.set(`${a.topic}|${a.ref}`, i + 1); });
+  attempts.forEach((a, i) => { if (isBankRef(a.ref)) refs.set(`${a.topic}|${vocabId(a.ref)}`, i + 1); });
   return {
     refs,
     // החתימות מחושבות רק לסוג השאלה שצריך, ופעם אחת
@@ -154,9 +168,10 @@ export function historyOf(attempts = []) {
 
 const SUB_OF_TIER = { tierA: 'A', tierB: 'B', phrases: 'P', tierC: 'C' };
 const nextSeed = (s) => (s + 0x9e3779b1) >>> 0;
-// פריט מהמאגר: קודם מה שעוד לא הופיע, ואחר כך מה שהופיע הכי מזמן
-function pickBank(r, topic, ids, hist) {
+// פריט מהמאגר: קודם מה שעוד לא הופיע (הכי קרוב לרמה), ואחר כך מה שהופיע הכי מזמן
+function pickBank(r, topic, ids, hist, gap = null) {
   const unseen = ids.filter((id) => !hist.refs.has(`${topic}|${id}`));
+  if (unseen.length && gap) { const best = Math.min(...unseen.map(gap)); return r.pick(unseen.filter((id) => gap(id) === best)); }
   if (unseen.length) return r.pick(unseen);
   return [...ids].sort((a, b) => hist.refs.get(`${topic}|${a}`) - hist.refs.get(`${topic}|${b}`))[0];
 }
@@ -165,34 +180,44 @@ function pickBank(r, topic, ids, hist) {
 // על תרשים שאי אפשר לקרוא (ערך שלא יושב על קו רשת). שאלה שמורה (עם qid) לא משתנה.
 const EMPTY = historyOf([]);
 export function freshItem(it, hist = null) {
-  if (it.qid || it.topic === 'english') return it;
+  if (it.qid) return it;
   const h = hist || EMPTY;
   const r = makeRng(seedFrom('fresh', it.seed, it.topic, it.sub || ''));
   const lv = levelOf(it);
-  const seen = (out) => { if (hist) { if (isBankRef(out.ref)) hist.refs.set(`${out.topic}|${out.ref}`, 1e9 + hist.refs.size); } return out; };
+  const seen = (out) => { if (hist) { if (isBankRef(out.ref)) hist.refs.set(`${out.topic}|${vocabId(out.ref)}`, 1e9 + hist.refs.size); } return out; };
   let sub = it.sub || makeQuestion(it).sub;
 
+  if (it.topic === 'english') {
+    if (it.ref) return seen(it);
+    const pool = EN_POOL[sub], lvOf = Object.fromEntries(pool.map((x) => [x.ref, x.lv]));
+    const ref = pickBank(r, 'english', pool.map((x) => x.ref), h, (id) => Math.abs(lvOf[id] - lv));
+    return seen({ ...it, sub, ref, lv: lvOf[ref] });
+  }
   if (it.topic === 'vocab') {
+    const hard = (ref) => (lv >= 2 ? `${vocabId(ref)}~` : vocabId(ref));
     // מסיחים שמשמעותם כמו התשובה — מדלגים לזרע הבא
     const clean = (x) => { let y = x; for (let k = 0; k < 60 && vocabTwin(makeQuestion(y)); k++) y = { ...y, seed: nextSeed(y.seed >>> 0) }; return seen(y); };
-    if (it.ref) return clean(it);
+    if (it.ref) return clean({ ...it, ref: hard(it.ref) });
     // מילים קשות (שכבה ג) נכנסות גם לתרגול ולסימולציה, לא רק לכרטיסיות
     if (!it.sub && r.chance(lv >= 2 ? 0.2 : 0.1)) sub = 'tierC';
     const ids = WORDS.filter((w) => w.tier === SUB_OF_TIER[sub]).map((w) => w.id);
-    return clean({ ...it, sub, ref: pickBank(r, 'vocab', ids, h) });
+    return clean({ ...it, sub, ref: hard(pickBank(r, 'vocab', ids, h)) });
   }
   if (it.ref) return seen(it);
   if (it.topic === 'analogies') {
     const ids = ANALOGIES.filter((a) => a.sub === sub).map((a) => a.id).filter((id) => !h.refs.has(`analogies|${id}`));
     if (ids.length && r.chance(0.3)) return seen({ ...it, sub, ref: r.pick(ids) });
   }
-  if (it.topic === 'technical' && sub === 'concepts') return seen({ ...it, sub, ref: pickBank(r, 'technical', TECH_CONCEPTS.map((c) => c.id), h) });
+  if (it.topic === 'technical' && sub === 'concepts') {
+    const open = TECH_CONCEPTS.filter((c) => c.lv === lv && !h.refs.has(`technical|${c.id}`));
+    if (open.length && r.chance(0.4)) return seen({ ...it, sub, ref: r.pick(open).id });
+  }
   if (it.topic === 'logic' && sub === 'must') {
     const ids = MUST_ALL.map((_, i) => `m${i}`).filter((id) => !h.refs.has(`logic|${id}`));
     if (ids.length && r.chance(0.3)) return seen({ ...it, sub, ref: r.pick(ids) });
   }
   // שאלה ממחולל: מדלגים לזרע הבא עד שמקבלים שאלה שעוד לא הופיעה (ותרשים קריא)
-  const ref = it.topic === 'charts' || (it.topic === 'logic' && sub !== 'must') ? undefined : G5;
+  const ref = it.topic === 'charts' || (it.topic === 'logic' && sub !== 'must') ? undefined : G6;
   const known = hist ? hist.sigs(it.topic, sub) : null;
   let seed = it.seed >>> 0, q, best = null;
   for (let k = 0; k < 300; k++, seed = nextSeed(seed)) {
@@ -212,7 +237,8 @@ export function makeQuestion(it) {
   const v = versionOf(it);
   const en = topic === 'english';
   const lv = v >= 4 ? Math.min(en ? 4 : 3, Math.max(1, levelOf(it))) : null;
-  const q = v >= 4 && ref === G5 && EDITION5[topic] ? EDITION5[topic](seed >>> 0, sub, lv)
+  const q = v >= 4 && EDITIONS[ref]?.[topic] ? EDITIONS[ref][topic](seed >>> 0, sub, lv)
+    : v >= 4 && topic === 'vocab' && /~$/.test(ref || '') ? vocab6(seed >>> 0, ref, lv)
     : v >= 4 && topic === 'logic' && /^m\d+$/.test(ref || '') ? fixedMust(seed >>> 0, ref)
       : (en ? GEN[4] : GEN[v])[topic](seed >>> 0, sub, ref, lv);
   q.ref = ref || (en ? q.ref : null) || q.wordId || q.itemId || null;

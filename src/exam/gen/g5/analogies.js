@@ -9,6 +9,11 @@ const GROUPS = Object.values(PAIR_GROUPS);
 const fmt = (p) => p.join(' : ');
 
 export function analogies5(seed, sub, lv) {
+  return build(seed, sub, lv, GROUPS);
+}
+
+// GROUPS = מאגר הזוגות (מהדורה 6 מעבירה מאגר גדול יותר)
+export function build(seed, sub, lv, GROUPS) {
   const r = makeRng(seed);
   const mine = GROUPS.filter((g) => g.sub === sub);
   const pool = mine.length ? mine : GROUPS;
