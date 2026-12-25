@@ -23,7 +23,7 @@ import { ltr } from '../../design/rtl';
 // ============================================================================
 
 const FEEDBACK = { boost: true, daily: true, topic: true, errors: true, english: true, extra: true };
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים', entest: 'אנגלית עם שעון' };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים', entest: 'מבחן קצר באנגלית' };
 const LIMIT_MIN = { weekly: 30 };
 
 export function fmtClock(ms) {
@@ -199,8 +199,8 @@ export default function Quiz({ navigation, route }) {
         right={(
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             {feedback ? <Pill label="לימוד" icon="book-outline" onPress={() => navigation.navigate('Lesson', { topic: lessonFor(cur), peek: true })} /> : null}
-            {/* שעון נסתר באנגלית (כמו במבחן): באבחון, ובבלוק האנגלית של הבדיקה השבועית */}
-            {mode === 'endiag' || (mode === 'weekly' && cur.topic === 'english') ? null : (
+            {/* באנגלית אין שעון על המסך בלימוד, באבחון ובבלוק של הבדיקה השבועית. במבחן הקצר — לפי הרמה */}
+            {cur.topic === 'english' && !testMin ? null : (
               <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: warn ? c.deep : c.deepSoft }}>
                 <Text style={{ fontFamily: font.b, fontSize: 17, color: warn ? c.onDeep : c.ink, fontVariant: ['tabular-nums'] }}>{fmtClock(left != null ? left : elapsed)}</Text>
               </View>

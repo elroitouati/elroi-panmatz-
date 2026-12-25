@@ -222,7 +222,7 @@ function EnglishCard({ state, navigation }) {
         <Text style={[t.sub, { fontSize: 14, marginTop: 6 }]}>
           {done ? `${er.n} שאלות · ${er.covered} מתוך ${er.total} נושאים תורגלו · נפרד ממוכנות הפסיכוטכני` : `אבחון הפתיחה ב־${fmtDay(EN_DIAG_DAY)}, ואחריו 10 דקות ביום`}
         </Text>
-        {enTests(state).length ? <Text style={[t.sub, { fontSize: 14, marginTop: 4 }]}>{`עם שעון: ${enTests(state).slice(-5).map((s) => `${Math.round((s.correct / s.n) * 100)}%`).join(' · ')}`}</Text> : null}
+        {enTests(state).length ? <Text style={[t.sub, { fontSize: 14, marginTop: 4 }]}>{`מבחנים קצרים: ${enTests(state).slice(-5).map((s) => `${Math.round((s.correct / s.n) * 100)}%`).join(' · ')}`}</Text> : null}
         {done ? (
           <View style={{ marginTop: 10, gap: 6 }}>
             {rows.filter((r) => r.st.n).map((r) => (

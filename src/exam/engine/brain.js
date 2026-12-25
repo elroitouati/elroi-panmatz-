@@ -646,7 +646,7 @@ export function planForDay(state, day, opts = {}) {
   const ratioLesson = push && !state.lessons?.ratio?.done
     ? { id: 'lesson-ratio', kind: 'lesson', topic: 'ratio', title: 'לימוד: יחס ופרופורציה', sub: 'שיעור קצר עם דוגמאות', minutes: 6 } : null;
   // אנגלית: אבחון / 10 דקות ביום — נוסף על התוכנית, לא במקום התרגול
-  // ביום של בדיקה שבועית אין "אנגלית עם שעון" — הבדיקה כבר כוללת אנגלית
+  // ביום של בדיקה שבועית אין "מבחן קצר באנגלית" — הבדיקה כבר כוללת אנגלית
   const en = englishTasks(state, day).filter((x) => x.id !== 'entest' || !(wd === 5 || cu.weeklyDue));
   const enMin = en.reduce((a, t) => a + t.minutes, 0);
   if (wd === 5 || cu.weeklyDue) {
@@ -839,7 +839,7 @@ export function examMonthStats(state, keys, today) {
 // ---------------------------------------------------------------------------
 //  דוח מצב — טקסט קצר להעתקה (למשל כדי לשלוח לניתוח). רק מספרים, בלי פרטים אישיים.
 // ---------------------------------------------------------------------------
-const MODE_HE = { weekly: 'בדיקה שבועית', sim: 'סימולציה', diagnostic: 'אבחון', daily: 'תרגול', topic: 'תרגול נושא', errors: 'טעויות', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים', entest: 'אנגלית עם שעון' };
+const MODE_HE = { weekly: 'בדיקה שבועית', sim: 'סימולציה', diagnostic: 'אבחון', daily: 'תרגול', topic: 'תרגול נושא', errors: 'טעויות', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים', entest: 'מבחן קצר באנגלית' };
 const REASON_HE = { rule: 'לא ידעתי את החוק', calc: 'טעות בחישוב', read: 'קראתי לא נכון', time: 'לחץ זמן', guess: 'ניחשתי' };
 
 export function statusReport(state, today) {

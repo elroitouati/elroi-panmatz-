@@ -306,12 +306,14 @@ ok(gram === 0, `logic grammar (${gram})`);
     ok(en.length === 3 && en.reduce((a, x) => a + x.minutes, 0) >= 20 && en.reduce((a, x) => a + x.minutes, 0) <= 24, `כ־20 דק׳ אנגלית ביום (${en.map((x) => x.minutes).join('+')})`);
     ok(ids2(low, '2026-12-27').includes('lesson-enread') && ids2({ ...low, lessons: { enread: { done: true } } }, '2026-12-28').includes('lesson-enverbs'), 'שני השיעורים, אחד ביום');
     const w8 = ids2(st(0.45, [{ id: 'sm', mode: 'sim', complete: true, d: '2027-01-01', t: 6 }]), '2027-01-08');
-    ok(!w8.includes('entest') && w8.includes('weekly') && w8.includes('english'), 'ביום בדיקה שבועית אין גם "עם שעון"');
+    ok(!w8.includes('entest') && w8.includes('weekly') && w8.includes('english'), 'ביום בדיקה שבועית אין גם מבחן קצר');
     const daily = E.buildEnDaily(low, '2026-12-27'), test = E.buildEnTest(low, '2026-12-27');
-    ok(daily.length === 14 && daily.filter((x) => /^p/.test(x.ref)).length === 6 && test.length === 8 && new Set(test.map((x) => x.ref)).size === 8, 'לימוד: 14 שאלות עם שני קטעים. עם שעון: 8');
+    ok(daily.length === 14 && daily.filter((x) => /^p/.test(x.ref)).length === 6 && test.length === 8 && new Set(test.map((x) => x.ref)).size === 8, 'לימוד: 14 שאלות עם שני קטעים. מבחן קצר: 8');
     ok(E.buildEnTest(low, '2027-01-14').length === 10 && E.buildEnTest(low, '2027-01-14').every((x) => x.lv <= 3), 'בשבוע האחרון שני קטעים, סביב רמת המבחן');
     const ses = (...a) => st(0.45, a.map((c, i) => ({ id: `t${i}`, mode: 'entest', complete: true, d: '2026-12-28', t: 10 + i, n: 8, correct: c, items: [] })));
-    ok(E.enTestMinutes(low, '2026-12-27') === 8 && E.enTestMinutes(ses(6), '2026-12-29') === 7 && E.enTestMinutes(ses(6, 5), '2026-12-29') === 7 && E.enTestMinutes(ses(6, 3), '2026-12-29') === 8 && E.enTestMinutes(ses(8, 8, 8, 8, 8), '2026-12-29') === 5, 'השעון מתקצר רק כשהדיוק מחזיק, ומתארך כשהוא יורד');
+    const tl = (x, d = '2026-12-29') => [E.enTestLevel(x, d), E.enTestMinutes(x, d)].join('/');
+    ok(tl(low) === '1/0' && tl(ses(6)) === '2/8' && tl(ses(6, 5)) === '2/8' && tl(ses(6, 6)) === '3/6.5' && tl(ses(6, 6, 3)) === '2/8' && tl(ses(3, 3)) === '1/0' && tl(ses(8, 8, 8, 8, 8)) === '4/5', 'השעון לפי הרמה: רמה 1 בלי שעון, עולים מ־75% ויורדים מתחת ל־50%');
+    ok(tl(low, '2027-01-14') === '2/11' && test.every((x) => x.lv <= 2) && test.filter((x) => x.lv === 1).length >= 4 && E.buildEnTest(ses(6), '2026-12-29').every((x) => x.lv >= 1 && x.lv <= 3), 'בשבוע האחרון תמיד יש שעון; ברמה 1 שאלות בסיס');
     // כל הימים עד המבחן: כמה חוזר
     let s2 = low, rep = 0, n = 0; const refs = new Set(), pass = [];
     for (let day = '2026-12-27'; day < '2027-01-19'; day = brain.addDays(day, 1)) for (const t of ids2(s2, day).filter((x) => ['english', 'entest', 'sim', 'weekly'].includes(x))) {
