@@ -303,7 +303,7 @@ ok(gram === 0, `logic grammar (${gram})`);
     ok(EB.EN_MINI.length >= 70 && EB.EN_MINI.every((p) => p.q.length === 1 && p.p.split(/\s+/).length <= 50 && new Set(p.q[0].o).size === 4 && p.q[0].e), `${EB.EN_MINI.length} קטעים קצרצרים`);
     const clear = qs.filter((x) => x.o[0].length >= 1.15 * Math.max(...x.o.slice(1).map((o) => o.length))).length;
     ok(clear / qs.length < 0.2, `התשובה הנכונה הכי ארוכה בבירור רק ב־${clear} מתוך ${qs.length}`);
-    const bl = brain.buildWeekly('2027-01-08', done).slice(32), bt = brain.buildTopic(done, 'english', null, 10, 'x', '2026-12-28');
+    const bl = brain.buildWeekly('2027-01-08', done).slice(-8), bt = brain.buildTopic(done, 'english', null, 10, 'x', '2026-12-28');
     ok(bl.filter((x) => x.sub.startsWith('r')).length === 5 && bl.every((x) => x.lv <= 3), 'בלוק הבדיקה: 5 מתוך 8 קריאה, סביב רמת המבחן');
     ok(bt.length === 10 && bt.filter((x) => x.sub.startsWith('r')).length >= 6 && new Set(bt.map((x) => x.ref)).size === 10, 'תרגול חופשי באנגלית: רוב השאלות קריאה, בלי כפולות');
     const top = { ...done, attempts: E.EN_SUBS.flatMap((sub) => Array.from({ length: 16 }, (_, i) => ({ t: i, d: '2026-12-27', mode: 'english', topic: 'english', sub, ref: 'x', lv: 1 + (i >> 2), ok: true, ms: 9000 }))) };
@@ -324,6 +324,51 @@ ok(gram === 0, `logic grammar (${gram})`);
   ok(E.enReadiness({ ...done, attempts: enAtt }).n === 24, 'מוכנות נפרדת לאנגלית');
   const lv = E.enStartLevel({ gPres: { acc: 1, slow: false }, gPast: { acc: 1, slow: true }, gArt: { acc: 0, slow: false } }, 'gPres');
   ok(lv === 3 && E.enStartLevel({ gPast: { acc: 1, slow: true } }, 'gPast') === 2 && E.enStartLevel({ gArt: { acc: 0 } }, 'gArt') === 1, 'רמת פתיחה: מדויק ומהיר 3, איטי 2, טעות 1');
+}
+// ---- ארבעת הנושאים הנוספים (אחרי מבחן הדוגמה של 25.12) ----
+{
+  const { X_TOPICS, X_FROM, simSections, simSize } = await imp('topics.js'), g = await imp('gen/index.js'), X = await imp('engine/extra.js'), { HE_POOL } = await imp('gen/extra/hebrew.js'), { LESSONS } = await imp('data/lessons.js'), { expandFor } = await imp('data/expand.js');
+  const S = { ...base, diagnosticDone: true, createdAt: '2026-11-24', settings: { ...base.settings, startDate: '2026-11-24', examDate: '2027-01-19', simDates: ['2027-01-01', '2027-01-15'], offDays: [], weeklyOff: [6] },
+    sessions: [{ id: 'd0', mode: 'diagnostic', complete: true, d: '2026-11-24', t: 1 }, { id: 'e', mode: 'endiag', complete: true, d: '2026-12-25', t: 2, items: [] }, { id: 'w', mode: 'weekly', complete: true, d: '2026-12-25', t: 3 }] };
+  const plan = brain.planForDay(S, '2026-12-27'), task = plan.tasks.find((x) => x.id === 'extra');
+  ok(task?.count === 13 && !brain.planForDay(S, '2026-12-24').tasks.some((x) => x.id === 'extra'), 'משימת "נושאים נוספים" מ־27.12, ולא לפני');
+  const cnt = (l, t) => l.filter((x) => x.topic === t).length, d1 = brain.buildExtra(S, '2026-12-27');
+  ok(d1.length === 13 && cnt(d1, 'hebrew') === 4 && cnt(d1, 'speed') === 4 && cnt(d1, 'spatial') === 3 && cnt(d1, 'instr') === 2, 'חלוקה: 4 עברית, 4 זריזות, 3 מרחבית, 2 הוראות');
+  // שחזור לפי המזהה, כמו ממחברת הטעויות
+  const hist = g.historyOf([]), its = d1.map((x) => { const it = g.freshItem(x, hist); return { it, q: makeQuestion(it) }; });
+  ok(its.every(({ it, q }) => { const re = makeQuestion({ topic: q.topic, sub: q.sub, seed: it.seed, ref: q.ref, qid: q.id }); return re.id === q.id && JSON.stringify(re.options) === JSON.stringify(q.options) && re.answer === q.answer; }), 'שאלה מנושא חדש נבנית מחדש זהה');
+  ok(its.every(({ q }) => { const e = expandFor(q); return e?.rule && e.method; }), 'לכל שאלה חדשה יש הסבר מורחב');
+  ok(X_TOPICS.every((t) => LESSONS[t.id]?.length >= 7 && t.subs.length >= 4), 'שיעור לכל נושא חדש');
+  // המוכנות של שמונת הנושאים לא זזה, והרמה נעצרת ב־3
+  const at = (topic, n, okf) => Array.from({ length: n }, (_, i) => ({ t: i, d: '2026-12-27', mode: 'extra', topic, sub: X_TOPICS.find((x) => x.id === topic).subs[i % 4][0], seed: i, lv: Math.min(3, 1 + (i >> 2)), ok: okf(i), ms: 9000 }));
+  const all = X_TOPICS.flatMap((t) => at(t.id, 24, () => true));
+  ok(brain.readiness(all) === brain.readiness([]) && brain.readinessConfidence(all).n === 0, 'הנושאים הנוספים לא משנים את מוכנות שמונת הנושאים');
+  ok(X_TOPICS.every((t) => brain.levelFor(all, t.id).level === 3), 'בנושאים הנוספים הרמה הגבוהה היא 3');
+  ok(brain.extraReadiness({ ...S, attempts: all }).value > 0.5 && brain.extraReadiness(S).n === 0, 'מוכנות נפרדת לנושאים הנוספים');
+  const mixd = Array.from({ length: 20 }, (_, i) => brain.buildExtra({ ...S, attempts: all }, brain.addDays('2026-12-27', i))).map((l) => l.filter((x) => x.topic !== 'hebrew' && x.lv === 1).length / 9);
+  ok(mixd.slice(0, 14).some((x) => x > 0.1 && x < 0.9) && mixd.slice(17).reduce((a, x) => a + x, 0) / 3 > 0.55, 'גם ברמה 3 יש שאלות ברמת המבחן, ובשבוע האחרון רובן');
+  // נושא חלש מקבל יותר
+  const weak = brain.buildExtra({ ...S, attempts: [...at('instr', 12, () => false), ...at('speed', 12, () => true)] }, '2026-12-28');
+  ok(cnt(weak, 'instr') === 3 && cnt(weak, 'speed') === 3 && weak.length === 13, 'הנושא החלש מקבל שאלה מהחזק');
+  { // מ־27.12 עד המבחן: אין קטע ארוך שחוזר, ומעט חזרות בכלל
+    let st = S, rep = 0, n = 0; const refs = new Set(), longs = [];
+    for (let d = '2026-12-27'; d < '2027-01-19'; d = brain.addDays(d, 1)) { const wd = new Date(`${d}T12:00:00Z`).getUTCDay(); if (wd === 6) continue;
+      const l = ['2027-01-01', '2027-01-15'].includes(d) ? X.buildHebrewSection(st, d, 10) : wd === 5 ? brain.buildWeekly(d, st).filter((x) => x.topic === 'hebrew') : brain.buildExtra(st, d).filter((x) => x.topic === 'hebrew');
+      const p = l.find((x) => /^hl/.test(x.ref)); if (p) longs.push(p.ref.split('.')[0]);
+      l.forEach((x) => { n++; if (refs.has(x.ref)) rep++; refs.add(x.ref); });
+      st = { ...st, attempts: [...st.attempts, ...l.map((x, i) => ({ t: i, d, mode: 'extra', topic: 'hebrew', sub: x.sub, ref: x.ref, lv: x.lv, ok: i % 3 !== 0, ms: 9000 }))] }; }
+    ok(new Set(longs).size >= longs.length - 1 && rep <= 4, `עברית עד המבחן: ${n} שאלות, ${longs.length} קטעים ארוכים, ${rep} חזרות`);
+  }
+  ok(brain.buildWeekly('2027-01-08', S).length === 48 && brain.weeklySize('2027-01-08') === 48 && brain.buildWeekly('2026-12-25', S).length === 40, 'בדיקה שבועית: 48 שאלות מ־26.12');
+  const sec = simSections('2027-01-01');
+  ok(sec.length === 13 && sec.reduce((a, x) => a + x.minutes, 0) === 180 && simSize('2027-01-01') === 196 && simSections('2026-12-18').length === 8, 'סימולציה: 13 פרקים, 196 שאלות, 180 דקות');
+  // מסיחים: התשובה הנכונה בעברית לא בולטת באורכה
+  const HB = await imp('data/hebrew.js'), qs = [...HB.HE_LONG, ...HB.HE_SHORT].flatMap((p) => p.q).concat(HB.HE_SAME), clear = qs.filter((x) => x.o[0].length >= 1.15 * Math.max(...x.o.slice(1).map((o) => o.length))).length;
+  ok(clear / qs.length < 0.2 && Object.values(HE_POOL).reduce((a, x) => a + x.length, 0) >= 120, `עברית: התשובה הנכונה בולטת באורכה רק ב־${clear} מתוך ${qs.length}`);
+  // טעות נכנסת למחברת הרגילה וחוזרת כשאלה אחרת מאותו סוג
+  const e = its[5], er = { ...S, errors: { [e.q.id]: { topic: e.q.topic, sub: e.q.sub, seed: e.it.seed, ref: e.q.ref, at: '2026-12-27', ts: 1 } } }, back = brain.buildErrors(er, 5, '2026-12-28')[0];
+  ok(back && back.topic === e.q.topic && back.sub === e.q.sub && makeQuestion(g.freshItem(back, g.historyOf([]))).id !== e.q.id, 'טעות בנושא חדש חוזרת כשאלה אחרת מאותו סוג');
+  ok(/נושאים נוספים/.test(brain.statusReport({ ...S, attempts: all }, '2026-12-28')), 'הנושאים הנוספים בדוח המצב');
 }
 // ---- מילים קשות יותר בחבילה היומית ----
 {

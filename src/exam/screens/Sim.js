@@ -9,8 +9,9 @@ import QuestionView from '../components/QuestionView';
 import ExamSheet from '../components/ExamSheet';
 import { useX, Btn, Bar, ON_FLOW, font, useContentWidth, useKeys } from '../ui';
 import { useExam } from '../ExamContext';
-import { SIM_SECTIONS, TOPIC } from '../topics';
-import { buildEnBlock, EN_DAILY_FROM } from '../engine/english';
+import { SIM_SECTIONS, TOPIC, simSections } from '../topics';
+import { buildHebrewSection } from '../engine/extra';
+import { buildEnBlock } from '../engine/english';
 import { keyOf } from '../engine/time';
 import { seedFrom } from '../gen/rng';
 import { makeQuestion, freshItem, historyOf } from '../gen';
@@ -24,18 +25,18 @@ import { haptic } from '../../design/haptics';
 //  ההתקדמות נשמרת אחרי כל תשובה — אפשר לעצור ולהמשיך מאותה נקודה.
 // ============================================================================
 
-// מ־26.12: פרק תשיעי — 8 שאלות אנגלית, 6 דקות, בלי שעון גלוי
-const EN_SECTION = { topic: 'english', count: 8, minutes: 6 };
+// הפרקים לפי היום: מ־26.12 גם אנגלית (בלי שעון גלוי) וארבעת הנושאים הנוספים (topics.js)
 const sectionsOf = (sim) => sim.sections || SIM_SECTIONS;
 
 function freshSim(state) {
   const startedAt = Date.now();
   const hist = historyOf(state.attempts);
-  const sections = keyOf() >= EN_DAILY_FROM ? [...SIM_SECTIONS, EN_SECTION] : SIM_SECTIONS;
+  const sections = simSections(keyOf());
   return {
     startedAt, section: 0, phase: 'intro', qIdx: 0, secElapsed: 0, sections,
     items: sections.map((sec) => (sec.topic === 'english'
       ? buildEnBlock(`sim-${startedAt}`, state)
+      : sec.topic === 'hebrew' ? buildHebrewSection(state, startedAt, sec.count)
       : Array.from({ length: sec.count }, (_, i) => freshItem({ topic: sec.topic, sub: null, seed: seedFrom('sim', startedAt, sec.topic, i) }, hist)))),
     answers: sections.map((sec) => Array.from({ length: sec.count }, () => ({ chosen: null, ms: 0, first: null, changes: 0 }))),
     meta: [],

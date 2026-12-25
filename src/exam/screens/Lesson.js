@@ -10,6 +10,7 @@ import { useExam } from '../ExamContext';
 import { TOPIC } from '../topics';
 import { LESSONS, SPECIAL } from '../data/lessons';
 import { Sequence, FigureCell, Matrix, TechDiagram, ChartView } from '../components/Visuals';
+import { SpatialFigure, SpeedTable } from '../components/Spatial';
 import { figuresQuestion } from '../gen/figures';
 import { LETTERS } from '../components/QuestionView';
 import { ease, keep } from '../../design/tokens';
@@ -89,6 +90,8 @@ function Diagram({ d, width }) {
         ))}
       </View>
     );
+    case 'spatial': return <View style={{ marginBottom: 16 }}><SpatialFigure d={d.d} width={width} /></View>;
+    case 'pairs': return <View style={{ marginBottom: 16 }}><SpeedTable q={{ ltr: true, table: { rows: d.rows } }} width={width} /></View>;
     default: return null;
   }
 }

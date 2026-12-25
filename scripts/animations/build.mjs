@@ -16,7 +16,7 @@ const write = (json) => {
 // לכל אנימציה גרסה לרקע כהה וגרסה לרקע בהיר
 for (const theme of ['dark', 'light']) {
   setTheme(theme);
-  const list = [...[8, 9].map((n) => ({ ...simComplete(n).json, nm: `sim-complete-${n}` })), dayComplete(), levelUp(2), levelUp(3), errorOut()];
+  const list = [...[8, 9, 13].map((n) => ({ ...simComplete(n).json, nm: `sim-complete-${n}` })), dayComplete(), levelUp(2), levelUp(3), errorOut()];
   list.forEach((j) => write({ ...j, nm: theme === 'light' ? `${j.nm}-light` : j.nm }));
 }
 write(taskCheck()); // יושב על כרטיס, אותו דבר בשני המצבים

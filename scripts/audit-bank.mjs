@@ -8,7 +8,7 @@ import { loadExam } from './lib/load-exam.mjs';
 const N = Number(process.argv[2]) || 3000;
 const imp = loadExam();
 const { makeQuestion, freshItem, signature, readableChart } = await imp('gen/index.js');
-const { TOPICS, EN_TOPIC } = await imp('topics.js');
+const { TOPICS, X_TOPICS, EN_TOPIC } = await imp('topics.js');
 const { WORDS } = await imp('data/words.js');
 const { PAIR_GROUPS_6: PAIR_GROUPS } = await imp('data/analogyPairs.js');
 const { EN_GRAMMAR, EN_PASSAGES, EN_CONTEXT, EN_MINI, EN_RETIRED } = await imp('data/english.js');
@@ -487,10 +487,65 @@ const SOLVE = { vocab: solveVocab, analogies: solveAnalogy, series: solveSeries,
 // ------------------------------------------------------------------ הרצה
 let total = 0, solved = 0, problems = 0;
 const fail = {};
+// ---------- ארבעת הנושאים הנוספים: פותרים מחדש מתוך מה שרואים על המסך ----------
+const xNums = (s) => (s.match(/\d+/g) || []).map(Number), V = { add: (a, b) => a.map((x, i) => x + b[i]), neg: (a) => a.map((x) => -x), eq: (a, b) => a.every((x, i) => x === b[i]) };
+// תמונת הערימה: בכל קרן במקביל לכיוון המבט — איזו פאה נפגעת ראשונה. שתי ערימות עם אותה תמונה = אי אפשר לדעת
+function cubeImage(h) {
+  const W = h.length, D = h[0].length, img = [];
+  for (let a = -D + 0.13; a < W; a += 0.24) for (let b = -Math.max(W, D) + 0.07; b < 6; b += 0.24) { // נקודה על מישור, והולכים אחורה לאורך (1,1,1)
+    let hit = '.';
+    for (let t = 8; t > -8; t -= 0.05) { const x = a + t, y = t, z = b + t, i = Math.floor(x), j = Math.floor(y); if (z < 0) break; if (i >= 0 && j >= 0 && i < W && j < D && z < h[i][j]) { const p = t + 0.05, dx = Math.floor(a + p) !== i, dy = Math.floor(p) !== j, dz = Math.floor(b + p) !== Math.floor(z); hit = dz ? 'T' : dx ? 'R' : dy ? 'L' : '?'; break; } }
+    img.push(hit);
+  }
+  return img.join('');
+}
+// קובייה שמתגלגלת על הפריסה ומטביעה את הפאות: כך הדף עוטף אותה מבפנים, ולכן ימין ושמאל מתחלפים
+function wrapNet(cells) {
+  const at = Object.fromEntries(cells.map(([x, y, s]) => [`${x},${y}`, s])), out = {}, seen = new Set();
+  const go = (x, y, die) => { const k = `${x},${y}`; if (seen.has(k) || !at[k]) return; seen.add(k); out[die.b] = at[k];
+    go(x + 1, y, { ...die, b: die.r, r: die.t, t: die.l, l: die.b }); go(x - 1, y, { ...die, b: die.l, l: die.t, t: die.r, r: die.b }); go(x, y + 1, { ...die, b: die.f, f: die.t, t: die.k, k: die.b }); go(x, y - 1, { ...die, b: die.k, k: die.t, t: die.f, f: die.b }); };
+  go(cells[0][0], cells[0][1], { b: 'D', t: 'U', l: 'W', r: 'E', f: 'S', k: 'N' });
+  return out; // כיוון בעולם → אות
+}
+const VEC = { D: [0, 0, -1], U: [0, 0, 1], W: [-1, 0, 0], E: [1, 0, 0], S: [0, -1, 0], N: [0, 1, 0] }, crossV = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const polyKey = (c) => { const x = Math.min(...c.map((q) => q[0])), y = Math.min(...c.map((q) => q[1])); return c.map((q) => `${q[0] - x},${q[1] - y},${q[2]}`).sort().join(' '); };
+SOLVE.speed = (q) => {
+  if (q.sub === 'pair') { const odd = /שונים/.test(q.prompt); return q.options.map((o) => (o.a !== o.b) === odd); }
+  const n = q.table.rows ? q.table.rows.filter(([a, b]) => a === b).length : q.table.lines ? q.table.lines.flat().filter((x) => x === /"(.)"/.exec(q.prompt)[1]).length : null;
+  if (n != null) return q.options.map((o) => Number(o) === n);
+  const m = /הקוד (\d+)/.exec(q.prompt); if (new Set(q.table.key.map((x) => x[1])).size !== q.table.key.length) return [true, true, true, true];
+  return m ? q.options.map((o) => q.table.key.some(([w, k]) => w === o && k === m[1])) : q.options.map((o) => q.table.key.find(([w]) => w === /"(.+)"/.exec(q.prompt)[1])[1] === o);
+};
+SOLVE.instr = (q) => {
+  const L = q.prompt.split('\n');
+  if (q.sub === 'count') { L.shift(); const seq = xNums(L[0]), d = xNums(L[1])[0], [m, p] = xNums(L[2]); let n = seq.filter((x) => x === d).length; n = n % 2 ? n + p : n * m; const big = L.find((x) => /^אם התוצאה/.test(x)); if (big) { const [k, s] = xNums(big); if (n > k) n -= s; } if (/הימנית ביותר/.test(q.prompt)) n += seq[seq.length - 1]; return q.options.map((o) => Number(o) === n); }
+  if (q.sub === 'sort') { const list = L[0].replace(/^המילים: |\.$/g, '').split(', ').sort(new Intl.Collator('he').compare), ord = ['', 'ראשונה', 'שנייה', 'שלישית', 'רביעית', 'חמישית', 'שישית'], k = ord.findIndex((x) => x && new RegExp(`(תהיה |המילה ה)${x}`).test(L[2])), w = /מהסוף/.test(L[2]) ? list[list.length - k] : list[k - 1], j = ord.findIndex((x) => x && L[2].includes(`האות ה${x}`)); return q.options.map((o) => o === (j > 0 ? w[j - 1] : w)); }
+  if (q.sub === 'path') { const g = q.diagram.g, s = xNums(L[0])[0]; let y = g.findIndex((r) => r.includes(s)), x = g[y].indexOf(s); for (const [, k, d] of L[0].matchAll(/(משבצת אחת|שתי משבצות|שלוש משבצות) (למעלה|למטה|ימינה|שמאלה)/g)) { const n = { 'משבצת אחת': 1, 'שתי משבצות': 2, 'שלוש משבצות': 3 }[k]; y += d === 'למטה' ? n : d === 'למעלה' ? -n : 0; x += d === 'ימינה' ? n : d === 'שמאלה' ? -n : 0; } let v = g[y][x]; if (/זוגי/.test(L[1])) v = v % 2 ? v + 1 : v / 2; return q.options.map((o) => Number(o) === v); }
+  const fact = L[L.length - 2], v = xNums(fact)[0], R = L.slice(0, L.indexOf('')), lim = xNums(R[0])[0], place = (s) => / ([אבגד])[.,]/.exec(s)[1], big = v > lim; let to = place(big ? R[0] : R[1]);
+  const flag = R[2] && /אם היא ([^,]+),/.exec(R[2])[1], has = (f) => fact.split(', ').some((x) => x.replace(/\.$/, '').replace(/^ו?היא /, '') === f);
+  if (flag && has(flag)) to = place(R[2]);
+  if (R[3] && big && has(/וגם ([^:]+):/.exec(R[3])[1])) to = place(R[3]);
+  return q.options.map((o) => o.endsWith(` ${to}`));
+};
+SOLVE.spatial = (q, it, i) => {
+  const d = q.diagram;
+  if (q.sub === 'cubes') { const n = d.h.flat().reduce((a, x) => a + x, 0), box = /תיבה/.test(q.prompt) ? xNums(q.prompt).reduce((a, x) => a * x, 1) - n : n;
+    if (i % 10 === 1) { const img = cubeImage(d.h); d.h.forEach((r, a) => r.forEach((x, b) => [x - 1, x + 1].forEach((v) => { if (v < 0) return; const h = d.h.map((z) => z.slice()); h[a][b] = v; if (cubeImage(h) === img) throw new Error('גובה עמודה לא נראה'); }))); }
+    return q.options.map((o) => Number(o) === box); }
+  if (q.sub === 'net') { const w = wrapNet(d.cells), dir = (s) => Object.keys(w).find((k) => w[k] === s); if (Object.keys(w).length !== 6) throw new Error('פריסה לא מתקפלת');
+    const m = /הפאה ([A-F]) למעלה, והפאה ([A-F]) פונה/.exec(q.prompt); let v; if (m) v = V.neg(crossV(VEC[dir(m[1])], VEC[dir(m[2])])); else v = V.neg(VEC[dir(/מול ([A-F])/.exec(q.prompt)[1])]); // מינוס: הגלגול נותן את הצד הפנימי
+    const s = w[Object.keys(VEC).find((k) => V.eq(VEC[k], v.map((x) => x + 0)))]; return q.options.map((o) => o === s); }
+  if (q.sub === 'turn') { const turns = [0, 1, 2, 3].map((k) => { let c = d.c; for (let j = 0; j < k; j++) c = c.map(([x, y, z]) => [y, -x, z]); return polyKey(c); }), same = q.options.map((o) => turns.includes(polyKey(o.c))); return /ראי/.test(q.prompt) ? same.map((x) => !x) : same; }
+  let f = { [d.top]: [0, 0, 1], [d.front]: [0, -1, 0], [d.right]: [1, 0, 0] }; for (const [, a, b] of q.prompt.matchAll(/([A-F]) מול ([A-F])/g)) f[b] = V.neg(f[a]);
+  const mv = q.prompt.split('\n')[1].match(/ימינה|שמאלה|קדימה|אחורה/g); for (const m of mv) f = Object.fromEntries(Object.entries(f).map(([k, [x, y, z]]) => [k, m === 'ימינה' ? [z, y, -x] : m === 'שמאלה' ? [-z, y, x] : m === 'קדימה' ? [x, -z, y] : [x, z, -y]]));
+  const side = /תהיה למעלה/.test(q.prompt) ? [0, 0, 1] : /פונה אליך\?/.test(q.prompt) ? [0, -1, 0] : [1, 0, 0]; return q.options.map((o) => V.eq(f[o].map((x) => x + 0), side));
+};
+SOLVE.hebrew = () => null; // פריטים קבועים, נבדקים למטה
+
 const rows = [];
-for (const t of TOPICS) for (const [sub, name] of t.subs) {
+for (const t of [...TOPICS, ...X_TOPICS]) for (const [sub, name] of t.subs) {
   const per = [];
-  for (const lv of [1, 2, 3, 4, 5]) {
+  for (const lv of t.maxLv ? [1, 2, 3] : [1, 2, 3, 4, 5]) {
     const S = new Set();
     for (let i = 1; i <= (t.id === 'logic' && lv > 3 ? Math.min(N, 600) : N); i++) {
       const it = freshItem({ topic: t.id, sub, seed: (i * 2654435761 + lv * 97) >>> 0, lv }), q = makeQuestion(it);
@@ -502,7 +557,7 @@ for (const t of TOPICS) for (const [sub, name] of t.subs) {
       if (q.chart && !readableChart(q.chart)) bad('תרשים לא קריא');
       const re = makeQuestion({ topic: t.id, sub: q.sub, seed: it.seed, ref: q.ref, qid: q.id });
       if (J(re.options) !== J(q.options) || re.answer !== q.answer) bad('לא נבנית מחדש זהה');
-      let ok; try { ok = SOLVE[t.id](q, it); } catch (e) { bad(`הפותר נכשל: ${String(e.message).replace(/\d+/g, '#').slice(0, 60)}`); continue; }
+      let ok; try { ok = SOLVE[t.id](q, it, i); } catch (e) { bad(`הפותר נכשל: ${String(e.message).replace(/\d+/g, '#').slice(0, 60)}`); continue; }
       if (!ok) continue;
       solved++;
       if (!ok[q.answer]) bad('התשובה המסומנת לא נכונה'); else if (ok.filter(Boolean).length > 1) bad('יותר מתשובה נכונה אחת');
@@ -511,6 +566,9 @@ for (const t of TOPICS) for (const [sub, name] of t.subs) {
   }
   rows.push([t.id, sub, name, per]);
 }
+// עברית: מאגר קבוע
+const HB = await imp('data/hebrew.js'), heAll = [...[...HB.HE_LONG, ...HB.HE_SHORT].flatMap((p) => p.q.map((q, i) => ({ id: `${p.id}.${i}`, ...q }))), ...HB.HE_SAME, ...HB.HE_FILL];
+for (const x of heAll) if (x.o.length !== 4 || new Set(x.o).size !== 4 || x.o.some((o) => !o) || !x.e || (x.sub === 'hFill' && x.s.split('____').length !== 3)) { problems++; fail[`עברית ${x.id}`] = { n: 1, ex: x }; }
 // אנגלית: מאגר קבוע
 const en = { n: 0, bad: 0 };
 const enBad = (why, x) => { en.bad++; problems++; fail[`אנגלית: ${why}`] = { n: (fail[`אנגלית: ${why}`]?.n || 0) + 1, ex: x }; };
@@ -523,6 +581,7 @@ const sents = [...EN_GRAMMAR.map((g) => [g.id, g.s]), ...EN_CONTEXT.map((c) => [
 
 console.log(`תת־נושא                          שאלות שונות מתוך ${N} (רמות 1–5)`);
 for (const [t, s, name, p] of rows) console.log(`${t.padEnd(11)}${s.padEnd(10)}${p.map((x) => String(x).padStart(6)).join('')}   ${name}`);
+console.log(`עברית: ${heAll.length} שאלות קבועות`);
 console.log(`אנגלית: ${en.n} שאלות קבועות · ${EN_TOPIC.subs.map(([s]) => `${s} ${EN_POOL[s].length}`).join(', ')}`);
 console.log(`\nנבדקו ${total} שאלות, מתוכן ${solved} נפתרו מחדש בפותר עצמאי. בעיות: ${problems}`);
 for (const [k, v] of Object.entries(fail).sort((a, b) => b[1].n - a[1].n)) console.log(`✗ ${k} — ${v.n}\n   ${J({ p: v.ex.prompt, w: v.ex.word, s: v.ex.seq, m: v.ex.matrix, o: v.ex.options || v.ex, a: v.ex.answer }).slice(0, 420)}`);

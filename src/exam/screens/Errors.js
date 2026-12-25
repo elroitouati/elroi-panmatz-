@@ -47,7 +47,7 @@ export default function Errors({ navigation }) {
                     onPress={() => navigation.navigate('Review', { items: list.map((x) => ({ ...x })), at: i })}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={t.strong} numberOfLines={1}>{q.word || q.pair || q.prompt.split('\n')[0]}</Text>
+                      <Text style={t.strong} numberOfLines={1}>{q.word || q.pair || q.question || q.sentence || q.prompt.split('\n')[0]}</Text>
                       <Text style={t.sub} numberOfLines={1}>{fmtDay(e.at)}{r ? ` · ${r.label}` : ''}{okDaysOf(e).length ? ' · נכון ביום אחד, חסר עוד יום' : ''}</Text>
                     </View>
                     <Ionicons name="chevron-back" size={20} color={c.steel} />

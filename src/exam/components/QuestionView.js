@@ -7,6 +7,7 @@ import Press from '../../components/Press';
 import { useX, font, Kbd } from '../ui';
 import { TOPIC } from '../topics';
 import { Matrix, FigureCell, Sequence, ChartView, TechDiagram } from './Visuals';
+import { SpatialFigure, SpeedTable, PairRow, Poly } from './Spatial';
 import { haptic } from '../../design/haptics';
 import { ltr, isoNums, rtl } from '../../design/rtl';
 import { expandFor } from '../data/expand';
@@ -53,6 +54,26 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
         return <ChartView chart={q.chart} width={Math.min(colW - 24, 340)} />;
       case 'tech':
         return <TechDiagram d={q.diagram} width={Math.min(colW - 24, 340)} />;
+      case 'spatial':
+        return <SpatialFigure d={q.diagram} width={Math.min(colW, 360)} />;
+      case 'speed':
+        return q.table ? <SpeedTable q={q} width={colW} /> : null;
+      case 'heline':
+        return (
+          <View style={{ ...c.card, paddingVertical: 20, paddingHorizontal: 18 }}>
+            <Text style={[t.lead, { fontFamily: font.m, fontSize: 20, lineHeight: 31, color: c.ink }]}>{isoNums(q.sentence.replace(/____/g, '_______'))}</Text>
+          </View>
+        );
+      case 'heread':
+        return (
+          <View style={{ gap: 14 }}>
+            <View style={{ ...c.card, paddingVertical: 18, paddingHorizontal: 18 }}>
+              {q.passage.t ? <Text style={[t.strong, { fontSize: 18, marginBottom: 6 }]}>{q.passage.t}</Text> : null}
+              <Text style={[t.body, { fontSize: 17, lineHeight: 28, color: c.ink }]}>{isoNums(q.passage.p)}</Text>
+            </View>
+            <Text style={[t.lead, { fontFamily: font.b, fontSize: 19, lineHeight: 28 }]}>{q.question}</Text>
+          </View>
+        );
       // אנגלית: הטקסט משמאל לימין
       case 'en':
         return (
@@ -85,7 +106,8 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
     }
   })();
 
-  const longText = q.kind === 'text' || q.kind === 'chart' || q.kind === 'tech';
+  const poly = q.options[0]?.t === 'poly', pairs = q.options[0]?.a != null; // תשובות שהן ציור / זוג להשוואה
+  const longText = q.long || q.kind === 'text' || q.diagram?.t === 'die' || q.kind === 'chart' || q.kind === 'tech';
   const stateOf = (i) => {
     if (!reveal) return chosen === i ? 'sel' : 'idle';
     if (i === q.answer) return 'ok';
@@ -111,7 +133,7 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
 
   const answers = (
     <View style={wide ? { flex: 1, paddingTop: 36 } : null}>
-      {q.kind === 'figures' ? (
+      {q.kind === 'figures' || poly ? (
         <View style={{ flexDirection: 'row', gap: 10, flexWrap: duo ? 'wrap' : 'nowrap' }}>
           {q.options.map((o, i) => {
             const L = look(stateOf(i));
@@ -120,7 +142,7 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
                 style={{ borderRadius: 16, alignItems: 'center', paddingTop: 9.5, paddingBottom: 7.5 }}>
                 <Tint bg={L.bg} border={L.border} fade={reveal} />
                 {/* עטוף ב-View: בדפדפן SVG בלי מיקום נצבע מתחת לרקע (Tint) ונעלם */}
-                <View><FigureCell cell={o} size={duo ? 136 : wide ? 70 : 62} /></View>
+                <View>{poly ? <Poly cells={o.c} size={wide ? 78 : 68} /> : <FigureCell cell={o} size={duo ? 136 : wide ? 70 : 62} />}</View>
                 <Text style={{ fontFamily: font.b, fontSize: 16, color: c.slate, marginTop: 2 }}>{LETTERS[i]}</Text>
                 <View style={{ marginTop: 4 }}><Kbd k={i + 1} /></View>
               </Press>
@@ -133,13 +155,13 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
             const st = stateOf(i);
             const L = look(st);
             return (
-              <Press key={i} onPress={() => choose(i)} accessibilityLabel={`תשובה ${LETTERS[i]}: ${o}`} accessibilityState={{ selected: chosen === i }}
+              <Press key={i} onPress={() => choose(i)} accessibilityLabel={`תשובה ${LETTERS[i]}: ${pairs ? `${o.a}, ${o.b}` : o}`} accessibilityState={{ selected: chosen === i }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 11.5, paddingHorizontal: 17.5, borderRadius: 16 }}>
                 <Tint bg={L.bg} border={L.border} fade={reveal} />
                 <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: L.kbg, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontFamily: font.b, fontSize: 16, color: L.kfg }}>{LETTERS[i]}</Text>
                 </View>
-                <Text style={[t.body, { flex: 1, fontFamily: font.m, fontSize: 19, lineHeight: 26, fontVariant: ['tabular-nums'] }, (q.kind === 'en' || q.kind === 'enread') && EN_TEXT]}>{q.kind === 'series' ? ltr(String(o)) : String(o)}</Text>
+                {pairs ? <PairRow a={o.a} b={o.b} ltr={q.ltr} size={width < 380 ? 16 : 18} /> : <Text style={[t.body, { flex: 1, fontFamily: font.m, fontSize: 19, lineHeight: 26, fontVariant: ['tabular-nums'] }, (q.kind === 'en' || q.kind === 'enread') && EN_TEXT]}>{q.kind === 'series' || q.optLtr ? ltr(String(o)) : String(o)}</Text>}
                 {st === 'ok' ? <Pop><Ionicons name="checkmark-circle" size={24} color={c.ok} /></Pop> : st === 'bad' ? <Pop><Ionicons name="close-circle" size={24} color={c.bad} /></Pop> : <Kbd k={i + 1} />}
               </Press>
             );

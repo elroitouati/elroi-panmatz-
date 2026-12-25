@@ -7,7 +7,7 @@ import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
 import { useX, Bar, Tile, SectionTitle, ON_FLOW, font, LevelSteps } from '../ui';
 import { useExam } from '../ExamContext';
-import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES, LEVEL_MAX } from '../engine/brain';
+import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES, LEVEL_MAX, extraReadiness } from '../engine/brain';
 import { dir } from '../../design/rtl';
 import PaceChart from '../components/PaceChart';
 import { enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
@@ -108,6 +108,10 @@ export default function ExamProgress({ navigation }) {
       </Reveal>
 
       <Reveal index={3}>
+        <ExtraCard state={state} navigation={navigation} />
+      </Reveal>
+
+      <Reveal index={3}>
         <EnglishCard state={state} navigation={navigation} />
       </Reveal>
 
@@ -136,6 +140,30 @@ export default function ExamProgress({ navigation }) {
         ) : null}
       </Reveal>
     </Page>
+  );
+}
+
+// ארבעת הנושאים הנוספים — שורה לכל נושא, עם מוכנות נפרדת
+function ExtraCard({ state, navigation }) {
+  const { c, t } = useX();
+  const x = extraReadiness(state);
+  return (
+    <View>
+      <SectionTitle>{x.n ? `נושאים נוספים · מוכנות ${Math.round(x.value * 100)}%` : 'נושאים נוספים'}</SectionTitle>
+      <View style={{ ...c.card, paddingVertical: 4 }}>
+        {x.topics.map((tp, i) => (
+          <Press key={tp.id} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }} onPress={() => navigation.navigate('TopicHub', { topic: tp.id })} accessibilityLabel={tp.name}
+            style={{ paddingVertical: 13, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+              <Text style={[t.strong, { flex: 1, fontSize: 17 }]}>{tp.name}</Text>
+              <Text style={[t.sub, { fontFamily: font.b, color: tp.n ? c.deep : c.steel }]}>{tp.n ? `${Math.round(tp.strength * 100)}%` : 'עוד לא תורגל'}</Text>
+            </View>
+            <Bar value={tp.n ? tp.strength : 0} color={tp.strength >= 0.85 ? c.ok : c.deep} />
+            {tp.n ? <Text style={[t.sub, { fontSize: 14, marginTop: 6 }]}>{`${LEVEL_NAMES[tp.level.level]} · ${tp.n} שאלות · ${Math.round(tp.acc * 100)}% נכון לאחרונה`}</Text> : null}
+          </Press>
+        ))}
+      </View>
+    </View>
   );
 }
 

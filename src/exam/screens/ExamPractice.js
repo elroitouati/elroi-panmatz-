@@ -7,9 +7,9 @@ import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
 import { useX, Btn, Tile, MiniRing, LevelSteps, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
-import { ALL_TOPICS as TOPICS } from '../topics';
+import { ALL_TOPICS as TOPICS, simSections, simSize } from '../topics';
 import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
-import { statsFor, strengthOf, levelFor, LEVEL_MAX, LEVEL_NAMES, nextSimDate, fmtDay, openErrors } from '../engine/brain';
+import { statsFor, strengthOf, levelFor, LEVEL_NAMES, nextSimDate, fmtDay, openErrors, maxLevelOf, weeklySize, weeklyMinutes } from '../engine/brain';
 import { dir } from '../../design/rtl';
 import PrepSheet, { PREP, prepCount } from '../components/ExamPrep';
 
@@ -30,9 +30,9 @@ export default function ExamPractice({ navigation }) {
     <Page title="תרגול">
       <Reveal index={0}>
         <Flow variant="exam" style={{ padding: 22 }}>
-          <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>{sim ? `הבאה בתוכנית: ${fmtDay(sim)}` : '3 שעות · 8 פרקים'}</Text>
+          <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>{sim ? `הבאה בתוכנית: ${fmtDay(sim)}` : `3 שעות · ${simSections(today).length} פרקים`}</Text>
           <Text style={{ fontFamily: font.h, fontSize: 28, lineHeight: 34, color: ON_FLOW.ink, marginTop: 4, textAlign: dir.start }}>סימולציה מלאה</Text>
-          <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 6, textAlign: dir.start }}>180 שאלות, זמן נפרד לכל פרק, בלי מחשבון ובלי משוב עד הסוף. כמו ביום המבחן.</Text>
+          <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 6, textAlign: dir.start }}>{simSize(today)} שאלות, זמן נפרד לכל פרק, בלי מחשבון ובלי משוב עד הסוף. כמו ביום המבחן.</Text>
           <Btn variant="flow" label={state.activeSim ? 'להמשיך את הסימולציה' : 'התחל סימולציה'} icon="stopwatch-outline"
             onPress={() => navigation.navigate('Sim', { resume: !!state.activeSim })} style={{ marginTop: 20 }} />
         </Flow>
@@ -40,7 +40,7 @@ export default function ExamPractice({ navigation }) {
 
       <Reveal index={1}>
         <View style={{ gap: 10, marginTop: 12 }}>
-          <Tile icon="clipboard-outline" title="בדיקה שבועית" sub="32 שאלות · 30 דקות בזמן אמת" onPress={() => navigation.navigate('Quiz', { mode: 'weekly' })} />
+          <Tile icon="clipboard-outline" title="בדיקה שבועית" sub={`${weeklySize(today)} שאלות · ${weeklyMinutes(today)} דקות בזמן אמת`} onPress={() => navigation.navigate('Quiz', { mode: 'weekly' })} />
           <Tile icon="bookmark-outline" title="מחברת הטעויות" sub={errs ? 'שאלות חדשות מאותו סוג, עד תשובה נכונה בשני ימים' : 'ריקה כרגע'} big={errs || null} onPress={() => navigation.navigate('Errors')} />
           <Tile icon="videocam-outline" title="הכנה ליום המבחן" sub={`Zoom, מחשב, 2 דפי טיוטה · ${prepCount(state.settings)} מתוך ${PREP.length} מוכנים`} onPress={() => setPrepOpen(true)} />
         </View>
@@ -64,7 +64,7 @@ export default function ExamPractice({ navigation }) {
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={[t.strong, { fontSize: 16, lineHeight: 21 }]} numberOfLines={2}>{tp.name}</Text>
-                  <LevelSteps stack level={lv} max={en ? EN_MAX_LEVEL : LEVEL_MAX} label={en ? EN_LEVEL_NAMES[lv] : LEVEL_NAMES[lv]} />
+                  <LevelSteps stack level={lv} max={en ? EN_MAX_LEVEL : maxLevelOf(tp.id)} label={en ? EN_LEVEL_NAMES[lv] : LEVEL_NAMES[lv]} />
                 </View>
               </Press>
             );

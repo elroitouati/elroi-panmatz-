@@ -23,7 +23,7 @@ import { levelFor, LEVEL_NAMES } from '../engine/brain';
 //  להסבר ולבחירת "למה טעיתי". סקירת טעויות היא החלק שבו הכי לומדים.
 // ============================================================================
 
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול נושא', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק' };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול נושא', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', extra: 'נושאים נוספים', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק' };
 
 export default function Results({ navigation, route }) {
   const { c, t } = useX();
@@ -60,7 +60,7 @@ export default function Results({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <Finale visible={finale} onClose={() => setFinale(false)} {...ANIM.sim(c, chapters)} title="הסימולציה הושלמה"
-        body={`עברת את כל ${chapters >= 9 ? 'תשעת' : 'שמונת'} הפרקים, כמו ביום המבחן`} button="לתוצאות"
+        body={`עברת את כל ${chapters >= 13 ? 'שלושה־עשר' : chapters >= 9 ? 'תשעת' : 'שמונת'} הפרקים, כמו ביום המבחן`} button="לתוצאות"
         stats={[{ value: String(answered.length), label: 'תשובות' }, { value: `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`, label: 'שעות' }, { value: `${chapters}/${chapters}`, label: 'פרקים' }]} />
       <FocusBar onClose={() => navigation.goBack()} title={TITLES[s.mode]} closeIcon="close" />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 110 }} showsVerticalScrollIndicator={false}>

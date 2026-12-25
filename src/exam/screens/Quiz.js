@@ -8,7 +8,7 @@ import { useX, Btn, Pill, Bar, font, useContentWidth, useKeys, WEB } from '../ui
 import { useExam } from '../ExamContext';
 import { lessonFor } from '../data/lessons';
 import { makeQuestion, freshItem, historyOf } from '../gen';
-import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors, buildBoost } from '../engine/brain';
+import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors, buildBoost, buildExtra } from '../engine/brain';
 import { buildEnDiagnostic, buildEnDaily } from '../engine/english';
 import { TOPIC } from '../topics';
 import { haptic } from '../../design/haptics';
@@ -22,8 +22,8 @@ import { ltr } from '../../design/rtl';
 //  מעבר בין שאלות — מיידי, בלי אנימציה (פעולה של מאות פעמים ביום).
 // ============================================================================
 
-const FEEDBACK = { boost: true, daily: true, topic: true, errors: true, english: true };
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק' };
+const FEEDBACK = { boost: true, daily: true, topic: true, errors: true, english: true, extra: true };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים' };
 const LIMIT_MIN = { weekly: 30 };
 
 export function fmtClock(ms) {
@@ -50,6 +50,7 @@ export default function Quiz({ navigation, route }) {
     else if (mode === 'errors') list = buildErrors(s, count || 10, ex.today);
     else if (mode === 'boost') list = buildBoost(s, forDay || ex.today);
     else if (mode === 'endiag') list = buildEnDiagnostic();
+    else if (mode === 'extra') list = buildExtra(s, forDay || ex.today);
     else if (mode === 'english') list = buildEnDaily(s, forDay || ex.today);
     else list = [];
     // שאלות שכבר הופיעו לא חוזרות (חוץ מהאבחון, שהוא תמיד אותו אבחון)
@@ -62,8 +63,8 @@ export default function Quiz({ navigation, route }) {
   }, []);
 
   const feedback = !!FEEDBACK[mode];
-  // בבדיקה השבועית עם בלוק אנגלית: עוד 6 דקות
-  const limit = LIMIT_MIN[mode] ? (LIMIT_MIN[mode] + (items.some((x) => x.topic === 'english') ? 6 : 0)) * 60000 : null;
+  // בבדיקה השבועית: עוד 6 דקות לאנגלית, ועוד 6 לנושאים הנוספים
+  const limit = LIMIT_MIN[mode] ? (LIMIT_MIN[mode] + (items.some((x) => x.topic === 'english') ? 6 : 0) + (items.some((x) => x.topic === 'hebrew') ? 6 : 0)) * 60000 : null;
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState(() => items.map(() => ({ chosen: null, first: null, changes: 0, ms: 0 })));
   const [checked, setChecked] = useState(false);

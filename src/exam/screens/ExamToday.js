@@ -16,6 +16,7 @@ import { startTask, TASK_ICON } from '../actions';
 import { dayDiff, weekdayOf, addDays } from '../engine/time';
 import { wordStats } from '../engine/srs';
 import { WORDS } from '../data/words';
+import { simSections, simSize } from '../topics';
 import { fmtDay, startOf, examCountdown, makeupDays, debtInfo, openOldPacks } from '../engine/brain';
 import ExamSheet from '../components/ExamSheet';
 import Finale from '../components/Finale';
@@ -64,7 +65,7 @@ export default function ExamToday({ navigation }) {
   const heroNote = excused && !off && !notStarted && !allDone ? 'יום מוצדק — לא נחשב פספוס. מה שלא תספיק היום יתפזר על הימים הבאים.' : null;
   const heroText = notStarted ? 'התוכנית היומית מתחילה אז, באבחון פתיחה קצר. עד אז אפשר להציץ בשיעורים ולתרגל חופשי — זה לא חובה.' : off ? 'מנוחה היא חלק מהתוכנית. מחר ממשיכים.'
     : allDone ? 'כל המשימות הושלמו. המערכת כבר עדכנה את התוכנית למחר.'
-    : plan.sim ? '180 שאלות בשמונה פרקים מתוזמנים — בדיוק כמו ביום המבחן.'
+    : plan.sim ? `${simSize(today)} שאלות ב־${simSections(today).length} פרקים מתוזמנים, כמו ביום המבחן.`
     : plan.weekly ? `${plan.tasks.find((x) => x.mode === 'weekly')?.minutes || 30} דקות בזמן אמת, מכל הנושאים. התוצאה קובעת את השבוע הבא.`
     : !state.diagnosticDone ? '3 שאלות מכל נושא, כדי שהמערכת תדע מאיפה להתחיל.'
     : next ? `עכשיו: ${next.title}` : '';
@@ -266,7 +267,7 @@ export default function ExamToday({ navigation }) {
   );
 }
 
-const TASK_NAME = (k) => ({ weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', practice: 'תרגול מעורב', words: 'כרטיסיות מילים', errors: 'חזרה על טעויות', boost: 'חיזוק', english: 'אנגלית' }[k]
+const TASK_NAME = (k) => ({ weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', practice: 'תרגול מעורב', words: 'כרטיסיות מילים', errors: 'חזרה על טעויות', boost: 'חיזוק', english: 'אנגלית', extra: 'נושאים נוספים' }[k]
   || (String(k).startsWith('lesson-') ? 'לימוד' : 'משימה'));
 
 function Meta({ big, label }) {

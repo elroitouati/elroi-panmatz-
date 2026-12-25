@@ -20,6 +20,10 @@ import { technicalQuestion as technical1 } from './v1/technical';
 import { vocabQuestion, vocabTwin } from './vocab';
 import { analogiesQuestion } from './analogies';
 import { englishQuestion, EN_POOL } from './english';
+import { hebrewQuestion, HE_POOL } from './extra/hebrew';
+import { speedQuestion } from './extra/speed';
+import { spatialQuestion } from './extra/spatial';
+import { instrQuestion } from './extra/instr';
 import { series5 } from './g5/series';
 import { figures5 } from './g5/figures';
 import { arithmetic5 } from './g5/arithmetic';
@@ -102,6 +106,11 @@ GEN[4] = {
   charts: (s, sub, ref, lv) => (lv === 1 ? charts1(s, sub) : chartsQuestion(s, sub)),
   // אנגלית: פריטים מהבנק (רמות 1–4)
   english: (s, sub, ref, lv) => englishQuestion(s, sub, ref, lv),
+  // ארבעת הנושאים החדשים (רמות 1–3). עברית מהבנק, והשאר ממחוללים
+  hebrew: (s, sub, ref, lv) => hebrewQuestion(s, sub, ref, lv),
+  speed: (s, sub, ref, lv) => speedQuestion(s, sub, lv),
+  spatial: (s, sub, ref, lv) => spatialQuestion(s, sub, lv),
+  instr: (s, sub, ref, lv) => instrQuestion(s, sub, lv),
 };
 
 // מהדורה 5 — מחוללים מורחבים. לא "גרסה 5" אלא סימון ב־ref (‎'g5'‎) בתוך גרסה 4: כך כל שאלה ישנה נבנית
@@ -158,7 +167,7 @@ export function readableChart(chart) {
 //  היסטוריה: אילו שאלות כבר הופיעו — כדי לא להציג שוב את אותה שאלה.
 //  שאלה ממאגר (מילה, אנלוגיה, עיקרון) מזוהה לפי ref; שאלה ממחולל — לפי התוכן שלה.
 // ---------------------------------------------------------------------------
-export const signature = (q) => JSON.stringify([q.prompt, q.word, q.pair, q.seq, q.matrix, q.chart, q.diagram, q.whole ? [...q.options].sort() : q.options[q.answer]]);
+export const signature = (q) => JSON.stringify([q.prompt, q.word, q.pair, q.seq, q.matrix, q.chart, q.diagram, ...(q.table ? [q.table] : []), q.whole ? [...q.options].sort() : q.options[q.answer]]);
 const isBankRef = (ref) => !!ref && !EDITIONS[ref];
 export function historyOf(attempts = []) {
   const refs = new Map(), sigs = new Map();
@@ -182,6 +191,7 @@ export function historyOf(attempts = []) {
   };
 }
 
+const NO_EDITION = new Set(['speed', 'spatial', 'instr']); // מחולל אחד, בלי מהדורות
 const SUB_OF_TIER = { tierA: 'A', tierB: 'B', phrases: 'P', tierC: 'C' };
 const nextSeed = (s) => (s + 0x9e3779b1) >>> 0;
 // פריט מהמאגר: קודם מה שעוד לא הופיע (הכי קרוב לרמה), ואחר כך מה שהופיע הכי מזמן
@@ -211,6 +221,13 @@ export function freshItem(it, hist = null) {
     const ref = pickBank(r, 'english', pool.map((x) => x.ref), h, (id) => Math.abs(lvOf[id] - lv) + (long.has(id) ? 1.5 : 0));
     return seen({ ...it, sub, ref, lv: lvOf[ref] });
   }
+  if (it.topic === 'hebrew') {
+    if (it.ref) return seen(it);
+    // שאלה בודדת: קודם מה שלא דורש לקרוא קטע ארוך. הקטעים הארוכים נשמרים לתרגול היומי
+    const pool = HE_POOL[sub], by = Object.fromEntries(pool.map((x) => [x.ref, x]));
+    const ref = pickBank(r, 'hebrew', pool.map((x) => x.ref), h, (id) => Math.abs(by[id].lv - lv) + (by[id].pid ? 1.5 : 0));
+    return seen({ ...it, sub, ref, lv: by[ref].lv });
+  }
   if (it.topic === 'vocab') {
     const hard = (ref) => (lv >= 2 ? `${vocabId(ref)}~` : vocabId(ref));
     // מסיחים שמשמעותם כמו התשובה — מדלגים לזרע הבא
@@ -238,7 +255,7 @@ export function freshItem(it, hist = null) {
     if (ids.length && r.chance(0.3)) return seen({ ...it, sub, ref: r.pick(ids) });
   }
   // שאלה ממחולל: מדלגים לזרע הבא עד שמקבלים שאלה שעוד לא הופיעה (ותרשים קריא)
-  const ref = lv > 3 ? G7 : (it.topic === 'charts' && lv < 3) || (it.topic === 'logic' && sub !== 'must' && !(sub === 'match' && lv === 2)) ? undefined : G6;
+  const ref = NO_EDITION.has(it.topic) ? undefined : lv > 3 ? G7 : (it.topic === 'charts' && lv < 3) || (it.topic === 'logic' && sub !== 'must' && !(sub === 'match' && lv === 2)) ? undefined : G6;
   // בהיגיון ברמות 4–5 יש כמעט אינסוף שאלות, ובנייה מחדש של כל ההיסטוריה איטית — לא צריך להשוות
   const known = hist && !(it.topic === 'logic' && lv > 3) ? hist.sigs(it.topic, sub) : null;
   let seed = it.seed >>> 0, q, best = null;
@@ -273,7 +290,7 @@ export function makeQuestion(it) {
     : v >= 4 && topic === 'vocab' && /~$/.test(ref || '') ? (lv > 3 ? vocab7(seed >>> 0, vocabId(ref), lv) : vocab6(seed >>> 0, ref, lv))
     : v >= 4 && topic === 'logic' && /^m\d+$/.test(ref || '') ? fixedMust(seed >>> 0, ref)
       : (en ? GEN[4] : GEN[v])[topic](seed >>> 0, sub, ref, lv);
-  q.ref = ref || (en ? q.ref : null) || q.wordId || q.itemId || null;
+  q.ref = ref || (en || topic === 'hebrew' ? q.ref : null) || q.wordId || q.itemId || null;
   q.v = v;
   // המזהה נבנה מהערכים שנבחרו בפועל — זהה בין יצירה ראשונה לשחזור
   q.lv = lv;

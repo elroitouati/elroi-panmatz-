@@ -29,7 +29,22 @@ export const EN_TOPIC = { id: 'english', name: 'אנגלית', short: 'אנגל�
     ['gConn', 'מילות קישור'], ['gRel', 'כינויי זיקה'], ['gModal', 'פעלים מודאליים'], ['gPass', 'סביל ותנאי שני'], ['gWord', 'בחירת מילה'],
     ['rMain', 'קריאה: רעיון מרכזי'], ['rDetail', 'קריאה: פרט'], ['rInfer', 'קריאה: הסקה'], ['rPurpose', 'קריאה: מטרה'],
     ['ctx', 'מילים בהקשר']] };
-export const ALL_TOPICS = [...TOPICS, EN_TOPIC];
+// ארבעה פרקים שמופיעים במבחני תיל ולא היו באפליקציה. נוספו אחרי מבחן הדוגמה של 25.12 (76).
+// כמו האנגלית: תרגול ומוכנות משלהם, ולכן המוכנות בשמונת הנושאים לא נפגעת מזה שהם חדשים. שלוש רמות.
+export const X_TOPICS = [
+  { id: 'hebrew', name: 'הבנת הנקרא בעברית', short: 'עברית', icon: 'reader', weight: 0, maxLv: 3,
+    subs: [['hDetail', 'פרט בקטע'], ['hInfer', 'מסקנה מהקטע'], ['hMain', 'רעיון מרכזי'], ['hSame', 'ניסוח מחדש'], ['hFill', 'השלמת משפט']] },
+  { id: 'speed', name: 'זריזות ודיוק', short: 'זריזות', icon: 'flash', weight: 0, maxLv: 3,
+    subs: [['pair', 'השוואת שורות'], ['same', 'כמה שורות זהות'], ['code', 'קידוד'], ['find', 'ספירת סימן']] },
+  { id: 'spatial', name: 'תפיסה מרחבית', short: 'מרחבית', icon: 'cube', weight: 0, maxLv: 3,
+    subs: [['cubes', 'ספירת קוביות'], ['net', 'פריסת קובייה'], ['turn', 'סיבוב ותמונת ראי'], ['die', 'גלגול קובייה']] },
+  { id: 'instr', name: 'הבנת הוראות', short: 'הוראות', icon: 'list', weight: 0, maxLv: 3,
+    subs: [['count', 'ספירה ותנאי'], ['sort', 'סידור לפי הוראה'], ['path', 'מסלול על לוח'], ['rules', 'כללים וחריגים']] },
+];
+export const X_FROM = '2026-12-26'; // מתי הם נכנסים לתוכנית, לבדיקה השבועית ולסימולציה
+// נושאים עם מוכנות נפרדת — לא נספרים במוכנות, בקצב ובביטחון של שמונת הנושאים
+export const SIDE = new Set([EN_TOPIC.id, ...X_TOPICS.map((t) => t.id)]);
+export const ALL_TOPICS = [...TOPICS, ...X_TOPICS, EN_TOPIC];
 export const TOPIC = Object.fromEntries(ALL_TOPICS.map((t) => [t.id, t]));
 export const TOTAL_WEIGHT = TOPICS.reduce((s, t) => s + t.weight, 0);
 
@@ -37,7 +52,7 @@ export const TOTAL_WEIGHT = TOPICS.reduce((s, t) => s + t.weight, 0);
 // אחרת הוספה של סוג חדש שעוד לא תורגל הייתה מורידה את המוכנות בלי סיבה.
 export const EXTRA_SUBS = new Set(['tierC']);
 // זמן יעד לשאלה (שניות) — לפי חלוקת הזמן בסימולציה
-export const TIME_BUDGET = { vocab: 24, analogies: 29, series: 43, arithmetic: 82, figures: 72, logic: 105, technical: 60, charts: 86, english: 25 };
+export const TIME_BUDGET = { vocab: 24, analogies: 29, series: 43, arithmetic: 82, figures: 72, logic: 105, technical: 60, charts: 86, english: 25, hebrew: 45, speed: 20, spatial: 40, instr: 45 };
 
 export function subName(topicId, subId) {
   const t = TOPIC[topicId];
@@ -56,3 +71,21 @@ export const SIM_SECTIONS = [
   { topic: 'technical', count: 22, minutes: 22 },
   { topic: 'charts', count: 16, minutes: 23 },
 ];
+// מ־X_FROM: 13 פרקים באותן 3 שעות — גם הנושאים החדשים והאנגלית. תיל לא מפרסמים את חלוקת השאלות והזמן, וזו הערכה.
+const SIM_SECTIONS_13 = [
+  { topic: 'vocab', count: 20, minutes: 8 },
+  { topic: 'analogies', count: 20, minutes: 10 },
+  { topic: 'series', count: 20, minutes: 15 },
+  { topic: 'arithmetic', count: 18, minutes: 25 },
+  { topic: 'figures', count: 20, minutes: 24 },
+  { topic: 'speed', count: 16, minutes: 5 },
+  { topic: 'logic', count: 16, minutes: 28 },
+  { topic: 'technical', count: 18, minutes: 18 },
+  { topic: 'charts', count: 12, minutes: 17 },
+  { topic: 'hebrew', count: 10, minutes: 10 },
+  { topic: 'spatial', count: 10, minutes: 8 },
+  { topic: 'instr', count: 8, minutes: 6 },
+  { topic: 'english', count: 8, minutes: 6 },
+];
+export const simSections = (day) => (day >= X_FROM ? SIM_SECTIONS_13 : SIM_SECTIONS);
+export const simSize = (day) => simSections(day).reduce((a, x) => a + x.count, 0);

@@ -9,7 +9,7 @@ import { useX, Btn, Tile, Bar, SectionTitle, MiniRing, LevelSteps, font } from '
 import { useExam } from '../ExamContext';
 import { TOPIC } from '../topics';
 import { LESSONS } from '../data/lessons';
-import { statsFor, strengthOf, levelFor, LEVEL_MAX, LEVEL_NAMES, LEVEL_RUN } from '../engine/brain';
+import { statsFor, strengthOf, levelFor, maxLevelOf, LEVEL_NAMES, LEVEL_RUN } from '../engine/brain';
 import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
 
 // ============================================================================
@@ -31,7 +31,7 @@ export default function TopicHub({ navigation, route }) {
   const lv = en ? null : levelFor(state.attempts, topic);
   const level = en ? enOverall(state) : lv.level;
   const step = en ? `ממוצע של כל הסוגים, חצי ממנו קריאה. ${LEVEL_RUN} נכונות ברצף בסוג מעלות בו רמה.`
-    : lv.level === LEVEL_MAX ? 'הרמה הכי גבוהה. 3 טעויות ברצף מורידות רמה אחת.' : `${LEVEL_RUN} נכונות ברצף ברמה הזו מעלות ל"${LEVEL_NAMES[lv.level + 1]}".`;
+    : lv.level === maxLevelOf(topic) ? 'הרמה הכי גבוהה. 3 טעויות ברצף מורידות רמה אחת.' : `${LEVEL_RUN} נכונות ברצף ברמה הזו מעלות ל"${LEVEL_NAMES[lv.level + 1]}".`;
   const keep = !en && lv.level > 1 ? (lv.level === 2 ? 'בתרגול משולבות גם שאלות ברמה 1, כדי לשמור על הבסיס.' : 'בתרגול משולבות גם שאלות ברמות 1–2, כדי לשמור על רמת המבחן.') : null;
 
   return (
@@ -50,7 +50,7 @@ export default function TopicHub({ navigation, route }) {
             </View>
           </View>
           <View style={{ ...c.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 14, gap: 6 }}>
-            <LevelSteps size="lg" level={level} max={en ? EN_MAX_LEVEL : LEVEL_MAX} label={`הרמה שלך: ${en ? EN_LEVEL_NAMES[level] : LEVEL_NAMES[level]}`} />
+            <LevelSteps size="lg" level={level} max={en ? EN_MAX_LEVEL : maxLevelOf(topic)} label={`הרמה שלך: ${en ? EN_LEVEL_NAMES[level] : LEVEL_NAMES[level]}`} />
             <Text style={t.sub}>{step}</Text>
             {keep ? <Text style={t.sub}>{keep}</Text> : null}
             {lv?.slow ? <Text style={[t.sub, { color: c.accentInk }]}>{`לאט מדי: ${Math.round(lv.avgMs / 1000)} שניות לתשובה נכונה, היעד ${Math.round(lv.budget / 1000)}.`}</Text> : null}
