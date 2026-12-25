@@ -7,7 +7,7 @@ const SUBS = ['add', 'mul', 'alt', 'fib', 'diff2', 'powers', 'mixed'];
 const fmt = (a, b) => `${a}, ${b}`;
 
 // כל תבנית מחזירה { full (הסדרה כולל שני האיברים החסרים), explain, near: [חלופות ל־x], nearY: [חלופות ל־y] }
-const T = {
+export const T = {
   add: [
     (r) => { // ‎+a, ‎−b, ‎+a, ‎−(b+1)…  (בסגנון תיל, אבל ארוכה יותר)
       const a = r.int(3, 7), b = r.int(1, 2), s0 = r.int(1, 20);
@@ -170,7 +170,11 @@ export function seriesQuestion(seed, sub, level = 3) {
   const s = sub && SUBS.includes(sub) ? sub : picked;
   const pool = level === 1 ? S1[s] : level === 2 ? L2[s].map((i) => T[s][i]) : T[s];
   const tmpl = r.pick(pool);
-  const b = tmpl(r);
+  return pairQuestion(r, s, seed, tmpl(r));
+}
+
+// בונה שאלה מסדרה מלאה: שני האיברים האחרונים מוסתרים, והמסיחים הם זוגות "כמעט נכונים"
+export function pairQuestion(r, s, seed, b) {
   const full = b.full;
   const n = full.length;
   const x = full[n - 2], y = full[n - 1];

@@ -88,7 +88,7 @@ export function technicalQuestion(seed, sub, fixedId) {
   else if (s === 'levers') q = levers(r);
   else if (s === 'pulleys') q = pulleys(r);
   else {
-    const random = r.pick(TECH_CONCEPTS);
+    const random = r.pick(TECH_CONCEPTS.slice(0, 30)); // בלי מזהה פריט: 30 הראשונים, כמו תמיד (שאלות ישנות)
     const c = (fixedId && TECH_CONCEPTS.find((x) => x.id === fixedId)) || random;
     q = { prompt: c.q, correct: c.correct, wrong: c.wrong, explain: c.explain, itemId: c.id };
   }

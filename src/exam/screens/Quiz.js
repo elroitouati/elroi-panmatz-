@@ -6,8 +6,9 @@ import QuestionView, { Explain } from '../components/QuestionView';
 import ExamSheet from '../components/ExamSheet';
 import { useX, Btn, Pill, Bar, font, useContentWidth, useKeys, WEB } from '../ui';
 import { useExam } from '../ExamContext';
-import { makeQuestion, freshItem } from '../gen';
-import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors } from '../engine/brain';
+import { lessonFor } from '../data/lessons';
+import { makeQuestion, freshItem, historyOf } from '../gen';
+import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors, buildBoost } from '../engine/brain';
 import { buildEnDiagnostic, buildEnDaily } from '../engine/english';
 import { TOPIC } from '../topics';
 import { haptic } from '../../design/haptics';
@@ -21,8 +22,8 @@ import { ltr } from '../../design/rtl';
 //  מעבר בין שאלות — מיידי, בלי אנימציה (פעולה של מאות פעמים ביום).
 // ============================================================================
 
-const FEEDBACK = { daily: true, topic: true, errors: true, english: true };
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית' };
+const FEEDBACK = { boost: true, daily: true, topic: true, errors: true, english: true };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק' };
 const LIMIT_MIN = { weekly: 30 };
 
 export function fmtClock(ms) {
@@ -46,12 +47,15 @@ export default function Quiz({ navigation, route }) {
     else if (mode === 'topic') list = buildTopic(s, topic, sub, count || 10, String(Date.now()));
     else if (mode === 'diagnostic') list = buildDiagnostic();
     else if (mode === 'weekly') list = buildWeekly(ex.today, s);
-    else if (mode === 'errors') list = buildErrors(s, count || 10);
+    else if (mode === 'errors') list = buildErrors(s, count || 10, ex.today);
+    else if (mode === 'boost') list = buildBoost(s, forDay || ex.today);
     else if (mode === 'endiag') list = buildEnDiagnostic();
     else if (mode === 'english') list = buildEnDaily(s, forDay || ex.today);
     else list = [];
+    // שאלות שכבר הופיעו לא חוזרות (חוץ מהאבחון, שהוא תמיד אותו אבחון)
+    const hist = mode === 'diagnostic' ? null : historyOf(s.attempts);
     return list.map((raw) => {
-      const it = freshItem(raw);
+      const it = freshItem(raw, hist);
       const q = makeQuestion(it);
       return { ...it, q, qid: q.id, sub: q.sub, ref: q.ref };
     });
@@ -108,7 +112,7 @@ export default function Quiz({ navigation, route }) {
     const x = ansArr[k];
     return {
       topic: it.topic, sub: it.sub, seed: it.seed, ref: it.ref, qid: it.qid, chosen: x.chosen,
-      ok: x.chosen === it.q.answer, ms: x.ms, changes: x.changes, firstOk: x.first == null ? null : x.first === it.q.answer,
+      ok: x.chosen === it.q.answer, ms: x.ms, changes: x.changes, firstOk: x.first == null ? null : x.first === it.q.answer, errOf: it.errOf,
     };
   });
 
@@ -167,7 +171,7 @@ export default function Quiz({ navigation, route }) {
         title={ltr(`${idx + 1} / ${items.length}`)}
         right={(
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            {feedback ? <Pill label="לימוד" icon="book-outline" onPress={() => navigation.navigate('Lesson', { topic: cur.topic, peek: true })} /> : null}
+            {feedback ? <Pill label="לימוד" icon="book-outline" onPress={() => navigation.navigate('Lesson', { topic: lessonFor(cur), peek: true })} /> : null}
             {/* שעון נסתר באנגלית (כמו במבחן): באבחון, ובבלוק האנגלית של הבדיקה השבועית */}
             {mode === 'endiag' || (mode === 'weekly' && cur.topic === 'english') ? null : (
               <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: warn ? c.deep : c.deepSoft }}>

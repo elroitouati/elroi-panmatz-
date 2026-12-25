@@ -25,6 +25,7 @@ import Quiz from './screens/Quiz';
 import Results from './screens/Results';
 import Review from './screens/Review';
 import Cards from './screens/Cards';
+import WordSort from './screens/WordSort';
 import Errors from './screens/Errors';
 import ExamSettings from './screens/ExamSettings';
 import Sim from './screens/Sim';
@@ -155,6 +156,7 @@ export default function ExamRoot() {
         <Stack.Screen name="Results" component={Results} options={focus} />
         <Stack.Screen name="Review" component={Review} options={focus} />
         <Stack.Screen name="Cards" component={Cards} options={{ ...focus, gestureEnabled: false }} />
+        <Stack.Screen name="WordSort" component={WordSort} options={focus} />
         <Stack.Screen name="Errors" component={Errors} options={focus} />
         <Stack.Screen name="ExamSettings" component={ExamSettings} options={focus} />
         <Stack.Screen name="Sim" component={Sim} options={{ ...focus, gestureEnabled: false }} />

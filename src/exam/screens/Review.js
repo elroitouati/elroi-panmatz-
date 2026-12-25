@@ -7,6 +7,7 @@ import { FocusBar } from '../components/Page';
 import QuestionView, { Explain } from '../components/QuestionView';
 import { useX, Btn, Pill, font, useContentWidth } from '../ui';
 import { useExam } from '../ExamContext';
+import { lessonFor } from '../data/lessons';
 import { makeQuestion } from '../gen';
 import { REASONS } from '../engine/brain';
 import { haptic } from '../../design/haptics';
@@ -28,14 +29,14 @@ export default function Review({ navigation, route }) {
   const it = list[k];
   if (!it) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
   const q = makeQuestion(it);
-  const qid = it.qid || q.id;
+  const qid = (it.errOf && state.errors[it.errOf] ? it.errOf : it.qid) || q.id;
   const reason = state.errors[qid]?.reason;
   const inNotebook = !!state.errors[qid];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <FocusBar onClose={() => navigation.goBack()} title={`טעות ${k + 1} מתוך ${list.length}`} closeIcon="arrow-forward"
-        right={<Pill label="לימוד" icon="book-outline" onPress={() => navigation.navigate('Lesson', { topic: q.topic, peek: true })} />} />
+        right={<Pill label="לימוד" icon="book-outline" onPress={() => navigation.navigate('Lesson', { topic: lessonFor(q), peek: true })} />} />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
         <QuestionView q={q} chosen={it.chosen} onChoose={() => {}} reveal width={width - 36} wide={width >= 720} />
         {it.chosen == null ? <Text style={[t.sub, { marginTop: 10 }]}>לא נענתה.</Text> : null}

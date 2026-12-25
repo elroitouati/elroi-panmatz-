@@ -8,7 +8,7 @@ const SUBS = ['fractions', 'percent', 'ratio', 'motion', 'work', 'average'];
 const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 const frac = (n, d) => { const g = gcd(n, d); return `${n / g}/${d / g}`; };
 
-const T = {
+export const T = {
   fractions: [
     (r) => { // שבר מהיתרה — כמה היה בהתחלה
       const [f1, f2] = r.pick([[[1, 3], [1, 4]], [[1, 4], [2, 3]], [[2, 5], [1, 3]], [[1, 2], [1, 3]], [[3, 8], [2, 5]], [[1, 6], [3, 5]]]);

@@ -6,13 +6,13 @@ import Press from '../../components/Press';
 import { FocusBar } from '../components/Page';
 import { useX, Btn, SectionTitle, font } from '../ui';
 import { useExam } from '../ExamContext';
-import { openErrors, REASONS, fmtDay } from '../engine/brain';
+import { openErrors, dueErrors, okDaysOf, REASONS, fmtDay } from '../engine/brain';
 import { ALL_TOPICS as TOPICS } from '../topics';
 import { makeQuestion } from '../gen';
 
 // ============================================================================
-//  מחברת הטעויות: כל שאלה שטעית בה, לפי נושא. שאלה יוצאת מהמחברת רק אחרי
-//  שתי תשובות נכונות ברצף (חזרה מרווחת על טעויות).
+//  מחברת הטעויות: כל שאלה שטעית בה, לפי נושא. בתרגול הטעויות מגיעה
+//  שאלה חדשה מאותו סוג, וטעות נסגרת אחרי תשובה נכונה בשני ימים שונים.
 // ============================================================================
 
 const REASON = Object.fromEntries(REASONS.map((r) => [r.id, r]));
@@ -20,7 +20,8 @@ const REASON = Object.fromEntries(REASONS.map((r) => [r.id, r]));
 export default function Errors({ navigation }) {
   const { c, t } = useX();
   const insets = useSafeAreaInsets();
-  const { state } = useExam();
+  const { state, today } = useExam();
+  const due = dueErrors(state, today).length;
   const errs = openErrors(state, { all: true });
   const groups = TOPICS.map((tp) => ({ tp, list: errs.filter((e) => e.topic === tp.id) })).filter((g) => g.list.length);
 
@@ -47,7 +48,7 @@ export default function Errors({ navigation }) {
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={t.strong} numberOfLines={1}>{q.word || q.pair || q.prompt.split('\n')[0]}</Text>
-                      <Text style={t.sub} numberOfLines={1}>{fmtDay(e.at)}{r ? ` · ${r.label}` : ''}{e.streak ? ' · נכון פעם אחת' : ''}</Text>
+                      <Text style={t.sub} numberOfLines={1}>{fmtDay(e.at)}{r ? ` · ${r.label}` : ''}{okDaysOf(e).length ? ' · נכון ביום אחד, חסר עוד יום' : ''}</Text>
                     </View>
                     <Ionicons name="chevron-back" size={20} color={c.steel} />
                   </Press>
@@ -59,7 +60,8 @@ export default function Errors({ navigation }) {
       </ScrollView>
       {errs.length ? (
         <View style={{ position: 'absolute', start: 0, end: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 10, paddingBottom: insets.bottom + 14, backgroundColor: c.paper, borderTopWidth: 1, borderColor: c.mist }}>
-          <Btn label={`תרגול הטעויות · ${Math.min(10, errs.length)} שאלות`} icon="refresh" onPress={() => navigation.navigate('Quiz', { mode: 'errors', count: 10 })} />
+          <Btn label={due ? `תרגול הטעויות · ${Math.min(10, due)} שאלות חדשות` : 'סיימת להיום, ממשיכים מחר'} icon={due ? 'refresh' : 'checkmark'} disabled={!due}
+            onPress={() => navigation.navigate('Quiz', { mode: 'errors', count: 10 })} />
         </View>
       ) : null}
     </View>

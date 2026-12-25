@@ -3,7 +3,8 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { keyOf, addDays } from './engine/time';
 import { review as srsReview, isDue } from './engine/srs';
-import { planForDay, readiness, trimAttempts, wordDeck, startOf, isOffDay, isExcusedDay, applyPostpone, postponeTaskKey, postponeFrom } from './engine/brain';
+import { planForDay, readiness, trimAttempts, wordDeck, startOf, isOffDay, isExcusedDay, applyPostpone, postponeTaskKey, postponeFrom, errorAfter, withSort, closeOldPacks } from './engine/brain';
+import { sortedCard } from './engine/words';
 import { scheduleStudyReminders, scheduleEvening } from './notify';
 import { mergeExam } from './engine/merge';
 import { attachExamSync, notifyExamChanged } from './examSync';
@@ -192,7 +193,11 @@ export function ExamProvider({ children }) {
   // ---------------------------------------------------------------------------
   const markTask = useCallback((taskId, day = keyOf()) => {
     if (!taskId) return;
-    setState((s) => refreshToday({ ...s, daily: { ...s.daily, [day]: { ...(s.daily[day] || {}), done: { ...(s.daily[day]?.done || {}), [taskId]: true } } } }, day));
+    setState((s) => {
+      const next = { ...s, daily: { ...s.daily, [day]: { ...(s.daily[day] || {}), done: { ...(s.daily[day]?.done || {}), [taskId]: true } } } };
+      // סיום חבילת הכרטיסיות של היום סוגר גם את הכרטיסיות של הימים הקודמים (אותן מילים בדיוק)
+      return refreshToday(day === keyOf() ? closeOldPacks(next, taskId, day) : next, day);
+    });
   }, []);
 
   // השלמת יום קודם: שומרים את התוכנית של אותו יום (אם עוד לא נשמרה), כדי שהסימון ייספר עליו
@@ -219,7 +224,7 @@ export function ExamProvider({ children }) {
     setExamApi({
       getState: () => stateRef.current,
       planFor: (day) => (stateRef.current ? planForDay(stateRef.current, day, { noCatch: day !== keyOf() }) : null),
-      adjust: (day, plan) => (stateRef.current ? applyPostpone(stateRef.current, day, plan) : plan),
+      adjust: (day, plan) => (stateRef.current ? withSort(stateRef.current, day, applyPostpone(stateRef.current, day, plan), keyOf()) : plan),
       setTaskDone,
     });
     return () => setExamApi(null);
@@ -243,19 +248,21 @@ export function ExamProvider({ children }) {
       const errorsGone = { ...(s.errorsGone || {}) };
       for (const it of items) {
         if (it.chosen == null) continue;
-        const qid = it.qid;
-        if (!it.ok) {
-          errors[qid] = { topic: it.topic, sub: it.sub, seed: it.seed, ref: it.ref || null, chosen: it.chosen, at: day, reason: errors[qid]?.reason || null, streak: 0, ts: now };
+        // שאלה חדשה שבאה במקום טעות (errOf) מעדכנת את הטעות המקורית, ולא פותחת טעות נוספת
+        const paid = it.errOf && errors[it.errOf];
+        const qid = paid ? it.errOf : it.qid;
+        if (!it.ok && !paid) {
+          errors[qid] = { topic: it.topic, sub: it.sub, seed: it.seed, ref: it.ref || null, chosen: it.chosen, at: day, reason: errors[qid]?.reason || null, okDays: [], streak: 0, ts: now };
         } else if (errors[qid]) {
-          const streak = (errors[qid].streak || 0) + 1;
-          if (streak >= 2) { delete errors[qid]; errorsGone[qid] = now; } else errors[qid] = { ...errors[qid], streak, at: day, ts: now };
+          const e = errorAfter(errors[qid], !!it.ok, day, now);
+          if (e) errors[qid] = e; else { delete errors[qid]; errorsGone[qid] = now; }
         }
       }
       const answered = items.filter((it) => it.chosen != null);
       const session = {
         id, mode, d: day, t: now, topic: topic || null, durationMs: Math.round(durationMs || 0), complete,
         n: items.length, answered: answered.length, correct: answered.filter((x) => x.ok).length,
-        items: items.map((it) => ({ topic: it.topic, sub: it.sub, seed: it.seed, ref: it.ref || null, qid: it.qid, chosen: it.chosen ?? null, ok: !!it.ok, ms: Math.round(it.ms || 0) })),
+        items: items.map((it) => ({ topic: it.topic, sub: it.sub, seed: it.seed, ref: it.ref || null, qid: it.qid, chosen: it.chosen ?? null, ok: !!it.ok, ms: Math.round(it.ms || 0), ...(it.errOf ? { errOf: it.errOf } : {}) })),
         sections: sections || null,
         readiness: readiness(attempts),
       };
@@ -287,6 +294,13 @@ export function ExamProvider({ children }) {
       // כרטיסיות אנגלית (e:) לא נספרות במכסת המילים החדשות בעברית
       return { ...s, cards: { ...s.cards, [wordId]: next }, newToday: { d: day, n: nt + (fresh && !String(wordId).startsWith('e:') ? 1 : 0) } };
     });
+  }, []);
+
+  // סבב המיון: ידע ← קופסה 3 וחזרת אישור אחת; לא ידע ← קופסה 1, ונכנס ללימוד. רק מילה בלי כרטיס —
+  // המיון לא נוגע בהתקדמות קיימת.
+  const sortWord = useCallback((wordId, knew) => {
+    const day = keyOf();
+    setState((s) => (s.cards[wordId] ? s : { ...s, cards: { ...s.cards, [wordId]: sortedCard(s, wordId, knew, day) } }));
   }, []);
 
   const undoWord = useCallback((wordId, prevCard, wasNew) => {
@@ -345,7 +359,7 @@ export function ExamProvider({ children }) {
   const resetExam = useCallback(() => setState(defaultExamState(keyOf(), Date.now())), []);
 
   const value = useMemo(() => ({
-    state, today, markTask, ensureDayPlan, recordSession, reviewWord, undoWord, setLesson, setErrorReason, updateSettings, setOffToday, setExcused, saveSim, resetExam, postponeTask, cancelPostpone,
+    state, today, markTask, ensureDayPlan, recordSession, reviewWord, sortWord, undoWord, setLesson, setErrorReason, updateSettings, setOffToday, setExcused, saveSim, resetExam, postponeTask, cancelPostpone,
   }), [state, today]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -381,8 +395,9 @@ export function useToday() {
   if (!ex?.state) return null;
   const { state, today } = ex;
   const saved = today >= startOf(state) ? state.daily?.[today] : null;
-  const plan = applyPostpone(state, today, saved?.plan || planForDay(state, today));
-  const done = saved?.done || {};
+  const plan = withSort(state, today, applyPostpone(state, today, saved?.plan || planForDay(state, today)), today);
+  const sorted = plan.tasks.find((t) => t.id === 'wsort')?.finished;
+  const done = sorted ? { ...(saved?.done || {}), wsort: true } : saved?.done || {};
   const off = !!plan.off;
   const excused = isExcusedDay(state, today);
   return { plan, done, off, excused, finished: plan.tasks.filter((t) => done[t.id]).length, total: plan.tasks.length };

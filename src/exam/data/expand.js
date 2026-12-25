@@ -24,11 +24,16 @@ const SPEED = /סיבוב|מהיר|שיניים/;
 
 const textOf = (slide) => [...(slide.body || [])];
 
+// יחס ופרופורציה — יש להם שיעור משלהם, והכלל נבחר לפי מה שנתון בשאלה
+const ratioRule = (p) => (/^היחס/.test(p) ? (/יותר מ/.test(p) ? 'ידוע ההפרש: מחסרים חלקים' : /בסך הכול/.test(p) ? 'ידוע הסך הכול: מחברים חלקים' : 'ידוע חלק אחד: לא מחברים')
+  : /ביחס/.test(p) ? 'ידוע הסך הכול: מחברים חלקים' : 'פרופורציה: קודם ליחידה אחת');
+
 export function expandFor(q) {
-  const slides = LESSONS[q?.topic] || [];
+  const ratio = q?.topic === 'arithmetic' && q.sub === 'ratio';
+  const slides = LESSONS[ratio ? 'ratio' : q?.topic] || [];
   if (!slides.length) return null;
   const map = RULE[q.topic] || {};
-  let title = map[q.sub] || map._;
+  let title = ratio ? ratioRule(q.prompt || '') : map[q.sub] || map._;
   if (q.topic === 'technical' && q.sub === 'gears' && SPEED.test(q.prompt || '') && /כמה/.test(q.prompt || '')) title = 'גלגלי שיניים: מהירות';
   const rule = slides.find((s) => s.title === title) || slides.find((s) => /^חוק/.test(s.tag));
   const method = slides.find((s) => s.tag === 'שיטה');

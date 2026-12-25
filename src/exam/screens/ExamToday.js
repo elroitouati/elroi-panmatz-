@@ -16,7 +16,7 @@ import { startTask, TASK_ICON } from '../actions';
 import { dayDiff, weekdayOf, addDays } from '../engine/time';
 import { wordStats } from '../engine/srs';
 import { WORDS } from '../data/words';
-import { fmtDay, startOf, examCountdown, makeupDays } from '../engine/brain';
+import { fmtDay, startOf, examCountdown, makeupDays, debtInfo, openOldPacks } from '../engine/brain';
 import ExamSheet from '../components/ExamSheet';
 import Finale from '../components/Finale';
 import { ANIM } from '../anim';
@@ -38,6 +38,8 @@ export default function ExamToday({ navigation }) {
   const [dayFinale, closeDayFinale] = useDayFinale(state, day, today);
   if (!state || !day) return null;
   const missed = makeupDays(state, today);
+  const debt = debtInfo(state, today);
+  const oldPacks = openOldPacks(state, today);
   const openMakeup = makeup ? missed.find((m) => m.day === makeup) : null;
   const dayName = (d) => `יום ${HEB_WEEKDAYS_FULL[weekdayOf(d)]}, ${fmtDay(d)}`;
   // דחיות פעילות לימים הבאים
@@ -50,7 +52,7 @@ export default function ExamToday({ navigation }) {
   const left = plan.tasks.filter((x) => !done[x.id]);
   const totalMin = left.reduce((s, x) => s + (x.minutes || 0), 0);
   const qCount = left.filter((x) => x.kind === 'quiz' || x.kind === 'sim').reduce((s, x) => s + (x.count || 0), 0);
-  const wCount = left.find((x) => x.kind === 'cards')?.count || 0;
+  const wCount = left.filter((x) => x.kind === 'cards' || x.kind === 'sort').reduce((s, x) => s + (x.count || 0), 0);
   const dayMin = plan.tasks.reduce((s, x) => s + (x.minutes || 0), 0);
   const ws = wordStats(WORDS.filter((w) => w.tier !== 'E'), state.cards, today);
   const wd = weekdayOf(today);
@@ -63,7 +65,7 @@ export default function ExamToday({ navigation }) {
   const heroText = notStarted ? 'התוכנית היומית מתחילה אז, באבחון פתיחה קצר. עד אז אפשר להציץ בשיעורים ולתרגל חופשי — זה לא חובה.' : off ? 'מנוחה היא חלק מהתוכנית. מחר ממשיכים.'
     : allDone ? 'כל המשימות הושלמו. המערכת כבר עדכנה את התוכנית למחר.'
     : plan.sim ? '180 שאלות בשמונה פרקים מתוזמנים — בדיוק כמו ביום המבחן.'
-    : plan.weekly ? '30 דקות בזמן אמת, מכל הנושאים. התוצאה קובעת את השבוע הבא.'
+    : plan.weekly ? `${plan.tasks.find((x) => x.mode === 'weekly')?.minutes || 30} דקות בזמן אמת, מכל הנושאים. התוצאה קובעת את השבוע הבא.`
     : !state.diagnosticDone ? '3 שאלות מכל נושא, כדי שהמערכת תדע מאיפה להתחיל.'
     : next ? `עכשיו: ${next.title}` : '';
 
@@ -108,6 +110,20 @@ export default function ExamToday({ navigation }) {
         </Flow>
       </Reveal>
 
+      {debt.debt > 0 && !notStarted ? (
+        <Reveal index={2}>
+          <View style={{ ...c.card, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 18, marginTop: 12 }} accessible accessibilityLabel={`חוב תרגול ${debt.debt} דקות`}>
+            <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="hourglass-outline" size={23} color={c.accent} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={t.strong}>חוב תרגול: {debt.debt} דק׳</Text>
+              <Text style={t.sub}>{`${debt.paidToday ? `היום החזרת ${debt.paidToday} דק׳` : debt.today ? `היום מחזירים ${debt.today} דק׳, בתוך התרגול המעורב` : 'חוזר בתרגול המעורב הבא'} · ${debt.days === 1 ? 'נסגר בעוד יום לימוד אחד' : `נסגר בעוד ${debt.days} ימי לימוד`}`}</Text>
+            </View>
+          </View>
+        </Reveal>
+      ) : null}
+
       {!off && !notStarted && plan.tasks.length ? (
         <Reveal index={2}>
           <SectionTitle>המשימות של היום</SectionTitle>
@@ -124,7 +140,7 @@ export default function ExamToday({ navigation }) {
                     <Text style={t.sub} numberOfLines={2}>{task.sub}</Text>
                   </View>
                   <Text style={[t.sub, { fontFamily: font.b }]}>{task.minutes} דק׳</Text>
-                  {!isDone ? (
+                  {!isDone && task.kind !== 'sort' ? (
                     <Press onPress={() => setMoving(task)} accessibilityLabel={`לדחות לתאריך: ${task.title}`} scaleTo={0.9} hitSlop={8}
                       style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginEnd: -6 }}>
                       <Ionicons name="calendar-outline" size={19} color={c.steel} />
@@ -134,6 +150,9 @@ export default function ExamToday({ navigation }) {
               );
             })}
           </View>
+          {oldPacks && plan.tasks.some((x) => x.id === 'words' && !done.words) ? (
+            <Text style={[t.sub, { marginTop: 8, marginHorizontal: 4 }]}>{`הכרטיסיות של ${oldPacks === 1 ? 'יום קודם אחד' : `${oldPacks} ימים קודמים`} כבר בתוך החבילה של היום, וייסגרו יחד איתה.`}</Text>
+          ) : null}
         </Reveal>
       ) : null}
 
@@ -238,7 +257,7 @@ export default function ExamToday({ navigation }) {
 
       <Reveal index={4}>
         <View style={{ gap: 10, marginTop: 12 }}>
-          <Tile icon="albums-outline" title="מילים לחזרה" sub={`${ws.mastered} נשלטות מתוך ${ws.total}`} big={ws.due} onPress={() => navigation.navigate('מילים')} />
+          <Tile icon="albums-outline" title="מילים לחזרה" sub={`יודע ${ws.known} · בלימוד ${ws.learning} · לא נראו ${ws.fresh}`} big={ws.due} onPress={() => navigation.navigate('מילים')} />
           <Tile icon="clipboard-outline" title="בדיקה שבועית" sub={toFriday === 0 ? (plan.sim ? 'השבוע הסימולציה המלאה מחליפה אותה' : 'היום') : toFriday === 1 ? 'מחר, ביום שישי' : `ביום שישי, בעוד ${toFriday} ימים`} big={toFriday === 0 ? null : toFriday} />
 
         </View>
@@ -247,7 +266,7 @@ export default function ExamToday({ navigation }) {
   );
 }
 
-const TASK_NAME = (k) => ({ weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', practice: 'תרגול מעורב', words: 'כרטיסיות מילים', errors: 'חזרה על טעויות' }[k]
+const TASK_NAME = (k) => ({ weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', practice: 'תרגול מעורב', words: 'כרטיסיות מילים', errors: 'חזרה על טעויות', boost: 'חיזוק', english: 'אנגלית' }[k]
   || (String(k).startsWith('lesson-') ? 'לימוד' : 'משימה'));
 
 function Meta({ big, label }) {

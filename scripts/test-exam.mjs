@@ -596,6 +596,160 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
   }
 }
 
+
+// ============================================================================
+//  9 התיקונים (25.12) ובדיקת הבנק
+// ============================================================================
+{
+  const { goldenHash } = await import('./lib/golden.mjs');
+  const W5 = await imp('engine/words.js'), srs5 = await imp('engine/srs.js'), en5 = await imp('engine/english.js'), er = await imp('engine/errors.js'), g5 = await imp('gen/index.js');
+  const { mergeExam: mg } = await imp('engine/merge.js');
+  const { SPECIAL, lessonFor } = await imp('data/lessons.js');
+  const { expandFor } = await imp('data/expand.js');
+
+  // ---- שאלות שמורות: כל הגרסאות הקודמות נבנות בדיוק כמו לפני ההרחבה ----
+  const gold = { vocab: 'd48f678e3d34a3b6', analogies: 'd8ba3fcdbe2e10a3', series: '77d66d5cd274e0ff', arithmetic: '1eb0bd239c4d7511', figures: '0444dbf95d42d9ce', logic: '61ac8db4a1d28b42', technical: '35098b72a3168147', charts: '5e428ec5bf719d1d' };
+  const now5 = goldenHash(makeQuestion, TOPICS);
+  for (const k of Object.keys(gold)) ok(now5[k] === gold[k], `שאלות ישנות ב־${k} לא השתנו`);
+
+  // ---- שאלה חדשה: נבנית מחדש זהה, ולא חוזרת ----
+  for (const t of TOPICS) {
+    const hist = g5.historyOf([]), seen = new Set(); let diff = 0, rep = 0;
+    for (let k = 1; k <= 120; k++) {
+      const it = g5.freshItem({ topic: t.id, sub: null, seed: k * 7777, lv: 1 + (k % 3) }, hist), q = makeQuestion(it);
+      const b = makeQuestion({ topic: t.id, sub: q.sub, seed: it.seed, ref: q.ref, qid: q.id });
+      if (JSON.stringify(b) !== JSON.stringify(q)) diff++;
+      const sg = g5.signature(q); if (seen.has(sg)) rep++; seen.add(sg);
+    }
+    ok(diff === 0, `שאלה חדשה ב־${t.id} נבנית מחדש זהה (${diff})`);
+    ok(rep === 0, `120 שאלות ב־${t.id} בלי אף חזרה (${rep})`);
+  }
+  ok(g5.freshItem({ topic: 'figures', sub: 'xor', seed: 5, qid: 'figures:xor:5::v4:L1' }).ref === undefined, 'שאלה שמורה (qid) לא משתנה');
+  {
+    // ביטול/חיבור: אין שתי אפשרויות זהות ואין שתי תשובות נכונות
+    let bad = 0;
+    for (const sub of ['xor', 'union']) for (const lv of [1, 2, 3]) for (let k = 1; k <= 300; k++) {
+      const q = makeQuestion(g5.freshItem({ topic: 'figures', sub, seed: k * 991, lv }));
+      if (new Set(q.options.map((o) => JSON.stringify(o.s))).size !== 4 || q.options.some((o) => 'a' in o)) bad++;
+    }
+    ok(bad === 0, `צורות בלי אפשרויות "תאומות" (${bad})`);
+  }
+
+  // ---- 1. מילים ----
+  const S0 = { settings: { weeklyOff: [6], offDays: [], onDays: [], simDates: ['2027-01-01', '2027-01-15'], examDate: '2027-01-19', startDate: '2026-11-24' }, createdAt: '2026-11-24', diagnosticDone: true,
+    sessions: [{ id: 'd', mode: 'diagnostic', d: '2026-11-24', complete: true, t: 1, items: [] }], attempts: [{ t: 1, d: '2026-11-24', topic: 'vocab', sub: 'tierA', seed: 1, ok: true, ms: 1 }], cards: {}, lessons: {}, errors: {}, errorsGone: {}, daily: {} };
+  const he = WORDS.filter((w) => w.tier !== 'E');
+  let S = { ...S0, cards: Object.fromEntries(he.slice(0, 115).map((w, i) => [w.id, { box: 1 + (i % 5), seen: 3, lapses: 0, last: '2026-12-20', due: '2026-12-26' }])) };
+  const before = JSON.stringify(S.cards);
+  const total = he.length - 115;
+  ok(W5.sortInfo(S, '2026-12-24') === null, 'אין מיון לפני 25.12');
+  const q25 = W5.sortInfo(S, '2026-12-25').quota;
+  ok(q25 === Math.ceil(total / 3), `מיון: כשליש ביום בשלושת ימי הלימוד (${q25})`);
+  for (const day of ['2026-12-25', '2026-12-27', '2026-12-28']) {
+    const info = W5.sortInfo(S, day);
+    info.words.forEach((id, i) => { S = { ...S, cards: { ...S.cards, [id]: W5.sortedCard(S, id, i % 3 !== 0, day) } }; });
+    ok(W5.sortInfo(S, day).remaining === 0, `המיון של ${day} נסגר אחרי המכסה`);
+  }
+  ok(W5.unseenWords(S).length === 0, 'אחרי 28.12 כל מילה נראתה');
+  ok(JSON.stringify(Object.fromEntries(Object.keys(JSON.parse(before)).map((k) => [k, S.cards[k]]))) === before, 'המיון לא נגע באף כרטיס קיים');
+  const K = Object.values(S.cards).find((c) => c.sort === 'k'), Un = Object.values(S.cards).find((c) => c.sort === 'u');
+  ok(K.box === 3 && K.due >= '2026-12-29' && K.due <= '2027-01-17', 'ידע ← קופסה 3, אישור לפני המבחן');
+  ok(Un.box === 1 && W5.isPending(Un), 'לא ידע ← קופסה 1, ממתין ללימוד');
+  ok(srs5.review(K, true, '2027-01-05').due > '2027-01-19', 'אישור אחד מספיק');
+  ok(srs5.review(K, false, '2027-01-05').box === 1, 'נכשל באישור — חוזר ללימוד');
+  ok(srs5.review(Un, true, '2026-12-29').intro === '2026-12-29' && srs5.review(Un, true, '2026-12-29').sort === 'u', 'לימוד ראשון נרשם, ושדות קיימים נשמרים');
+  const n29 = W5.newQuota(S, '2026-12-29');
+  ok(n29.total >= 18 && n29.left >= 18, `15–20 חדשות ביום ומעלה כשיש צבירה (${n29.total})`);
+  const nMiss = W5.newQuota(S, '2026-12-30').total;
+  ok(nMiss >= n29.total + 15 || nMiss === 45, `מכסה שלא נוצלה עוברת הלאה (${n29.total} → ${nMiss})`);
+  ok(W5.planDeck(S, '2026-12-29').length > 30, `אין תקרת 30 (${W5.planDeck(S, '2026-12-29').length})`);
+  ok(new Set(W5.planDeck(S, '2027-01-05').map((w) => w.id)).size === W5.planDeck(S, '2027-01-05').length, 'אין מילה כפולה בחבילה');
+  ok(brain.wordDeck({ ...S0, newToday: null }, '2026-12-01').length === 10, 'לפני 25.12 החבילה כמו שהייתה');
+
+  // ---- 2. כרטיסיות של ימים קודמים ----
+  const wt = { id: 'words', kind: 'cards', minutes: 8 }, pr = { id: 'practice', kind: 'quiz', minutes: 20 };
+  const D = { ...S0, daily: { '2026-12-28': { plan: { tasks: [wt, pr] }, done: { practice: true } }, '2026-12-29': { plan: { tasks: [wt, pr] }, done: {} }, '2026-12-30': { plan: { tasks: [wt] }, done: {} } } };
+  ok(brain.openOldPacks(D, '2026-12-30') === 2, 'שני ימים מחכים לחבילה');
+  ok(!brain.makeupDays(D, '2026-12-30').some((m) => m.left.some((t) => t.id === 'words')), 'אין השלמת כרטיסיות נפרדת');
+  const D2 = brain.closeOldPacks(D, 'words', '2026-12-30');
+  ok(D2.daily['2026-12-28'].done.words && D2.daily['2026-12-29'].done.words && D2.daily['2026-12-28'].done.practice && !D2.daily['2026-12-29'].done.practice, 'החבילה של היום סוגרת רק כרטיסיות');
+  ok(brain.closeOldPacks(D, 'practice', '2026-12-30') === D, 'משימה אחרת לא סוגרת כלום');
+
+  // ---- 3. מונים ----
+  const st5 = srs5.wordStats(he, S.cards, '2026-12-29');
+  ok(st5.known + st5.learning + st5.fresh === st5.total && st5.fresh === 0, 'יודע + בלימוד + לא נראו = הכול');
+
+  // ---- 4. חוב ----
+  const missedDays = Object.fromEntries(['2026-12-02', '2026-12-03', '2026-12-20', '2026-12-21', '2026-12-22'].map((d) => [d, { plan: { tasks: [{ id: 'practice', minutes: 20 }] }, done: {} }]));
+  const all = {}; for (let d = '2026-11-25'; d < '2026-12-27'; d = brain.addDays(d, 1)) all[d] = missedDays[d] || { plan: { tasks: [{ id: 'practice', minutes: 20 }] }, done: { practice: true } };
+  const H = { ...S0, daily: all, sessions: [...S0.sessions, { id: 'w', mode: 'weekly', d: '2026-12-25', complete: true, t: 3, items: [] }] };
+  ok(brain.catchUp(H, '2026-12-27').debt === 100, `חוב ישן לא נמחק אחרי 14 יום (${brain.catchUp(H, '2026-12-27').debt})`);
+  const p27 = brain.planForDay(H, '2026-12-27'), pr27 = p27.tasks.find((t) => t.id === 'practice');
+  ok(pr27.extra === 25 && p27.tasks[0].id === 'practice', `25 דקות השלמה ביום, והתרגול ראשון (${pr27.extra})`);
+  const di = brain.debtInfo({ ...H, daily: { ...H.daily, '2026-12-27': { plan: p27, done: {} } } }, '2026-12-27');
+  ok(di.debt === 100 && di.today === 25 && di.days === 4, `החוב מוצג (${JSON.stringify(di)})`);
+  ok(brain.debtInfo({ ...H, daily: { ...H.daily, '2026-12-27': { plan: p27, done: { practice: true } } } }, '2026-12-27').debt === 75, 'החוב יורד אחרי התרגול');
+  ok(p27.minutes === p27.tasks.reduce((a, t) => a + t.minutes, 0), 'סך הדקות = סכום המשימות');
+
+  // ---- 5. יחס וביטול ----
+  const bt = p27.tasks.find((t) => t.id === 'boost');
+  ok(bt && bt.count === 10 && p27.tasks.some((t) => t.id === 'lesson-ratio'), 'חיזוק: 6 יחס + 4 ביטול, ושיעור יחס');
+  const bi = brain.buildBoost(H, '2026-12-27');
+  ok(bi.filter((x) => x.sub === 'ratio').length === 6 && bi.filter((x) => x.sub === 'xor').length === 4 && bi.every((x) => x.lv === 1), 'הרכב החיזוק, ברמת המבחן');
+  const att = (sub, topic, n, okN, d, mode = 'boost') => Array.from({ length: n }, (_, i) => ({ t: i + 5, d, mode, topic, sub, seed: i, lv: 1, ok: i < okN, ms: 1 }));
+  const B2 = { ...H, attempts: [...H.attempts, ...att('ratio', 'arithmetic', 12, 9, '2026-12-28')] };
+  ok(brain.boostTask(B2, '2026-12-29').count === 4, 'אחרי 70% ביחס נשאר רק ביטול');
+  ok(brain.boostTask({ ...B2, attempts: [...B2.attempts, ...att('xor', 'figures', 14, 10, '2026-12-28')] }, '2026-12-29') === null, 'אחרי 70% בשניהם אין חיזוק');
+  ok(brain.boostTask({ ...H, attempts: [...H.attempts, ...att('ratio', 'arithmetic', 20, 20, '2026-12-28', 'errors')] }, '2026-12-29').count === 10, 'חזרה על טעויות לא נחשבת');
+  ok(LESSONS.ratio.length >= 8 && LESSONS.ratio.every((x) => x.title && (x.body || x.steps || x.check)) && SPECIAL.ratio.sub === 'ratio' && lessonFor({ topic: 'arithmetic', sub: 'ratio' }) === 'ratio', 'שיעור יחס שלם');
+  for (let k = 1; k <= 80; k++) { const e = expandFor(makeQuestion(g5.freshItem({ topic: 'arithmetic', sub: 'ratio', seed: k * 31, lv: 1 + (k % 2) }))); if (!e?.rule || !e.method) { ok(false, 'הסבר מורחב ליחס'); break; } }
+
+  // ---- 6. טעויות ----
+  const E0 = { topic: 'arithmetic', sub: 'ratio', seed: 5, ref: null, chosen: 1, at: '2026-12-20', reason: 'rule', streak: 0, ts: 1 };
+  const qid0 = 'arithmetic:ratio:5::v4:L2';
+  const v1 = brain.buildErrors({ errors: { [qid0]: E0 } }, 8, '2026-12-27')[0], v2 = brain.buildErrors({ errors: { [qid0]: E0 } }, 8, '2026-12-28')[0];
+  ok(v1.sub === 'ratio' && v1.lv === 2 && v1.seed !== 5 && v1.seed !== v2.seed && !v1.qid && v1.errOf === qid0, 'שאלה חדשה מאותו סוג ואותה רמה');
+  const e1 = er.errorAfter(E0, true, '2026-12-27', 2);
+  ok(e1.okDays.length === 1 && e1.reason === 'rule', 'נכון פעם אחת — נשארת');
+  ok(er.errorAfter(e1, true, '2026-12-27', 3)?.okDays.length === 1, 'נכון שוב באותו יום — לא נסגרת');
+  ok(er.errorAfter(e1, true, '2026-12-28', 4) === null, 'נכון ביום אחר — נסגרת');
+  ok(er.errorAfter(e1, false, '2026-12-28', 4).okDays.length === 0, 'טעות מאפסת');
+  ok(er.errorAfter({ ...E0, streak: 1, at: '2026-12-25' }, true, '2026-12-27', 5) === null, 'טעות ישנה עם תשובה נכונה אחת שומרת עליה');
+  ok(brain.buildErrors({ errors: { [qid0]: e1 } }, 8, '2026-12-27').length === 0, 'מה שענית נכון היום לא חוזר היום');
+  const wid = he[3].id;
+  ok(brain.buildErrors({ errors: { x: { topic: 'vocab', sub: 'tierA', seed: 9, ref: wid, at: '2026-12-20' } } }, 8, '2026-12-27')[0].ref === wid, 'במילה חוזרים על אותה מילה');
+  const m5 = mg({ ...S0, errors: { [qid0]: e1 }, cards: { a: K } }, { ...S0, errors: { [qid0]: E0 }, cards: { a: Un } });
+  ok(m5.errors[qid0].okDays.length === 1 && m5.cards.a.sort, 'השדות החדשים שורדים סנכרון');
+
+  // ---- 8. אנגלית ----
+  ok(en5.englishTasks(S0, '2026-12-25')[0].id === 'endiag', 'אבחון אנגלית ב־25.12');
+  const dg = en5.buildEnDiagnostic();
+  const diagWith = (r) => ({ ...S0, sessions: [...S0.sessions, { id: 'e', mode: 'endiag', d: '2026-12-25', t: 2, complete: true, items: dg.map((x, i) => ({ sub: x.sub, ok: i / dg.length < r, ms: 9000 })) }] });
+  ok(dg.length === 24 && dg.every((x) => makeQuestion(x).options.length === 4), 'האבחון: 24 שאלות תקינות');
+  const hi = en5.englishTasks(diagWith(0.9), '2026-12-27'), lo = en5.englishTasks(diagWith(0.3), '2026-12-27');
+  ok(hi[0].minutes + hi[1].minutes === 10 && lo[0].minutes + lo[1].minutes === 15, '10 דקות ביום, 15 כשהרמה נמוכה');
+  ok(en5.buildEnDaily(diagWith(0.9), '2026-12-27').length === 9 && en5.buildEnDaily(diagWith(0.3), '2026-12-27').length === 13, '9 / 13 שאלות');
+  { // 23 ימים עד המבחן בלי לחזור על קטע קריאה
+    let st = diagWith(0.3); const pids = []; let rep = 0; const refs = new Set();
+    for (let d = '2026-12-27'; d < '2027-01-19'; d = brain.addDays(d, 1)) { const list = en5.buildEnDaily(st, d); const p = list.find((x) => /^p/.test(x.ref)).ref.split('.')[0]; pids.push(p); list.forEach((x) => { if (refs.has(x.ref)) rep++; refs.add(x.ref); });
+      st = { ...st, attempts: [...st.attempts, ...list.map((x, i) => ({ t: i, d, mode: 'english', topic: 'english', sub: x.sub, ref: x.ref, lv: x.lv, ok: i % 3 !== 0, ms: 9000 }))] }; }
+    ok(new Set(pids).size === pids.length, `כל יום קטע קריאה חדש (${pids.length} ימים)`);
+    ok(rep <= 6, `23 ימי אנגלית בקצב גבוה, כמעט בלי חזרות (${rep} מתוך ${refs.size + rep})`);
+  }
+
+  // ---- 9. מילים קשות בשאלות ----
+  const cNow = Array.from({ length: 400 }, (_, i) => makeQuestion(g5.freshItem({ topic: 'vocab', sub: null, seed: i * 37 + 1, lv: 2 })).sub).filter((x) => x === 'tierC').length;
+  ok(cNow > 40 && cNow < 140, `מילים קשות מופיעות בתרגול (${cNow}/400)`);
+  ok(Math.abs(brain.strengthOf(S0.attempts, 'vocab').subsTotal - 3) < 1e-9, 'סוג חדש לא מוריד את המוכנות');
+
+  // ---- משימת המיון ----
+  const Sx = { ...S0, cards: JSON.parse(before) }, base = { tasks: [{ id: 'weekly', minutes: 36 }, { id: 'words', minutes: 9 }, { id: 'endiag', minutes: 15 }], minutes: 60, weekly: true };
+  const w1 = brain.withSort(Sx, '2026-12-25', base, '2026-12-25');
+  ok(w1.tasks[1].id === 'wsort' && w1.minutes > 60 && base.tasks.length === 3, 'המיון נוסף גם לתוכנית שכבר נשמרה היום, בלי לשנות אותה');
+  ok(brain.withSort(Sx, '2026-12-25', base, '2026-12-27') === base, 'יום קודם בלי מיון לא נחשב כפספוס');
+  ok(brain.withSort(Sx, '2027-01-01', { tasks: [{ id: 'sim' }], sim: true }, '2027-01-01').tasks.length === 1, 'ביום סימולציה אין מיון');
+}
+
 console.log(`\n${pass} עברו, ${fail} נכשלו`);
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(fail ? 1 : 0);

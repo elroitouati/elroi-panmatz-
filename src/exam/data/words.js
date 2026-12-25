@@ -31,7 +31,7 @@ export const TIERS = [
   { id: 'A', name: 'מילים נפוצות', sub: 'tierA' },
   { id: 'B', name: 'מילים נדירות', sub: 'tierB' },
   { id: 'P', name: 'ביטויים ומילות קישור', sub: 'phrases' },
-  { id: 'C', name: 'מילים קשות', sub: null },
+  { id: 'C', name: 'מילים קשות', sub: 'tierC' },
   { id: 'E', name: 'אנגלית', sub: null },
 ];
 export const wordsOfTier = (t) => WORDS.filter((x) => x.tier === t);

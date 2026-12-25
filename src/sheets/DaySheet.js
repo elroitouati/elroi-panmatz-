@@ -35,7 +35,7 @@ const EXAM_STATUS = {
   today: 'היום', future: 'מתוכנן', off: 'יום חופש מפסיכוטכני',
 };
 const EXAM_BLUE = '#9DBCE6';
-const MODE = { weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', diagnostic: 'אבחון פתיחה', daily: 'תרגול מעורב', errors: 'חזרה על טעויות', topic: 'תרגול נושא' };
+const MODE = { weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', diagnostic: 'אבחון פתיחה', daily: 'תרגול מעורב', errors: 'חזרה על טעויות', topic: 'תרגול נושא', boost: 'חיזוק', english: 'אנגלית', endiag: 'אבחון אנגלית' };
 
 export default function DaySheet({ target, state, exam, onClose, onSetTrained, onSetExcused, onSetMadeUp, onSetSaved, onSetActivity, onSetRecovery, onExamExcused }) {
   const last = useRef(target);

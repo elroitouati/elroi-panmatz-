@@ -3,7 +3,7 @@
 
 export const TOPICS = [
   { id: 'vocab', name: 'אוצר מילים', short: 'מילים', icon: 'text', weight: 25,
-    subs: [['tierA', 'מילים נפוצות'], ['tierB', 'מילים נדירות'], ['phrases', 'ביטויים']] },
+    subs: [['tierA', 'מילים נפוצות'], ['tierB', 'מילים נדירות'], ['phrases', 'ביטויים'], ['tierC', 'מילים קשות']] },
   { id: 'analogies', name: 'אנלוגיות', short: 'אנלוגיות', icon: 'swap-horizontal', weight: 25,
     subs: [['tool', 'כלי ובעל מקצוע'], ['part', 'חלק ושלם'], ['cause', 'סיבה ותוצאה'], ['degree', 'דרגה ועוצמה'],
       ['opposite', 'ניגוד'], ['category', 'סוג וקבוצה'], ['function', 'תפקיד'], ['material', 'חומר ומוצר']] },
@@ -33,6 +33,9 @@ export const ALL_TOPICS = [...TOPICS, EN_TOPIC];
 export const TOPIC = Object.fromEntries(ALL_TOPICS.map((t) => [t.id, t]));
 export const TOTAL_WEIGHT = TOPICS.reduce((s, t) => s + t.weight, 0);
 
+// סוגים שמעל רמת המבחן: מתורגלים ונמדדים, אבל לא נכנסים לממוצע החוזק והמוכנות —
+// אחרת הוספה של סוג חדש שעוד לא תורגל הייתה מורידה את המוכנות בלי סיבה.
+export const EXTRA_SUBS = new Set(['tierC']);
 // זמן יעד לשאלה (שניות) — לפי חלוקת הזמן בסימולציה
 export const TIME_BUDGET = { vocab: 24, analogies: 29, series: 43, arithmetic: 82, figures: 72, logic: 105, technical: 60, charts: 86, english: 25 };
 

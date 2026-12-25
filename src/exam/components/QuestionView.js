@@ -10,6 +10,7 @@ import { Matrix, FigureCell, Sequence, ChartView, TechDiagram } from './Visuals'
 import { haptic } from '../../design/haptics';
 import { ltr, isoNums } from '../../design/rtl';
 import { expandFor } from '../data/expand';
+import { lessonFor } from '../data/lessons';
 import { ease, keep } from '../../design/tokens';
 import { Rise } from './Finale';
 
@@ -117,7 +118,8 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
               <Press key={i} wrapStyle={{ flex: 1 }} onPress={() => choose(i)} accessibilityLabel={`תשובה ${LETTERS[i]}`} accessibilityState={{ selected: chosen === i }}
                 style={{ borderRadius: 16, alignItems: 'center', paddingTop: 9.5, paddingBottom: 7.5 }}>
                 <Tint bg={L.bg} border={L.border} fade={reveal} />
-                <FigureCell cell={o} size={wide ? 70 : 62} />
+                {/* עטוף ב-View: בדפדפן SVG בלי מיקום נצבע מתחת לרקע (Tint) ונעלם */}
+                <View><FigureCell cell={o} size={wide ? 70 : 62} /></View>
                 <Text style={{ fontFamily: font.b, fontSize: 16, color: c.slate, marginTop: 2 }}>{LETTERS[i]}</Text>
                 <View style={{ marginTop: 4 }}><Kbd k={i + 1} /></View>
               </Press>
@@ -219,7 +221,7 @@ function ExpandMore({ q, accent }) {
             </View>
           ) : null}
           {nav ? (
-            <Press onPress={() => nav.navigate('Lesson', { topic: q.topic, peek: true })} accessibilityLabel="לשיעור המלא" scaleTo={0.97}
+            <Press onPress={() => nav.navigate('Lesson', { topic: lessonFor(q), peek: true })} accessibilityLabel="לשיעור המלא" scaleTo={0.97}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 }}>
               <Ionicons name="book-outline" size={18} color={c.deep} />
               <Text style={[t.strong, { color: c.deep }]}>לשיעור המלא</Text>

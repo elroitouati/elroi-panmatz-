@@ -11,12 +11,19 @@ export const NEW_PER_DAY = 10;
 export function review(card, knew, today) {
   const c = card || { box: 0, seen: 0, lapses: 0 };
   const box = knew ? Math.min((c.box || 0) + 1, 6) : 1;
+  // חזרת אישור אחרי "ידעתי" במיון: אישור אחד מספיק — הבאה רק אחרי המבחן
+  const confirmed = knew && c.sort === 'k';
+  const intro = c.intro || (!card || c.sort === 'u' ? today : null);
   return {
+    ...c,
     box,
     seen: (c.seen || 0) + 1,
     lapses: (c.lapses || 0) + (knew ? 0 : 1),
     last: today,
-    due: addDays(today, BOX_DAYS[box]),
+    due: addDays(today, confirmed ? 32 : BOX_DAYS[box]),
+    ...(intro ? { intro } : {}),
+    // נכשלה באישור — חוזרת ללימוד רגיל
+    ...(!knew && c.sort === 'k' ? { sort: 'x' } : {}),
   };
 }
 
@@ -33,15 +40,19 @@ export function todaysDeck(words, cards, today, { newLimit = NEW_PER_DAY, newInt
   return [...due.slice(0, max), ...fresh].slice(0, max);
 }
 
+// יודע = קופסה 3 ומעלה (כולל מי שעבר מיון). בלימוד = קופסה 1–2. לא נראו = בלי כרטיס.
+// mastered ("נשלטת", קופסה 5+) הוא מדד משני: הוא דורש לפחות 15 יום, ולכן לא אומר כמה מילים אתה יודע.
+export const KNOWN_BOX = 3;
 export function wordStats(words, cards, today) {
-  let mastered = 0, learning = 0, fresh = 0, due = 0;
+  let mastered = 0, known = 0, learning = 0, fresh = 0, due = 0;
   for (const w of words) {
     const c = cards[w.id];
     if (!c) { fresh++; continue; }
-    if (c.box >= MASTERED_BOX) mastered++; else learning++;
+    if (c.box >= MASTERED_BOX) mastered++;
+    if (c.box >= KNOWN_BOX) known++; else learning++;
     if (isDue(c, today)) due++;
   }
-  return { mastered, learning, fresh, due, total: words.length };
+  return { mastered, known, learning, fresh, due, total: words.length };
 }
 
 export { dayDiff };

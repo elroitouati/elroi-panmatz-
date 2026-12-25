@@ -8,7 +8,7 @@ import { FocusBar } from '../components/Page';
 import { useX, Btn, font, useContentWidth, useKeys } from '../ui';
 import { useExam } from '../ExamContext';
 import { TOPIC } from '../topics';
-import { LESSONS } from '../data/lessons';
+import { LESSONS, SPECIAL } from '../data/lessons';
 import { Sequence, FigureCell, Matrix, TechDiagram, ChartView } from '../components/Visuals';
 import { figuresQuestion } from '../gen/figures';
 import { LETTERS } from '../components/QuestionView';
@@ -143,7 +143,7 @@ export default function Lesson({ navigation, route }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
-      <FocusBar onClose={() => navigation.goBack()} title={`לימוד · ${TOPIC[topic].name}`} />
+      <FocusBar onClose={() => navigation.goBack()} title={`לימוד · ${(TOPIC[topic] || SPECIAL[topic]).name}`} />
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, paddingBottom: 10 }}>
         {L.map((_, k) => (
           <Press key={k} scaleTo={1} onPress={() => go(k)} hitSlop={6} accessibilityLabel={`שלב ${k + 1}`}
@@ -203,7 +203,7 @@ export default function Lesson({ navigation, route }) {
         <Btn wrapStyle={{ flex: 1 }} variant="line" label="הקודם" disabled={i === 0} onPress={() => go(i - 1)} />
         {last ? (
           <Btn wrapStyle={{ flex: 2 }} label={peek ? 'חזרה לשאלה' : 'לתרגול'} icon={peek ? 'arrow-forward' : 'play'}
-            onPress={() => (peek ? navigation.goBack() : navigation.replace('Quiz', { mode: 'topic', topic }))} />
+            onPress={() => (peek ? navigation.goBack() : navigation.replace('Quiz', { mode: 'topic', ...(SPECIAL[topic] ? { topic: SPECIAL[topic].topic, sub: SPECIAL[topic].sub } : { topic }) }))} />
         ) : (
           <Btn wrapStyle={{ flex: 2 }} label="הבא" onPress={() => go(i + 1)} />
         )}

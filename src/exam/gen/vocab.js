@@ -3,7 +3,19 @@
 import { makeRng, withDistractors } from './rng';
 import { WORDS } from '../data/words';
 
-const SUB_TIER = { tierA: 'A', tierB: 'B', phrases: 'P' };
+const SUB_TIER = { tierA: 'A', tierB: 'B', phrases: 'P', tierC: 'C' };
+
+// האם אחד המסיחים אומר בעצם אותו דבר כמו התשובה ("לא חשוב, בצד" מול "משני, לא חשוב")
+const parts = (m) => m.split(/[,;/()]| או /).map((x) => x.trim()).filter((x) => x.length > 1);
+const words = (m) => m.split(/[^א-ת]+/).map((x) => x.replace(/^[והבלמשכ](?=.{3})/, '')).filter((x) => x.length >= 4);
+export function vocabTwin(q) {
+  const w = WORDS.find((x) => x.id === q.wordId);
+  return q.options.some((o, i) => {
+    if (i === q.answer) return false;
+    const m = q.kind === 'word' ? o : (WORDS.find((x) => x.w === o && x.tier === w.tier) || {}).m || '';
+    return parts(m).some((x) => parts(w.m).includes(x)) || words(m).some((x) => words(w.m).includes(x));
+  });
+}
 
 // hard = גרסה 2: יותר מילים נדירות וביטויים, פחות מילים נפוצות
 export function vocabQuestion(seed, sub, wordId, hard = false) {

@@ -12,6 +12,7 @@ import { makeRng, seedFrom } from '../gen/rng';
 import { addDays, dayDiff } from './time';
 import { WORDS } from '../data/words';
 import { todaysDeck } from './srs';
+import { okDaysOf } from './errors';
 
 export const EN_DIAG_DAY = '2026-12-25';
 export const EN_DAILY_FROM = '2026-12-26';
@@ -105,6 +106,13 @@ export function enReadiness(state) {
   return { value, n, covered: subs.filter((x) => x.n >= 3).length, total: subs.length, solid: n >= 80 };
 }
 
+// רמה נמוכה באבחון (פחות מ־60%) ← 15 דקות ביום במקום 10, עד שהמוכנות באנגלית עוברת 60%
+export function enLow(state) {
+  const s = enDiagSession(state);
+  if (!s || !s.items?.length) return false;
+  return s.items.filter((x) => x.ok).length / s.items.length < 0.6 && enReadiness(state).value < 0.6;
+}
+
 // סדר עדיפות: מתחת ל־80% או איטי מהיעד — ראשונים בתור
 export function enPriority(state, sub, res = enDiagResult(state)) {
   const st = enSubStats(state, sub);
@@ -129,6 +137,13 @@ const near = (pool, lv) => {
   const best = Math.min(...pool.map((x) => Math.abs(x.lv - lv)));
   return pool.filter((x) => Math.abs(x.lv - lv) <= best);
 };
+// n פריטים ברמה lv: קודם חדשים ברמה הזאת, אחר כך חדשים ברמה סמוכה, ורק אם אין — ישנים
+function chooseNear(r, pool, lv, seen, n) {
+  const out = [];
+  for (const d of [0, 1, 2, 3]) out.push(...r.shuffle(pool.filter((x) => Math.abs(x.lv - lv) === d && !seen.has(x.ref) && d <= 1)));
+  if (out.length < n) out.push(...choose(r, pool.filter((x) => !out.includes(x)), seen, n - out.length));
+  return out.slice(0, n);
+}
 const asItem = (x, seed) => ({ topic: 'english', sub: enItem(x.ref).sub, seed, ref: x.ref, lv: x.lv });
 
 // קטע שלם (3 שאלות) ברמה הקרובה, שעוד לא נקרא, ועדיף שיש בו סוג שאלה מסוים
@@ -169,17 +184,24 @@ export function buildEnDaily(state, day) {
   const res = enDiagResult(state);
   const seen = seenRefs(state);
   const items = [];
-  // 1. טעויות אנגלית מאתמול (עד 3)
-  const yesterday = addDays(day, -1);
+  // 1. טעויות אנגלית פתוחות (עד 3)
+  // במקום אותה שאלה — שאלה אחרת מאותו נושא (מילה בהקשר: אותה מילה, בסדר תשובות אחר)
   Object.entries(state.errors || {})
-    .filter(([, e]) => e.topic === 'english' && e.at === yesterday)
+    .filter(([, e]) => e.topic === 'english' && e.at < day && !okDaysOf(e).includes(day) && !EN_READ.includes(e.sub))
+    .sort((a, b) => okDaysOf(b[1]).length - okDaysOf(a[1]).length || (a[1].at < b[1].at ? -1 : 1))
     .slice(0, 3)
-    .forEach(([qid, e]) => items.push({ topic: 'english', sub: e.sub, seed: e.seed, ref: e.ref, qid, retry: true }));
-  // 2. שש שאלות דקדוק: שלושת תתי־הנושאים החלשים, שתיים מכל אחד, ברמה הנוכחית
-  const weak = EN_GRAMMAR_SUBS.map((s) => ({ s, p: enPriority(state, s, res) })).sort((a, b) => b.p - a.p).slice(0, 3);
+    .forEach(([qid, e], k) => {
+      const x = e.sub === 'ctx' ? { ref: e.ref, lv: enItem(e.ref)?.lv || 2 } : chooseNear(r, EN_POOL[e.sub].filter((y) => y.ref !== e.ref), enItem(e.ref)?.lv || 2, seen, 1)[0];
+      if (!x || !enItem(x.ref)) return;
+      seen.set(x.ref, 1e15);
+      items.push({ ...asItem(x, seedFrom('en-err', day, qid, k)), errOf: qid, retry: true });
+    });
+  // 2. דקדוק: תתי־הנושאים החלשים, שתיים מכל אחד, ברמה הנוכחית (6 שאלות, ו־10 כשהרמה נמוכה).
+  // תת־נושא שכל השאלות שלו כבר נענו יורד לסוף התור
+  const weak = EN_GRAMMAR_SUBS.map((s) => ({ s, p: enPriority(state, s, res) - (EN_POOL[s].filter((x) => !seen.has(x.ref)).length < 2 ? 3 : 0) })).sort((a, b) => b.p - a.p).slice(0, enLow(state) ? 5 : 3);
   weak.forEach(({ s }, i) => {
     const lv = enLevel(state, s, res);
-    choose(r, near(EN_POOL[s], lv), seen, 2).forEach((x, k) => items.push(asItem(x, seedFrom('en-daily', day, s, i, k))));
+    chooseNear(r, EN_POOL[s], lv, seen, 2).forEach((x, k) => items.push(asItem(x, seedFrom('en-daily', day, s, i, k))));
   });
   // 3. קטע עם 3 שאלות, בסבב של סוגי השאלות
   const type = EN_READ[Math.abs(dayDiff(EN_DAILY_FROM, day)) % EN_READ.length];
@@ -202,8 +224,8 @@ export function buildEnBlock(key, state) {
 
 // ---- כרטיסיות אנגלית: 5 ביום (קודם מה שהגיע זמנו, אחר כך חדשות) ----
 export const EN_WORDS = WORDS.filter((w) => w.tier === 'E');
-export function enCardDeck(state, day) {
-  return todaysDeck(EN_WORDS, state.cards || {}, day, { newLimit: 5, max: 5 });
+export function enCardDeck(state, day, n = 5) {
+  return todaysDeck(EN_WORDS, state.cards || {}, day, { newLimit: n, max: n });
 }
 
 // משימות האנגלית ליום (נוספות על התוכנית — לא מחליפות כלום)
@@ -213,8 +235,9 @@ export function englishTasks(state, day) {
     return [{ id: 'endiag', kind: 'quiz', mode: 'endiag', title: 'אבחון פתיחה באנגלית', sub: '24 שאלות · כ־15 דק׳ · בלי שעון גלוי', minutes: 15, count: 24 }];
   }
   if (day < EN_DAILY_FROM) return [];
-  const tasks = [{ id: 'english', kind: 'quiz', mode: 'english', title: 'אנגלית 10 דק׳', sub: 'טעויות מאתמול · 6 דקדוק · קטע ו־3 שאלות', minutes: 8, count: 9 }];
-  const deck = enCardDeck(state, day);
-  if (deck.length) tasks.push({ id: 'encards', kind: 'cards', title: 'כרטיסיות אנגלית', sub: `${deck.length} כרטיסיות`, minutes: 2, count: deck.length, words: deck.map((w) => w.id) });
+  const low = enLow(state);
+  const tasks = [{ id: 'english', kind: 'quiz', mode: 'english', title: `אנגלית ${low ? 15 : 10} דק׳`, sub: `טעויות קודמות · ${low ? 10 : 6} דקדוק · קטע ו־3 שאלות`, minutes: low ? 12 : 8, count: low ? 13 : 9 }];
+  const deck = enCardDeck(state, day, low ? 8 : 5);
+  if (deck.length) tasks.push({ id: 'encards', kind: 'cards', title: 'כרטיסיות אנגלית', sub: `${deck.length} כרטיסיות`, minutes: low ? 3 : 2, count: deck.length, words: deck.map((w) => w.id) });
   return tasks;
 }

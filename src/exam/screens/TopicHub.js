@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Press from '../../components/Press';
 import Reveal from '../../components/Reveal';
 import { FocusBar } from '../components/Page';
-import { useX, Btn, Bar, SectionTitle, MiniRing, font } from '../ui';
+import { useX, Btn, Tile, Bar, SectionTitle, MiniRing, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { TOPIC } from '../topics';
 import { LESSONS } from '../data/lessons';
@@ -57,6 +57,14 @@ export default function TopicHub({ navigation, route }) {
             )}
           </View>
         </Reveal>
+
+        {topic === 'arithmetic' ? (
+          <Reveal index={1}>
+            <View style={{ marginTop: 14 }}>
+              <Tile icon="git-compare-outline" title="שיעור: יחס ופרופורציה" sub={state.lessons.ratio?.done ? 'נלמד · אפשר לחזור עליו' : `שיעור קצר, ${LESSONS.ratio.length} שלבים`} onPress={() => navigation.navigate('Lesson', { topic: 'ratio' })} />
+            </View>
+          </Reveal>
+        ) : null}
 
         <Reveal index={1}>
           <SectionTitle>הלימוד</SectionTitle>

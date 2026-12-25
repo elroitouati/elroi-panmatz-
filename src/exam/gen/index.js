@@ -17,9 +17,20 @@ import { chartsQuestion as charts1 } from './v1/charts';
 import { figuresQuestion as figures1 } from './v1/figures';
 import { logicQuestion as logic1 } from './v1/logic';
 import { technicalQuestion as technical1 } from './v1/technical';
-import { vocabQuestion } from './vocab';
+import { vocabQuestion, vocabTwin } from './vocab';
 import { analogiesQuestion } from './analogies';
 import { englishQuestion } from './english';
+import { series5 } from './g5/series';
+import { figures5 } from './g5/figures';
+import { arithmetic5 } from './g5/arithmetic';
+import { technical5 } from './g5/technical';
+import { analogies5 } from './g5/analogies';
+import { must5 } from './g5/must';
+import { MUST_ALL } from './v2/logic';
+import { makeRng, seedFrom, withDistractors } from './rng';
+import { WORDS } from '../data/words';
+import { ANALOGIES } from '../data/analogies';
+import { TECH_CONCEPTS } from '../data/technical';
 
 export const GEN_VERSION = 4;
 
@@ -75,6 +86,21 @@ GEN[4] = {
   // אנגלית: פריטים מהבנק (רמות 1–4)
   english: (s, sub, ref, lv) => englishQuestion(s, sub, ref, lv),
 };
+
+// מהדורה 5 — מחוללים מורחבים. לא "גרסה 5" אלא סימון ב־ref (‎'g5'‎) בתוך גרסה 4: כך כל שאלה ישנה נבנית
+// בדיוק כמו שהייתה, וגם מכשיר עם גרסה ישנה של האפליקציה לא נתקע על מזהה שהוא לא מכיר.
+// ‎'m12'‎ = קטע "בהכרח נכון" מספר 12 מהמאגר הקבוע.
+export const G5 = 'g5';
+const EDITION5 = {
+  series: series5, figures: figures5, arithmetic: arithmetic5, technical: technical5, analogies: analogies5,
+  logic: (seed, sub, lv) => must5(seed, lv),
+};
+function fixedMust(seed, ref) {
+  const m = MUST_ALL[Number(ref.slice(1))] || MUST_ALL[0];
+  const r = makeRng(seed);
+  const { options, answer } = withDistractors(r, m.c, r.shuffle(m.o), String);
+  return { topic: 'logic', sub: 'must', seed, kind: 'text', prompt: `${m.p.join('\n')}\n${m.not ? 'איזו טענה איננה נכונה?' : 'איזו טענה בהכרח נכונה?'}`, options, answer, explain: m.ex };
+}
 export const LEVELS = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
 
 // גרסת השאלה: מפורשת (v), או לפי המזהה השמור (‎:vN‎ בסוף; בלי סיומת = גרסה 1), או החדשה
@@ -98,17 +124,87 @@ export function readableChart(chart) {
   const all = chart.values.flat();
   return all.every((v) => v % chart.step === 0) && Math.max(...all) / chart.step + 1 <= MAX_GRID_ROWS;
 }
-// לכל שאלה חדשה לפני שמציגים אותה. מחולל "שינוי באחוזים" ברמת המבחן מזיז לפעמים ערך אל מחוץ לרשת
-// (30→15 ברשת של 10), ואז אי אפשר לקרוא אותו. מדלגים לזרע הבא במקום לשנות את המחולל — כך שאלה שמורה
-// (עם qid) נבנית בדיוק כמו שהייתה, וגם גרסה ישנה של האפליקציה במכשיר אחר בונה את אותה שאלה.
-export function freshItem(it) {
-  if (it.topic !== 'charts' || it.qid) return it;
-  let q = makeQuestion(it);
-  if (readableChart(q.chart)) return it;
-  const sub = q.sub; // תת־הנושא שנבחר נשמר, כדי שהתמהיל לא ישתנה
-  let seed = it.seed >>> 0;
-  for (let k = 0; k < 300 && !readableChart(q.chart); k++) { seed = (seed + 0x9e3779b1) >>> 0; q = makeQuestion({ ...it, sub, seed }); }
-  return { ...it, sub, seed };
+
+// ---------------------------------------------------------------------------
+//  היסטוריה: אילו שאלות כבר הופיעו — כדי לא להציג שוב את אותה שאלה.
+//  שאלה ממאגר (מילה, אנלוגיה, עיקרון) מזוהה לפי ref; שאלה ממחולל — לפי התוכן שלה.
+// ---------------------------------------------------------------------------
+export const signature = (q) => JSON.stringify([q.prompt, q.word, q.pair, q.seq, q.matrix, q.chart, q.diagram, q.options[q.answer]]);
+const isBankRef = (ref) => !!ref && ref !== G5;
+export function historyOf(attempts = []) {
+  const refs = new Map(), sigs = new Map();
+  attempts.forEach((a, i) => { if (isBankRef(a.ref)) refs.set(`${a.topic}|${a.ref}`, i + 1); });
+  return {
+    refs,
+    // החתימות מחושבות רק לסוג השאלה שצריך, ופעם אחת
+    sigs(topic, sub) {
+      const k = `${topic}|${sub}`;
+      if (!sigs.has(k)) {
+        const set = new Set();
+        for (const a of attempts) {
+          if (a.topic !== topic || a.sub !== sub || !a.lv || isBankRef(a.ref)) continue;
+          try { set.add(signature(makeQuestion({ topic, sub, seed: a.seed, ref: a.ref || undefined, lv: a.lv }))); } catch (e) { /* ניסיון ישן שאי אפשר לשחזר */ }
+        }
+        sigs.set(k, set);
+      }
+      return sigs.get(k);
+    },
+  };
+}
+
+const SUB_OF_TIER = { tierA: 'A', tierB: 'B', phrases: 'P', tierC: 'C' };
+const nextSeed = (s) => (s + 0x9e3779b1) >>> 0;
+// פריט מהמאגר: קודם מה שעוד לא הופיע, ואחר כך מה שהופיע הכי מזמן
+function pickBank(r, topic, ids, hist) {
+  const unseen = ids.filter((id) => !hist.refs.has(`${topic}|${id}`));
+  if (unseen.length) return r.pick(unseen);
+  return [...ids].sort((a, b) => hist.refs.get(`${topic}|${a}`) - hist.refs.get(`${topic}|${b}`))[0];
+}
+
+// לכל שאלה חדשה לפני שמציגים אותה: בוחרים פריט או מחולל, מדלגים על שאלה שכבר הופיעה, ובתרשימים —
+// על תרשים שאי אפשר לקרוא (ערך שלא יושב על קו רשת). שאלה שמורה (עם qid) לא משתנה.
+const EMPTY = historyOf([]);
+export function freshItem(it, hist = null) {
+  if (it.qid || it.topic === 'english') return it;
+  const h = hist || EMPTY;
+  const r = makeRng(seedFrom('fresh', it.seed, it.topic, it.sub || ''));
+  const lv = levelOf(it);
+  const seen = (out) => { if (hist) { if (isBankRef(out.ref)) hist.refs.set(`${out.topic}|${out.ref}`, 1e9 + hist.refs.size); } return out; };
+  let sub = it.sub || makeQuestion(it).sub;
+
+  if (it.topic === 'vocab') {
+    // מסיחים שמשמעותם כמו התשובה — מדלגים לזרע הבא
+    const clean = (x) => { let y = x; for (let k = 0; k < 60 && vocabTwin(makeQuestion(y)); k++) y = { ...y, seed: nextSeed(y.seed >>> 0) }; return seen(y); };
+    if (it.ref) return clean(it);
+    // מילים קשות (שכבה ג) נכנסות גם לתרגול ולסימולציה, לא רק לכרטיסיות
+    if (!it.sub && r.chance(lv >= 2 ? 0.2 : 0.1)) sub = 'tierC';
+    const ids = WORDS.filter((w) => w.tier === SUB_OF_TIER[sub]).map((w) => w.id);
+    return clean({ ...it, sub, ref: pickBank(r, 'vocab', ids, h) });
+  }
+  if (it.ref) return seen(it);
+  if (it.topic === 'analogies') {
+    const ids = ANALOGIES.filter((a) => a.sub === sub).map((a) => a.id).filter((id) => !h.refs.has(`analogies|${id}`));
+    if (ids.length && r.chance(0.3)) return seen({ ...it, sub, ref: r.pick(ids) });
+  }
+  if (it.topic === 'technical' && sub === 'concepts') return seen({ ...it, sub, ref: pickBank(r, 'technical', TECH_CONCEPTS.map((c) => c.id), h) });
+  if (it.topic === 'logic' && sub === 'must') {
+    const ids = MUST_ALL.map((_, i) => `m${i}`).filter((id) => !h.refs.has(`logic|${id}`));
+    if (ids.length && r.chance(0.3)) return seen({ ...it, sub, ref: r.pick(ids) });
+  }
+  // שאלה ממחולל: מדלגים לזרע הבא עד שמקבלים שאלה שעוד לא הופיעה (ותרשים קריא)
+  const ref = it.topic === 'charts' || (it.topic === 'logic' && sub !== 'must') ? undefined : G5;
+  const known = hist ? hist.sigs(it.topic, sub) : null;
+  let seed = it.seed >>> 0, q, best = null;
+  for (let k = 0; k < 300; k++, seed = nextSeed(seed)) {
+    q = makeQuestion({ ...it, sub, seed, ref });
+    if (q.chart && !readableChart(q.chart)) continue;
+    if (best == null) best = seed;
+    if (!known || !known.has(signature(q))) { best = seed; break; }
+    if (k > 120) break; // הסוג הזה מוצה — חוזרים על שאלה קיימת
+  }
+  const out = { ...it, sub, seed: best ?? it.seed, ...(ref ? { ref } : {}) };
+  if (known) known.add(signature(makeQuestion(out)));
+  return out;
 }
 
 export function makeQuestion(it) {
@@ -116,7 +212,9 @@ export function makeQuestion(it) {
   const v = versionOf(it);
   const en = topic === 'english';
   const lv = v >= 4 ? Math.min(en ? 4 : 3, Math.max(1, levelOf(it))) : null;
-  const q = (en ? GEN[4] : GEN[v])[topic](seed >>> 0, sub, ref, lv);
+  const q = v >= 4 && ref === G5 && EDITION5[topic] ? EDITION5[topic](seed >>> 0, sub, lv)
+    : v >= 4 && topic === 'logic' && /^m\d+$/.test(ref || '') ? fixedMust(seed >>> 0, ref)
+      : (en ? GEN[4] : GEN[v])[topic](seed >>> 0, sub, ref, lv);
   q.ref = ref || (en ? q.ref : null) || q.wordId || q.itemId || null;
   q.v = v;
   // המזהה נבנה מהערכים שנבחרו בפועל — זהה בין יצירה ראשונה לשחזור

@@ -23,7 +23,7 @@ import { levelFor, LEVEL_NAMES } from '../engine/brain';
 //  להסבר ולבחירת "למה טעיתי". סקירת טעויות היא החלק שבו הכי לומדים.
 // ============================================================================
 
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול נושא', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', endiag: 'אבחון אנגלית', english: 'אנגלית' };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול נושא', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק' };
 
 export default function Results({ navigation, route }) {
   const { c, t } = useX();
@@ -51,8 +51,8 @@ export default function Results({ navigation, route }) {
   }).filter(Boolean);
 
   const ups = moves.filter((m) => m.to > m.from), downs = moves.filter((m) => m.to < m.from);
-  // שאלות שענה עליהן נכון פעמיים ברצף, ולכן התרגול הזה הוציא אותן מהמחברת
-  const gone = s.items.filter((x) => x.ok && (state.errorsGone?.[x.qid] || 0) >= s.t).length;
+  // טעויות שענה עליהן נכון בשני ימים שונים, ולכן התרגול הזה הוציא אותן מהמחברת
+  const gone = s.items.filter((x) => x.ok && (state.errorsGone?.[x.errOf || x.qid] || 0) >= s.t).length;
   const play = !!fresh && !finale;
   const chapters = s.sections?.length || 8;
   const mins = Math.round(s.durationMs / 60000);
@@ -79,8 +79,8 @@ export default function Results({ navigation, route }) {
             <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 16, textAlign: dir.start }}>
               {unanswered ? `${unanswered} שאלות לא נענו. ` : ''}
               {s.mode === 'errors'
-                ? `${s.correct} תשובות נכונות — שאלה יוצאת מהמחברת אחרי שתי תשובות נכונות ברצף.`
-                : wrong.length ? `${wrong.length - unanswered > 0 ? wrong.length - unanswered : 0} טעויות נכנסו למחברת — כל אחת תחזור עד שתענה נכון פעמיים.` : 'בלי טעויות. כל הכבוד.'}
+                ? `${s.correct} תשובות נכונות — אלה שאלות חדשות מאותו סוג. טעות יוצאת מהמחברת אחרי תשובה נכונה בשני ימים שונים.`
+                : wrong.length ? `${wrong.length - unanswered > 0 ? wrong.length - unanswered : 0} טעויות נכנסו למחברת — על כל אחת תקבל שאלות חדשות מאותו סוג, עד שתענה נכון בשני ימים שונים.` : 'בלי טעויות. כל הכבוד.'}
             </Text>
           </Flow>
         </Reveal>
@@ -88,7 +88,7 @@ export default function Results({ navigation, route }) {
         {gone ? (
           <Reveal index={1}>
             <Highlight source={ANIM.errorOut(c)} play={play} title={gone === 1 ? 'שאלה אחת יצאה מהמחברת' : `${gone} שאלות יצאו מהמחברת`}
-              sub={gone === 1 ? 'ענית עליה נכון פעמיים ברצף' : 'ענית עליהן נכון פעמיים ברצף'} />
+              sub={gone === 1 ? 'ענית נכון בשני ימים שונים' : 'ענית נכון בשני ימים שונים על כל אחת'} />
           </Reveal>
         ) : null}
         {ups.map((m) => (

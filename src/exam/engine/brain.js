@@ -9,11 +9,13 @@
 //   • היכרות עם הפורמט: בדיקה שבועית וסימולציות מלאות בתנאי אמת.
 //  ניתוח הזמן: תשובה מהירה מאוד ושגויה = פזיזות; שינוי מנכונה לשגויה = היסוס.
 // ============================================================================
-import { TOPICS, TOPIC, TIME_BUDGET, TOTAL_WEIGHT, subName } from '../topics';
+import { TOPICS, TOPIC, EXTRA_SUBS, TIME_BUDGET, TOTAL_WEIGHT, subName } from '../topics';
 import { seedFrom, makeRng } from '../gen/rng';
 import { dayDiff, weekdayOf, addDays } from './time';
 import { WORDS } from '../data/words';
 import { todaysDeck, wordStats } from './srs';
+import { okDaysOf, errorVariant, errorAfter } from './errors';
+import { HARD_ORDER, SORT_FROM, planDeck, deckMinutes, sortInfo } from './words';
 import { englishTasks, buildEnBlock, EN_DIAG_DAY, enReadiness, enDiagResult, enLevel, enSubStats, enSubName, EN_SUBS, enDiagDone, EN_LEVEL_NAMES } from './english';
 
 export const TARGET = 0.9;           // היעד ביום המבחן ("100, לא 95")
@@ -73,7 +75,7 @@ export function statsFor(attempts, topic, sub) {
 // ולכן נושא שתרגלת בו רק סוג אחד קל לא ייראה חזק. coverage = כמה סוגים תורגלו (5+ שאלות).
 export function strengthOf(attempts, topicId) {
   const t = TOPIC[topicId];
-  const subs = t.subs.map(([id]) => statsFor(attempts, topicId, id));
+  const subs = t.subs.filter(([id]) => !EXTRA_SUBS.has(id)).map(([id]) => statsFor(attempts, topicId, id));
   const strength = subs.reduce((a, x) => a + x.mastery, 0) / subs.length;
   const covered = subs.filter((x) => x.n >= 5).length;
   return { strength, covered, subsTotal: subs.length };
@@ -255,11 +257,15 @@ export function buildWeekly(day, state) {
   return day >= EN_DIAG_DAY ? [...interleave(groups), ...buildEnBlock(`weekly-${day}`, state)] : interleave(groups);
 }
 
-export function buildErrors(state, max = 10) {
-  // qid נשמר כדי ששאלה ישנה תיבנה מחדש בגרסת המחולל שבה נוצרה
-  return openErrors(state).slice(0, max).map((e) => ({ topic: e.topic, sub: e.sub, seed: e.seed, ref: e.ref, qid: e.qid, retry: true }));
+// מה מחכה היום: לא מה שכבר ענית עליו נכון היום. קודם מה שחסר לו יום אחד, ואז הישנות ביותר
+export function dueErrors(state, day) {
+  return openErrors(state).filter((e) => !okDaysOf(e).includes(day))
+    .sort((a, b) => okDaysOf(b).length - okDaysOf(a).length || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
-
+export function buildErrors(state, max = 10, day = null) {
+  const list = day ? dueErrors(state, day) : openErrors(state);
+  return list.slice(0, max).map((e) => errorVariant(e, day || e.at));
+}
 // טעויות האנגלית נפרדות: הן חוזרות ב"אנגלית 10 דק׳", לא ב"חזרה על טעויות" של הפסיכוטכני.
 // all = גם אנגלית (למחברת הטעויות)
 export function openErrors(state, { all = false } = {}) {
@@ -276,24 +282,12 @@ export function isSimDay(state, day) {
   return (state.settings.simDates || []).includes(day);
 }
 
-// סדר המילים החדשות בתרגול היומי: קודם מילים קשות ונדירות (ג׳, ב׳, ג׳, ב׳, ביטוי…),
-// ומילים נפוצות (א׳) רק אחרי שהן נגמרות. בקשה: "המילים קלות מדי".
-const byTier = (t) => WORDS.filter((w) => w.tier === t);
-const HARD_ORDER = (() => {
-  const C = byTier('C'), B = byTier('B'), P = byTier('P'), out = [];
-  for (let i = 0; C.length || B.length || P.length; i++) {
-    const take = [C, B, C, B, P][i % 5];
-    const w = take.shift() || C.shift() || B.shift() || P.shift();
-    if (w) out.push(w);
-  }
-  return [...out, ...byTier('A')];
-})();
-// מילה נפוצה שתמיד ידעת (אף פעם לא טעית, כבר בקופסה 2 ומעלה) — לא חוזרת בחבילה היומית
-const easyKnown = (w, c) => w.tier === 'A' && !!c && !(c.lapses > 0) && (c.box || 0) >= 2;
+// מ־25.12: תוכנית המילים עד המבחן (engine/words.js). לפני כן — כמו שהיה: 10 חדשות ביום, עד 30 בחבילה.
 export function wordDeck(state, day) {
+  if (day >= SORT_FROM) return planDeck(state, day);
   const newToday = state.newToday?.d === day ? state.newToday.n : 0;
-  const pool = HARD_ORDER.filter((w) => !easyKnown(w, state.cards?.[w.id]));
-  return todaysDeck(pool, state.cards, day, { newIntroducedToday: newToday });
+  const easyKnown = (w, c) => w.tier === 'A' && !!c && !(c.lapses > 0) && (c.box || 0) >= 2;
+  return todaysDeck(HARD_ORDER.filter((w) => !easyKnown(w, state.cards?.[w.id])), state.cards, day, { newIntroducedToday: newToday });
 }
 
 // תאריך תחילת התוכנית היומית (לפני — אין משימות; אפשר לתרגל חופשי)
@@ -323,13 +317,16 @@ export function isExcusedDay(state, day) {
   return (state.settings?.excusedDays || []).includes(day);
 }
 
-const MAX_EXTRA = 15;   // תוספת השלמה מקסימלית ליום (דקות)
-const MAX_DAY = 45;     // תקרת יום רגיל
-const CATCH_WINDOW = 14;
+const MAX_DAY = 45;     // תקרת יום רגיל (עד 24.12)
+// מ־25.12 ועד המבחן: מחזירים עד 25 דקות חוב ביום, בלי תקרת יום, והחוב לא נמחק אחרי שבועיים.
+export const PUSH_FROM = '2026-12-25';
+const maxExtra = (day) => (day >= PUSH_FROM ? 25 : 15);
+const catchWindow = (day) => (day >= PUSH_FROM ? 60 : 14);
+const MIN_PRACTICE = 15; // התרגול המעורב הוא הלב: גם ביום עם הרבה מילים הוא לא יורד מזה
 
 // ---------------------------------------------------------------------------
 //  השלמות: מה פוספס בימים האחרונים, ומה כבר הושלם.
-//  • תרגול שלא נעשה → "חוב" דקות, שמתפזר על הימים הבאים (עד 15 ביום).
+//  • תרגול שלא נעשה → "חוב" דקות, שמתפזר על הימים הבאים (עד 25 ביום, מ־25.12).
 //  • בדיקה שבועית שפוספסה → עוברת ליום הבא (במקום התרגול).
 //  • סימולציה שפוספסה → עוברת לשישי/שבת הקרובים (או אחרי 3 ימים).
 //  • מילים, טעויות ושיעורים משלימים את עצמם: מילים שהגיע זמנן נשארות בחבילה,
@@ -346,7 +343,7 @@ export function catchUp(state, day) {
   if (!diag) return out;
   const offAt = (d) => isOffDay(state, d);
   let missed = 0, paid = 0;
-  for (let i = CATCH_WINDOW; i >= 1; i--) {
+  for (let i = catchWindow(day); i >= 1; i--) {
     const d = addDays(day, -i);
     if (d < start || d <= diag || offAt(d)) continue;
     const saved = state.daily?.[d];
@@ -397,6 +394,70 @@ export function catchUp(state, day) {
     out.simDue = p.from;
   }
   return out;
+}
+
+// חוב התרגול לתצוגה: כמה דקות, כמה חוזר היום, ובעוד כמה ימי לימוד ייסגר
+export function debtInfo(state, today) {
+  const debt = catchUp(state, today).debt;
+  const d = state.daily?.[today], pr = d?.plan?.tasks?.find((t) => t.id === 'practice');
+  const extra = pr?.extra || 0, paid = !!d?.done?.practice;
+  const left = Math.max(0, debt - (paid ? extra : 0));
+  return { debt: left, today: paid ? 0 : extra, paidToday: paid ? extra : 0, perDay: maxExtra(today), days: Math.ceil(left / maxExtra(today)) };
+}
+
+// ---------------------------------------------------------------------------
+//  חיזוק יומי: יחס ופרופורציה (6) וביטול בצורות (4), כל יום לימוד עד 70%.
+//  70% נמדד ב־20 השאלות האחרונות מסוג זה, בלי "חזרה על טעויות" (שם הייתה אותה שאלה בדיוק),
+//  ורק אחרי 12 שאלות לפחות מאז שהחיזוק התחיל.
+// ---------------------------------------------------------------------------
+export const BOOST = [{ topic: 'arithmetic', sub: 'ratio', n: 6 }, { topic: 'figures', sub: 'xor', n: 4 }];
+export const BOOST_GOAL = 0.7;
+export function boostStatus(state, b) {
+  const list = (state.attempts || []).filter((a) => a.topic === b.topic && a.sub === b.sub && a.mode !== 'errors' && a.mode !== 'lesson');
+  const last = list.slice(-20), since = list.filter((a) => a.d >= PUSH_FROM).length;
+  const acc = last.length ? last.filter((a) => a.ok).length / last.length : 0;
+  return { acc, n: list.length, since, reached: since >= 12 && acc >= BOOST_GOAL };
+}
+export const boostOpen = (state) => BOOST.filter((b) => !boostStatus(state, b).reached);
+export function boostTask(state, day) {
+  if (day < PUSH_FROM) return null;
+  const open = boostOpen(state);
+  if (!open.length) return null;
+  const n = open.reduce((a, b) => a + b.n, 0);
+  return { id: 'boost', kind: 'quiz', mode: 'boost', title: 'חיזוק: ' + open.map((b) => (b.sub === 'ratio' ? 'יחס ופרופורציה' : 'ביטול בצורות')).join(' ו'),
+    sub: open.map((b) => `${b.n} שאלות ${b.sub === 'ratio' ? 'יחס' : 'ביטול'}`).join(' · ') + ' · עד 70%', minutes: Math.round((n * 66) / 60), count: n };
+}
+export function buildBoost(state, day) {
+  const groups = boostOpen(state).map((b) => {
+    // רמה לפי הסוג עצמו (לא לפי הנושא): מתחילים ברמת המבחן, ועולים אחרי 75% ב־8 האחרונות
+    const own = (state.attempts || []).filter((a) => a.topic === b.topic && a.sub === b.sub && a.mode !== 'errors' && a.lv).slice(-8);
+    const lv = own.length === 8 && own.filter((a) => a.ok).length >= 6 ? 2 : 1;
+    return Array.from({ length: b.n }, (_, i) => ({ topic: b.topic, sub: b.sub, seed: seedFrom('boost', day, b.sub, i), lv }));
+  });
+  return interleave(groups);
+}
+
+// ---------------------------------------------------------------------------
+//  סבב מיון המילים כמשימה של היום. הוא לא נשמר בתוכנית אלא מתווסף בתצוגה, כי המכסה שלו נקבעת
+//  לפי מה שנשאר — מה שלא מוין היום פשוט עובר למחר.
+// ---------------------------------------------------------------------------
+export function withSort(state, day, plan, today) {
+  if (!plan || !plan.tasks || plan.off || plan.notStarted || plan.sim) return plan;
+  const doneFlag = !!state.daily?.[day]?.done?.wsort;
+  const base = { id: 'wsort', kind: 'sort', title: 'סבב מיון מילים' };
+  let task = null;
+  if (day === today) {
+    const s = state.diagnosticDone ? sortInfo(state, day) : null;
+    if (s && (s.remaining || s.done || doneFlag)) {
+      task = s.remaining && !doneFlag ? { ...base, sub: `${s.remaining} מילים · יודע או לא, עם בדיקת פירוש`, minutes: s.minutes, count: s.remaining, words: s.words }
+        : { ...base, sub: `${s.done} מילים מוינו היום`, minutes: 1, count: s.done, words: [], finished: true };
+    }
+  } else if (doneFlag) task = { ...base, sub: 'הושלם', minutes: 1, words: [], finished: true };
+  if (!task) return plan;
+  const tasks = plan.tasks.filter((t) => t.id !== 'wsort');
+  const at = tasks.findIndex((t) => t.id === 'words');
+  tasks.splice(at < 0 ? tasks.length : at, 0, task);
+  return { ...plan, tasks, minutes: tasks.reduce((a, t) => a + (t.minutes || 0), 0) };
 }
 
 // ---------------------------------------------------------------------------
@@ -463,7 +524,7 @@ export function applyPostpone(state, day, plan) {
 export function planOf(state, day, today) {
   const saved = state.daily?.[day]?.plan;
   const plan = saved || (day >= today ? planForDay(state, day, { noCatch: day !== today }) : null);
-  return applyPostpone(state, day, plan);
+  return withSort(state, day, applyPostpone(state, day, plan), today);
 }
 // משימות שנדחו מהיום הזה (לתצוגה)
 export function postponedFromDay(state, day) {
@@ -475,7 +536,28 @@ export function postponedFromDay(state, day) {
 //  בשבוע האחרון. מה שמשלימים נרשם על היום המקורי — והחוב שעבר להיום יורד.
 //  בדיקה שבועית וסימולציה לא כאן: יש להן השלמה משלהן בתוכנית היומית.
 // ---------------------------------------------------------------------------
+//  כרטיסיות: מה שלא נעשה ביום קודם כבר נמצא בחבילה של היום (מילה שהגיע זמנה נשארת עד שעושים אותה),
+//  ולכן אין השלמה נפרדת — כשמסיימים את החבילה של היום, הכרטיסיות של הימים הקודמים נסגרות איתה.
 export const MAKEUP_DAYS = 7;
+const PACKS = ['words', 'encards'];
+export const isPack = (id) => PACKS.includes(String(id).split('~')[0]);
+export function closeOldPacks(state, taskId, today) {
+  const id = String(taskId).split('~')[0];
+  if (!PACKS.includes(id)) return state;
+  let daily = state.daily, n = 0;
+  for (let i = 1; i <= MAKEUP_DAYS; i++) {
+    const d = addDays(today, -i), x = daily?.[d];
+    if (!x?.plan?.tasks?.some((t) => t.id === id) || x.done?.[id]) continue;
+    daily = { ...daily, [d]: { ...x, done: { ...(x.done || {}), [id]: true } } }; n++;
+  }
+  return n ? { ...state, daily } : state;
+}
+// כמה ימים קודמים מחכים לחבילה של היום
+export function openOldPacks(state, today) {
+  let n = 0;
+  for (let i = 1; i <= MAKEUP_DAYS; i++) { const x = state.daily?.[addDays(today, -i)]; if (x?.plan?.tasks?.some((t) => t.id === 'words') && !x.done?.words) n++; }
+  return n;
+}
 export function makeupDays(state, today) {
   const out = [];
   if (!state.diagnosticDone) return out;
@@ -491,7 +573,7 @@ export function makeupDays(state, today) {
     if (!plan || plan.off || plan.notStarted) continue;
     const done = saved?.done || {};
     const tasks = plan.tasks.filter((t) => t.kind !== 'sim' && t.mode !== 'weekly' && t.mode !== 'diagnostic' && t.mode !== 'endiag');
-    const left = tasks.filter((t) => !done[t.id]);
+    const left = tasks.filter((t) => !done[t.id] && !(isPack(t.id) && today >= PUSH_FROM));
     if (left.length) out.push({ day: d, plan, left, minutes: left.reduce((a, t) => a + (t.minutes || 0), 0) });
   }
   return out;
@@ -522,7 +604,11 @@ export function planForDay(state, day, opts = {}) {
     return { minutes: 180, tasks, sim: true, makeup: true };
   }
   const deck = wordDeck(state, day);
-  const wordsMin = deck.length ? Math.max(3, Math.round(deck.length * 0.35)) : 0;
+  const wordsMin = deckMinutes(state, day, deck);
+  const push = day >= PUSH_FROM;
+  const boost = boostTask(state, day);
+  const ratioLesson = push && !state.lessons?.ratio?.done
+    ? { id: 'lesson-ratio', kind: 'lesson', topic: 'ratio', title: 'לימוד: יחס ופרופורציה', sub: 'שיעור קצר עם דוגמאות', minutes: 6 } : null;
   // אנגלית: אבחון / 10 דקות ביום — נוסף על התוכנית, לא במקום התרגול
   const en = englishTasks(state, day);
   const enMin = en.reduce((a, t) => a + t.minutes, 0);
@@ -532,17 +618,19 @@ export function planForDay(state, day, opts = {}) {
     const withEn = day >= EN_DIAG_DAY;
     const wq = withEn ? 40 : 32, wm = withEn ? 36 : 30;
     tasks.push({ id: 'weekly', kind: 'quiz', mode: 'weekly', title: makeup ? 'בדיקה שבועית (השלמה)' : 'בדיקה שבועית', sub: makeup ? `מ${fmtDay(cu.weeklyDue)} · ${wq} שאלות · ${wm} דק׳` : `${wq} שאלות · ${wm} דק׳ בזמן אמת${withEn ? ' · כולל אנגלית' : ''}`, minutes: wm, count: wq, ...(makeup ? { makeup: cu.weeklyDue, displaced: displacedPractice } : {}) });
+    if (ratioLesson) tasks.push(ratioLesson);
+    if (boost) tasks.push(boost);
     if (deck.length) tasks.push({ id: 'words', kind: 'cards', title: 'כרטיסיות מילים', sub: `${deck.length} מילים`, minutes: wordsMin, count: deck.length });
     tasks.push(...en);
-    return { minutes: wm + wordsMin + enMin, tasks, weekly: true };
+    return { minutes: wm + wordsMin + enMin + (ratioLesson?.minutes || 0) + (boost?.minutes || 0), tasks, weekly: true };
   }
   if (deck.length) tasks.push({ id: 'words', kind: 'cards', title: 'כרטיסיות מילים', sub: `${deck.length} מילים`, minutes: wordsMin, count: deck.length });
-  const errs = openErrors(state).length;
+  const errs = dueErrors(state, day).length;
   let errMin = 0;
   if (errs >= 3) {
-    const n = Math.min(8, errs);
+    const n = Math.min(push && errs > 40 ? 12 : 8, errs); // מחברת מלאה — קצת יותר ביום, כדי שהיא תתרוקן
     errMin = Math.max(4, Math.round(n * 0.8));
-    tasks.push({ id: 'errors', kind: 'quiz', mode: 'errors', title: 'חזרה על טעויות', sub: `${n} שאלות שטעית בהן`, minutes: errMin, count: n });
+    tasks.push({ id: 'errors', kind: 'quiz', mode: 'errors', title: 'חזרה על טעויות', sub: push ? `${n} שאלות חדשות במקום אלה שטעית בהן` : `${n} שאלות שטעית בהן`, minutes: errMin, count: n });
   }
   // שיעור: הנושא החלש ביותר שעוד לא נלמד
   const lessonTopic = nextLessonTopic(state, day);
@@ -551,14 +639,18 @@ export function planForDay(state, day, opts = {}) {
     lessonMin = 6;
     tasks.push({ id: `lesson-${lessonTopic}`, kind: 'lesson', topic: lessonTopic, title: `לימוד: ${TOPIC[lessonTopic].name}`, sub: 'הסבר קצר עם דוגמאות', minutes: lessonMin });
   }
-  const basePractice = Math.max(10, minutes - wordsMin - errMin - lessonMin);
+  if (ratioLesson) tasks.push(ratioLesson);
+  if (boost) tasks.push(boost);
+  const basePractice = Math.max(push ? MIN_PRACTICE : 10, minutes - wordsMin - errMin - lessonMin);
   // השלמה: חלק מהחוב נכנס לתרגול של היום, בלי לעבור את תקרת היום
-  const extra = Math.max(0, Math.min(cu.debt || 0, MAX_EXTRA, MAX_DAY - (wordsMin + errMin + lessonMin + basePractice)));
+  const extra = Math.max(0, Math.min(cu.debt || 0, maxExtra(day), push ? 999 : MAX_DAY - (wordsMin + errMin + lessonMin + basePractice)));
   const practiceMin = basePractice + extra;
   const count = Math.max(8, Math.round((practiceMin * 60) / 55));
-  tasks.push({ id: 'practice', kind: 'quiz', mode: 'daily', title: 'תרגול מעורב', sub: extra ? `${count} שאלות · ‎+${extra} דק׳ השלמה` : `${count} שאלות משולבות`, minutes: practiceMin, count, ...(extra ? { extra } : {}) });
+  // מ־25.12 התרגול המעורב ראשון: כשהוא היה אחרון ברשימה, הוא זה שנשאר בלי זמן
+  tasks[push ? 'unshift' : 'push']({ id: 'practice', kind: 'quiz', mode: 'daily', title: 'תרגול מעורב', sub: extra ? `${count} שאלות · ‎+${extra} דק׳ השלמה` : `${count} שאלות משולבות`, minutes: practiceMin, count, ...(extra ? { extra } : {}) });
   tasks.push(...en);
-  return { minutes: minutes + extra + enMin, tasks, ...(extra ? { extra } : {}) };
+  const total = push ? tasks.reduce((a, t) => a + (t.minutes || 0), 0) : minutes + extra + enMin;
+  return { minutes: total, tasks, ...(extra ? { extra } : {}) };
 }
 
 export function nextLessonTopic(state, day) {
@@ -591,7 +683,7 @@ export function decisions(state, today) {
   const cu = catchUp(state, today);
   if (cu.simDue) out.push({ icon: 'calendar-outline', text: `הסימולציה של ${fmtDay(cu.simDue)} פוספסה — היא נכנסה לתוכנית של היום.` });
   if (cu.weeklyDue) out.push({ icon: 'clipboard-outline', text: `הבדיקה השבועית של ${fmtDay(cu.weeklyDue)} פוספסה — היא עברה להיום. התרגול של היום לא הולך לאיבוד: הוא מתפזר על הימים הבאים.` });
-  if (cu.debt > 0) out.push({ icon: 'refresh-circle-outline', text: `${cu.debt} דקות תרגול שפוספסו בימים האחרונים — מתפזרות על הימים הבאים, עד ${MAX_EXTRA} דקות ביום.` });
+  if (cu.debt > 0) out.push({ icon: 'refresh-circle-outline', text: `${cu.debt} דקות תרגול שפוספסו בימים האחרונים — מתפזרות על הימים הבאים, עד ${maxExtra(today)} דקות ביום.` });
   if (p.status === 'behind') out.push({ icon: 'trending-up', text: `הזמן היומי עלה ל־${mins} דקות — המוכנות ${Math.round(p.now * 100)}% והקצב דורש ${Math.round(p.expected * 100)}%.` });
   else if (p.status === 'ahead') out.push({ icon: 'checkmark-circle-outline', text: `אתה לפני הקצב (${Math.round(p.now * 100)}% מול ${Math.round(p.expected * 100)}%). שומרים על ${mins} דקות ביום.` });
 
@@ -620,9 +712,9 @@ export function decisions(state, today) {
   if ((reasons.read || 0) >= 3) out.push({ icon: 'eye-outline', text: `${reasons.read} טעויות קריאה. לפני שבוחרים — לקרוא את השאלה עד הסוף, במיוחד מילים כמו "לא" ו"בהכרח".` });
   if ((reasons.rule || 0) >= 3) out.push({ icon: 'book-outline', text: 'כמה טעויות של "לא ידעתי את החוק" — כדאי לחזור על הלימוד בנושאים האלה.' });
   const errs = openErrors(state).length;
-  if (errs) out.push({ icon: 'bookmark-outline', text: `${errs} שאלות במחברת הטעויות. כל אחת חוזרת עד שעונים נכון פעמיים.` });
+  if (errs) out.push({ icon: 'bookmark-outline', text: `${errs} שאלות במחברת הטעויות. במקום כל אחת מגיעה שאלה חדשה מאותו סוג, עד שתענה נכון בשני ימים שונים.` });
   const ws = wordStats(WORDS.filter((w) => w.tier !== 'E'), state.cards, today);
-  if (ws.due) out.push({ icon: 'albums-outline', text: `${ws.due} מילים לחזרה היום (חזרה מרווחת). ${ws.mastered} מילים כבר נשלטות.` });
+  if (ws.due) out.push({ icon: 'albums-outline', text: `${ws.due} מילים לחזרה היום (חזרה מרווחת). אתה יודע ${ws.known} מתוך ${ws.total}, ועוד ${ws.fresh} לא נראו.` });
   const next = nextSimDate(state, today);
   if (next) out.push({ icon: 'calendar-outline', text: `הסימולציה המלאה הבאה: ${fmtDay(next)} — 3 שעות בתנאי מבחן.` });
   return out.slice(0, 9);
@@ -664,7 +756,7 @@ export function examCountdown(state, today) {
   return isWindow ? 'חלון המבחן הסתיים' : 'המבחן עבר';
 }
 
-export { addDays, subName };
+export { addDays, subName, okDaysOf, errorVariant, errorAfter };
 
 // ---------------------------------------------------------------------------
 //  סטטוס יום ללוח החודשי של פנמ"צ
@@ -707,7 +799,7 @@ export function examMonthStats(state, keys, today) {
 // ---------------------------------------------------------------------------
 //  דוח מצב — טקסט קצר להעתקה (למשל כדי לשלוח לניתוח). רק מספרים, בלי פרטים אישיים.
 // ---------------------------------------------------------------------------
-const MODE_HE = { weekly: 'בדיקה שבועית', sim: 'סימולציה', diagnostic: 'אבחון', daily: 'תרגול', topic: 'תרגול נושא', errors: 'טעויות', endiag: 'אבחון אנגלית', english: 'אנגלית' };
+const MODE_HE = { weekly: 'בדיקה שבועית', sim: 'סימולציה', diagnostic: 'אבחון', daily: 'תרגול', topic: 'תרגול נושא', errors: 'טעויות', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק' };
 const REASON_HE = { rule: 'לא ידעתי את החוק', calc: 'טעות בחישוב', read: 'קראתי לא נכון', time: 'לחץ זמן', guess: 'ניחשתי' };
 
 export function statusReport(state, today) {
@@ -761,6 +853,7 @@ export function statusReport(state, today) {
   }
   const days = Object.keys(state.daily || {}).sort();
   const doneDays = days.filter((d) => d < today && Object.keys(state.daily[d]?.done || {}).length);
-  L.push(`ימי תרגול עם משימה שהושלמה: ${doneDays.length} · מילים בכרטיסיות: ${Object.keys(state.cards || {}).length}`);
+  const wst = wordStats(WORDS.filter((w) => w.tier !== 'E'), state.cards || {}, today);
+  L.push(`ימי תרגול עם משימה שהושלמה: ${doneDays.length} · מילים: יודע ${wst.known}, בלימוד ${wst.learning}, לא נראו ${wst.fresh} (מתוך ${wst.total}) · חוב תרגול: ${debtInfo(state, today).debt} דק׳`);
   return L.join('\n');
 }

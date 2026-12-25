@@ -9,7 +9,7 @@ import { useX, Btn, Tile, MiniRing, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { ALL_TOPICS as TOPICS } from '../topics';
 import { enReadiness } from '../engine/english';
-import { statsFor, strengthOf, nextSimDate, fmtDay, buildErrors, openErrors } from '../engine/brain';
+import { statsFor, strengthOf, nextSimDate, fmtDay, openErrors } from '../engine/brain';
 import { dir } from '../../design/rtl';
 import PrepSheet, { PREP, prepCount } from '../components/ExamPrep';
 
@@ -41,7 +41,7 @@ export default function ExamPractice({ navigation }) {
       <Reveal index={1}>
         <View style={{ gap: 10, marginTop: 12 }}>
           <Tile icon="clipboard-outline" title="בדיקה שבועית" sub="32 שאלות · 30 דקות בזמן אמת" onPress={() => navigation.navigate('Quiz', { mode: 'weekly' })} />
-          <Tile icon="bookmark-outline" title="מחברת הטעויות" sub={errs ? 'כל שאלה חוזרת עד שעונים נכון פעמיים' : 'ריקה כרגע'} big={errs || null} onPress={() => navigation.navigate('Errors')} />
+          <Tile icon="bookmark-outline" title="מחברת הטעויות" sub={errs ? 'שאלות חדשות מאותו סוג, עד תשובה נכונה בשני ימים' : 'ריקה כרגע'} big={errs || null} onPress={() => navigation.navigate('Errors')} />
           <Tile icon="videocam-outline" title="הכנה ליום המבחן" sub={`Zoom, מחשב, 2 דפי טיוטה · ${prepCount(state.settings)} מתוך ${PREP.length} מוכנים`} onPress={() => setPrepOpen(true)} />
         </View>
         <PrepSheet visible={prepOpen} onClose={() => setPrepOpen(false)} />

@@ -13,7 +13,7 @@ import { SIM_SECTIONS, TOPIC } from '../topics';
 import { buildEnBlock, EN_DAILY_FROM } from '../engine/english';
 import { keyOf } from '../engine/time';
 import { seedFrom } from '../gen/rng';
-import { makeQuestion, freshItem } from '../gen';
+import { makeQuestion, freshItem, historyOf } from '../gen';
 import { fmtClock } from './Quiz';
 import { dir } from '../../design/rtl';
 import { haptic } from '../../design/haptics';
@@ -30,12 +30,13 @@ const sectionsOf = (sim) => sim.sections || SIM_SECTIONS;
 
 function freshSim(state) {
   const startedAt = Date.now();
+  const hist = historyOf(state.attempts);
   const sections = keyOf() >= EN_DAILY_FROM ? [...SIM_SECTIONS, EN_SECTION] : SIM_SECTIONS;
   return {
     startedAt, section: 0, phase: 'intro', qIdx: 0, secElapsed: 0, sections,
     items: sections.map((sec) => (sec.topic === 'english'
       ? buildEnBlock(`sim-${startedAt}`, state)
-      : Array.from({ length: sec.count }, (_, i) => freshItem({ topic: sec.topic, sub: null, seed: seedFrom('sim', startedAt, sec.topic, i) })))),
+      : Array.from({ length: sec.count }, (_, i) => freshItem({ topic: sec.topic, sub: null, seed: seedFrom('sim', startedAt, sec.topic, i) }, hist)))),
     answers: sections.map((sec) => Array.from({ length: sec.count }, () => ({ chosen: null, ms: 0, first: null, changes: 0 }))),
     meta: [],
   };
@@ -151,6 +152,13 @@ export default function Sim({ navigation, route }) {
   useEffect(() => { runStart.current = Date.now(); qStart.current = Date.now(); }, []);
 
   const unanswered = sim.answers[sim.section].filter((x) => x.chosen == null).length;
+  // כל עוד נשאר זמן, אי אפשר לסיים פרק עם שאלות ריקות: אין קנס על ניחוש, וריקה היא אפס בטוח.
+  // כשהזמן נגמר הפרק נסגר לבד.
+  const toBlank = () => {
+    setEndOpen(false);
+    setSim((s) => { const k = s.answers[s.section].findIndex((x) => x.chosen == null); return k < 0 ? s : { ...snapshot(s), qIdx: k }; });
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
 
   // מקלדת: 1–4 בוחרים, Enter / חץ שמאלה = הבאה, חץ ימינה = הקודמת
   useKeys((k) => {
@@ -226,14 +234,14 @@ export default function Sim({ navigation, route }) {
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 18, paddingTop: 10, paddingBottom: insets.bottom + 14, borderTopWidth: 1, borderColor: c.mist }}>
         <Btn wrapStyle={{ flex: 1 }} variant="line" label="הקודמת" disabled={sim.qIdx === 0} onPress={() => move(-1)} />
         {sim.qIdx === sec.count - 1 ? (
-          <Btn wrapStyle={{ flex: 2 }} label="סיום הפרק" onPress={() => (unanswered ? setEndOpen(true) : endSection(false))} />
+          <Btn wrapStyle={{ flex: 2 }} label={unanswered ? `נשארו ${unanswered} ריקות` : 'סיום הפרק'} icon={unanswered ? 'alert-circle-outline' : undefined} onPress={() => (unanswered ? setEndOpen(true) : endSection(false))} />
         ) : (
           <Btn wrapStyle={{ flex: 2 }} label={a.chosen == null ? 'דילוג' : 'הבאה'} variant={a.chosen == null ? 'line' : 'primary'} onPress={() => move(1)} />
         )}
       </View>
-      <ExamSheet visible={endOpen} onClose={() => setEndOpen(false)} title="לסיים את הפרק?"
-        body={`${unanswered} שאלות בלי תשובה. במבחן אין קנס על ניחוש — עדיף לסמן משהו.`}
-        primary="סיום הפרק" onPrimary={() => endSection(false)} secondary="לחזור לשאלות" />
+      <ExamSheet visible={endOpen} onClose={() => setEndOpen(false)} title={unanswered === 1 ? 'נשארה שאלה אחת ריקה' : `נשארו ${unanswered} שאלות ריקות`}
+        body="עוד יש זמן, ואין קנס על ניחוש. שאלה ריקה היא אפס בטוח, וניחוש הוא 25%. אפשר לסיים את הפרק אחרי שמסמנים תשובה בכל השאלות."
+        primary="לשאלה הריקה הראשונה" onPrimary={toBlank} secondary="סגירה" />
       <SimExit c={c} open={exitOpen} onClose={() => setExitOpen(false)} onPause={pause} onCancel={cancel} />
     </View>
   );
