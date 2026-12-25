@@ -13,7 +13,7 @@ import { Sequence, FigureCell, Matrix, TechDiagram, ChartView } from '../compone
 import { figuresQuestion } from '../gen/figures';
 import { LETTERS } from '../components/QuestionView';
 import { ease, keep } from '../../design/tokens';
-import { IS_RTL } from '../../design/rtl';
+import { IS_RTL, rtl } from '../../design/rtl';
 import { haptic } from '../../design/haptics';
 
 // ============================================================================
@@ -156,14 +156,14 @@ export default function Lesson({ navigation, route }) {
             <Text style={{ fontFamily: font.b, fontSize: 14, color: c.deep }}>{slide.tag}</Text>
           </View>
           <Text style={[t.h3, { fontSize: 28, lineHeight: 34, marginTop: 12, marginBottom: 10 }]}>{slide.title}</Text>
-          {(slide.body || []).map((p, k) => <Text key={k} style={[t.lead, { marginBottom: 12 }]}>{p}</Text>)}
+          {(slide.body || []).map((p, k) => <Text key={k} style={[t.lead, { marginBottom: 12 }]}>{rtl(p)}</Text>)}
           <Diagram d={slide.diagram} width={width - 40} />
           {slide.steps ? (
             <View style={{ gap: 10 }}>
               {slide.steps.map((s, k) => (
                 <View key={k} style={{ flexDirection: 'row', gap: 12, ...c.card, borderRadius: 16, padding: 14 }}>
                   <Text style={{ fontFamily: font.h, fontSize: 19, color: c.steel, width: 20 }}>{k + 1}</Text>
-                  <Text style={[t.lead, { flex: 1, fontSize: 18, lineHeight: 27 }]}>{s}</Text>
+                  <Text style={[t.lead, { flex: 1, fontSize: 18, lineHeight: 27 }]}>{rtl(s)}</Text>
                 </View>
               ))}
             </View>

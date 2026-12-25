@@ -16,7 +16,7 @@ import { WORDS } from '../data/words';
 import { todaysDeck, wordStats } from './srs';
 import { okDaysOf, errorVariant, errorAfter } from './errors';
 import { HARD_ORDER, SORT_FROM, planDeck, deckMinutes, sortInfo } from './words';
-import { englishTasks, buildEnBlock, EN_DIAG_DAY, enReadiness, enDiagResult, enLevel, enSubStats, enSubName, EN_SUBS, enDiagDone, EN_LEVEL_NAMES } from './english';
+import { englishTasks, buildEnBlock, buildEnTopic, EN_DIAG_DAY, enReadiness, enDiagResult, enLevel, enSubStats, enSubName, EN_SUBS, enDiagDone, EN_LEVEL_NAMES } from './english';
 
 export const TARGET = 0.9;           // היעד ביום המבחן ("100, לא 95")
 export const START_BASE = 0.25;      // הערכת פתיחה לפני שיש נתונים (= ניחוש)
@@ -253,9 +253,10 @@ export function buildDaily(state, day, count) {
 }
 
 export function buildTopic(state, topic, sub, count = 10, salt = '', day = keyOf()) {
+  if (topic === 'english' && !sub) return buildEnTopic(state, count, salt, day);
   const r = makeRng(seedFrom('topic', topic, sub || '', salt));
-  const lv = topic === 'english' ? (sub ? enLevel(state, sub) : 2) : levelFor(state.attempts, topic).level;
-  const lvs = topic === 'english' ? Array(count).fill(lv) : mixLevels(lv, count, lowShare(lv, 'topic', day, state.settings?.examDate), makeRng(seedFrom('mix', topic, salt)));
+  const lv = topic === 'english' ? enLevel(state, sub) : levelFor(state.attempts, topic).level;
+  const lvs = mixLevels(lv, count, lowShare(lv, 'topic', day, state.settings?.examDate), makeRng(seedFrom('mix', topic, salt)));
   return Array.from({ length: count }, (_, i) => ({
     topic, sub: sub || pickSub(state.attempts, topic, r), seed: seedFrom('t', topic, sub || '', salt, i), lv: lvs[i],
   }));

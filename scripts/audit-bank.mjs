@@ -11,7 +11,7 @@ const { makeQuestion, freshItem, signature, readableChart } = await imp('gen/ind
 const { TOPICS, EN_TOPIC } = await imp('topics.js');
 const { WORDS } = await imp('data/words.js');
 const { PAIR_GROUPS_6: PAIR_GROUPS } = await imp('data/analogyPairs.js');
-const { EN_GRAMMAR, EN_PASSAGES, EN_CONTEXT } = await imp('data/english.js');
+const { EN_GRAMMAR, EN_PASSAGES, EN_CONTEXT, EN_MINI, EN_RETIRED } = await imp('data/english.js');
 const { EN_POOL } = await imp('gen/english.js');
 
 const eq = (a, b) => Math.abs(a - b) < 1e-6;
@@ -517,8 +517,9 @@ const enBad = (why, x) => { en.bad++; problems++; fail[`אנגלית: ${why}`] =
 const ids = new Set();
 for (const g of EN_GRAMMAR) { en.n++; if (ids.has(g.id)) enBad('מזהה כפול', g); ids.add(g.id); if (new Set(g.o).size !== 4 || !g.s.includes('___') || !g.e) enBad('דקדוק', g); }
 for (const c of EN_CONTEXT) { en.n++; if (ids.has(c.id)) enBad('מזהה כפול', c); ids.add(c.id); if (new Set(c.o).size !== 4 || !c.s.includes(c.w)) enBad('מילה בהקשר', c); }
+for (const p of EN_MINI) { en.n++; const q = p.q[0]; if (ids.has(p.id)) enBad('מזהה כפול', p); ids.add(p.id); if (p.q.length !== 1 || new Set(q.o).size !== 4 || !q.e) enBad('קטע קצרצר', p); }
 for (const p of EN_PASSAGES) { if (ids.has(p.id)) enBad('מזהה כפול', p); ids.add(p.id); if (p.q.length !== 3) enBad('קטע בלי 3 שאלות', p); for (const q of p.q) { en.n++; if (new Set(q.o).size !== 4 || !q.e) enBad('קריאה', q); } }
-const sents = [...EN_GRAMMAR.map((g) => g.s + J([...g.o].sort())), ...EN_CONTEXT.map((c) => c.s)]; if (new Set(sents).size !== sents.length) enBad('משפט כפול', sents.filter((x, i) => sents.indexOf(x) !== i).slice(0, 3));
+const sents = [...EN_GRAMMAR.map((g) => [g.id, g.s]), ...EN_CONTEXT.map((c) => [c.id, c.s]), ...EN_MINI.map((p) => [p.id, p.p])].filter(([id]) => !EN_RETIRED.has(id)).map((x) => x[1]); if (new Set(sents).size !== sents.length) enBad('משפט כפול', sents.filter((x, i) => sents.indexOf(x) !== i).slice(0, 3));
 
 console.log(`תת־נושא                          שאלות שונות מתוך ${N} (רמות 1–5)`);
 for (const [t, s, name, p] of rows) console.log(`${t.padEnd(11)}${s.padEnd(10)}${p.map((x) => String(x).padStart(6)).join('')}   ${name}`);

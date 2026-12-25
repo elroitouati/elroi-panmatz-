@@ -26,7 +26,7 @@ export const TOPICS = [
 export const EN_TOPIC = { id: 'english', name: 'אנגלית', short: 'אנגלית', icon: 'language', weight: 0,
   subs: [['gPres', 'הווה פשוט ומתמשך'], ['gPast', 'עבר פשוט וחריגים'], ['gPastCont', 'עבר מתמשך'], ['gPerf', 'הווה מושלם'],
     ['gFut', 'עתיד ותנאי ראשון'], ['gComp', 'השוואה'], ['gPrep', 'מילות יחס'], ['gArt', 'a/an/the וכמויות'],
-    ['gConn', 'מילות קישור'], ['gRel', 'כינויי זיקה'], ['gModal', 'פעלים מודאליים'], ['gPass', 'סביל ותנאי שני'],
+    ['gConn', 'מילות קישור'], ['gRel', 'כינויי זיקה'], ['gModal', 'פעלים מודאליים'], ['gPass', 'סביל ותנאי שני'], ['gWord', 'בחירת מילה'],
     ['rMain', 'קריאה: רעיון מרכזי'], ['rDetail', 'קריאה: פרט'], ['rInfer', 'קריאה: הסקה'], ['rPurpose', 'קריאה: מטרה'],
     ['ctx', 'מילים בהקשר']] };
 export const ALL_TOPICS = [...TOPICS, EN_TOPIC];

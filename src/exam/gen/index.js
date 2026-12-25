@@ -206,7 +206,9 @@ export function freshItem(it, hist = null) {
   if (it.topic === 'english') {
     if (it.ref) return seen(it);
     const pool = EN_POOL[sub], lvOf = Object.fromEntries(pool.map((x) => [x.ref, x.lv]));
-    const ref = pickBank(r, 'english', pool.map((x) => x.ref), h, (id) => Math.abs(lvOf[id] - lv));
+    // שאלת קריאה בודדת: קודם קטעים קצרצרים. הקטעים הארוכים נשמרים לתרגול היומי, שם יש עליהם 3 שאלות
+    const long = new Set(pool.filter((x) => x.pid).map((x) => x.ref));
+    const ref = pickBank(r, 'english', pool.map((x) => x.ref), h, (id) => Math.abs(lvOf[id] - lv) + (long.has(id) ? 1.5 : 0));
     return seen({ ...it, sub, ref, lv: lvOf[ref] });
   }
   if (it.topic === 'vocab') {

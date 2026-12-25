@@ -61,3 +61,7 @@ export function isolate(value) {
   if (value === null || value === undefined) return '';
   return FSI + String(value) + PDI;
 }
+
+// טקסט עברי שמתחיל במילה באנגלית ("yesterday = עבר פשוט") נקבע אוטומטית כמשמאל לימין והסדר מתהפך.
+// סימן כיוון (RLM) בתחילת כל שורה שומר אותו מימין לשמאל. טקסט בלי עברית לא משתנה.
+export const rtl = (text) => String(text).split('\n').map((l) => (/[א-ת]/.test(l) && /^[^א-ת]*[A-Za-z]/.test(l) ? `\u200F${l}` : l)).join('\n');

@@ -1,25 +1,26 @@
 // ============================================================================
 //  שאלות אנגלית מתוך הבנק (data/english.js) — לא מחולל אקראי.
-//  ref = מזהה פריט קבוע: g### (דקדוק), c## (מילה בהקשר), p##.i (שאלה i על קטע).
+//  ref = מזהה פריט קבוע: g### (דקדוק), c## (מילה בהקשר), p##.i (שאלה i על קטע), t###.0 (קטע קצרצר עם שאלה אחת).
 //  בלי ref: בוחרים פריט לפי זרע, תת־נושא ורמה (סימולציה, תרגול נושא).
 //  סדר התשובות נקבע לפי הזרע בלבד — כך שחזור ממחברת הטעויות זהה למקור.
 // ============================================================================
 import { makeRng, seedFrom } from './rng';
-import { EN_GRAMMAR, EN_PASSAGES, EN_CONTEXT } from '../data/english';
+import { EN_GRAMMAR, EN_PASSAGES, EN_CONTEXT, EN_MINI, EN_RETIRED } from '../data/english';
 
 export const EN_READ = ['rMain', 'rDetail', 'rInfer', 'rPurpose'];
-export const EN_GRAMMAR_SUBS = ['gPres', 'gPast', 'gPastCont', 'gPerf', 'gFut', 'gComp', 'gPrep', 'gArt', 'gConn', 'gRel', 'gModal', 'gPass'];
+export const EN_GRAMMAR_SUBS = ['gPres', 'gPast', 'gPastCont', 'gPerf', 'gFut', 'gComp', 'gPrep', 'gArt', 'gConn', 'gRel', 'gModal', 'gPass', 'gWord'];
 
 const G = Object.fromEntries(EN_GRAMMAR.map((g) => [g.id, g]));
-const P = Object.fromEntries(EN_PASSAGES.map((p) => [p.id, p]));
+const P = Object.fromEntries([...EN_PASSAGES, ...EN_MINI].map((p) => [p.id, p]));
 const C = Object.fromEntries(EN_CONTEXT.map((c) => [c.id, c]));
 
-// כל הפריטים לפי תת־נושא: [{ ref, lv, pid? }]
+// כל הפריטים לפי תת־נושא: [{ ref, lv, pid? (קטע עם 3 שאלות), til? (בסגנון המבחן), mini? }]. בלי הכפולים שיצאו מהסבב
 export const EN_POOL = (() => {
   const pool = {};
-  const add = (sub, x) => { (pool[sub] = pool[sub] || []).push(x); };
+  const add = (sub, x) => { if (EN_RETIRED.has(x.ref) || EN_RETIRED.has(x.pid)) return; (pool[sub] = pool[sub] || []).push(x); };
   EN_GRAMMAR.forEach((g) => add(g.sub, { ref: g.id, lv: g.lv }));
-  EN_PASSAGES.forEach((p) => p.q.forEach((q, i) => add(q.type, { ref: `${p.id}.${i}`, lv: p.lv, pid: p.id })));
+  EN_PASSAGES.forEach((p) => p.q.forEach((q, i) => add(q.type, { ref: `${p.id}.${i}`, lv: p.lv, pid: p.id, til: !!p.til })));
+  EN_MINI.forEach((p) => add(p.q[0].type, { ref: `${p.id}.0`, lv: p.lv, mini: true }));
   EN_CONTEXT.forEach((c) => add('ctx', { ref: c.id, lv: c.lv }));
   return pool;
 })();
@@ -28,7 +29,7 @@ export function enItem(ref) {
   if (!ref) return null;
   if (G[ref]) return { kind: 'g', sub: G[ref].sub, lv: G[ref].lv, g: G[ref] };
   if (C[ref]) return { kind: 'c', sub: 'ctx', lv: C[ref].lv, c: C[ref] };
-  const m = /^(p\d+)\.(\d)$/.exec(ref);
+  const m = /^([pt]\d+)\.(\d)$/.exec(ref);
   if (m && P[m[1]] && P[m[1]].q[Number(m[2])]) {
     const p = P[m[1]], q = p.q[Number(m[2])];
     return { kind: 'r', sub: q.type, lv: p.lv, p, q };

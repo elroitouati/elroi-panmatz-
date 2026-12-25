@@ -13,7 +13,7 @@ import { useExam } from '../ExamContext';
 import { WORD } from '../data/words';
 import { ease, keep } from '../../design/tokens';
 import { haptic } from '../../design/haptics';
-import { ltr } from '../../design/rtl';
+import { ltr, rtl } from '../../design/rtl';
 
 // ============================================================================
 //  כרטיסיות בסגנון Quizlet.
@@ -196,7 +196,7 @@ export default function Cards({ navigation, route }) {
                 style={[{ width: cardW, height: cardH, borderRadius: 26, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', padding: 24,
                   shadowColor: c.shadow, shadowOpacity: c.dark ? 0.4 : 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 6 }, cardStyle]}>
                 {flipped ? (
-                  <Text style={{ fontFamily: font.h, fontSize: 34, lineHeight: 42, color: c.ink, textAlign: 'center' }}>{w.m}</Text>
+                  <Text style={{ fontFamily: font.h, fontSize: 34, lineHeight: 42, color: c.ink, textAlign: 'center' }}>{rtl(w.m)}</Text>
                 ) : (
                   <Text style={{ fontFamily: font.h, fontSize: 44, lineHeight: 52, color: c.ink, textAlign: 'center' }}>{w.w}</Text>
                 )}

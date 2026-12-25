@@ -30,7 +30,7 @@ export default function TopicHub({ navigation, route }) {
   const en = topic === 'english';
   const lv = en ? null : levelFor(state.attempts, topic);
   const level = en ? enOverall(state) : lv.level;
-  const step = en ? `ממוצע של כל הסוגים. ${LEVEL_RUN} נכונות ברצף בסוג מעלות בו רמה.`
+  const step = en ? `ממוצע של כל הסוגים, חצי ממנו קריאה. ${LEVEL_RUN} נכונות ברצף בסוג מעלות בו רמה.`
     : lv.level === LEVEL_MAX ? 'הרמה הכי גבוהה. 3 טעויות ברצף מורידות רמה אחת.' : `${LEVEL_RUN} נכונות ברצף ברמה הזו מעלות ל"${LEVEL_NAMES[lv.level + 1]}".`;
   const keep = !en && lv.level > 1 ? (lv.level === 2 ? 'בתרגול משולבות גם שאלות ברמה 1, כדי לשמור על הבסיס.' : 'בתרגול משולבות גם שאלות ברמות 1–2, כדי לשמור על רמת המבחן.') : null;
 

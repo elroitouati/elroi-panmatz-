@@ -279,7 +279,7 @@ ok(gram === 0, `logic grammar (${gram})`);
   const d = E.buildEnDiagnostic();
   const cnt = (f) => d.filter(f).length;
   ok(d.length === 24 && cnt((x) => x.sub.startsWith('g')) === 12 && new Set(d.filter((x) => x.sub.startsWith('g')).map((x) => x.sub)).size === 12
-    && cnt((x) => x.sub.startsWith('r')) === 6 && cnt((x) => x.sub === 'ctx') === 6, 'אבחון: 12 דקדוק (אחד מכל נושא), 6 קריאה, 6 מילים בהקשר');
+    && cnt((x) => x.sub.startsWith('r')) === 8 && cnt((x) => x.sub === 'ctx') === 4, 'אבחון: 12 דקדוק (אחד מכל נושא), 8 קריאה, 4 מילים בהקשר');
   // שחזור לפי המזהה (מחברת טעויות) נותן בדיוק אותה שאלה
   const q1 = makeQuestion(d[3]); const q2 = makeQuestion({ topic: 'english', sub: q1.sub, seed: d[3].seed, ref: q1.ref, qid: q1.id });
   ok(q1.id === q2.id && JSON.stringify(q1.options) === JSON.stringify(q2.options), 'שחזור שאלת אנגלית זהה');
@@ -297,7 +297,21 @@ ok(gram === 0, `logic grammar (${gram})`);
   ok(p27.tasks.some((x) => x.id === 'english') && p27.tasks.some((x) => x.id === 'encards'), 'מ־27.12: אנגלית 10 דק׳ + כרטיסיות');
   ok(practice.minutes === plain.minutes && practice.count === plain.count, 'האנגלית לא מורידה זמן או שאלות מהתרגול המעורב');
   const daily = E.buildEnDaily(done, '2026-12-27');
-  ok(daily.filter((x) => x.sub.startsWith('g')).length === 6 && daily.filter((x) => x.sub.startsWith('r')).length === 3, 'יומי: 6 דקדוק + קטע עם 3 שאלות');
+  ok(daily.filter((x) => x.sub.startsWith('g')).length === 4 && daily.filter((x) => x.sub.startsWith('r')).length === 5, 'יומי: 4 השלמות, 2 קטעים קצרצרים וקטע עם 3 שאלות');
+  { // בנק בסגנון תיל: תקינות, והתשובה הנכונה לא בולטת באורך שלה
+    const qs = [...EB.EN_PASSAGES, ...EB.EN_MINI].filter((p) => !EB.EN_RETIRED.has(p.id)).flatMap((p) => p.q);
+    ok(EB.EN_MINI.length >= 70 && EB.EN_MINI.every((p) => p.q.length === 1 && p.p.split(/\s+/).length <= 50 && new Set(p.q[0].o).size === 4 && p.q[0].e), `${EB.EN_MINI.length} קטעים קצרצרים`);
+    const clear = qs.filter((x) => x.o[0].length >= 1.15 * Math.max(...x.o.slice(1).map((o) => o.length))).length;
+    ok(clear / qs.length < 0.2, `התשובה הנכונה הכי ארוכה בבירור רק ב־${clear} מתוך ${qs.length}`);
+    const bl = brain.buildWeekly('2027-01-08', done).slice(32), bt = brain.buildTopic(done, 'english', null, 10, 'x', '2026-12-28');
+    ok(bl.filter((x) => x.sub.startsWith('r')).length === 5 && bl.every((x) => x.lv <= 3), 'בלוק הבדיקה: 5 מתוך 8 קריאה, סביב רמת המבחן');
+    ok(bt.length === 10 && bt.filter((x) => x.sub.startsWith('r')).length >= 6 && new Set(bt.map((x) => x.ref)).size === 10, 'תרגול חופשי באנגלית: רוב השאלות קריאה, בלי כפולות');
+    const top = { ...done, attempts: E.EN_SUBS.flatMap((sub) => Array.from({ length: 16 }, (_, i) => ({ t: i, d: '2026-12-27', mode: 'english', topic: 'english', sub, ref: 'x', lv: 1 + (i >> 2), ok: true, ms: 9000 }))) };
+    ok(E.enLevel(top, 'rInfer') === 4 && E.buildEnDaily(top, '2027-01-14').every((x) => x.lv <= 3) && E.buildEnDaily(top, '2027-01-04').some((x) => x.lv >= 3), 'בשבוע האחרון האנגלית ברמת המבחן, גם למי שברמה 4');
+    const re = makeQuestion({ topic: 'english', sub: 'rDetail', seed: 5, ref: 't102.0' }), rErr = { ...done, errors: { [re.id]: { topic: 'english', sub: 'rDetail', seed: 5, ref: 't102.0', at: '2026-12-27', ts: 1 } } };
+    const back = E.buildEnDaily(rErr, '2026-12-28')[0];
+    ok(back.retry && back.sub === 'rDetail' && back.ref !== 't102.0' && /^t/.test(back.ref), 'טעות בקריאה חוזרת עם קטע קצרצר אחר');
+  }
   // טעויות אנגלית מאתמול — באנגלית, לא בחזרה על טעויות של הפסיכוטכני
   const errQ = makeQuestion(daily[0]);
   const withErr = { ...done, errors: { [errQ.id]: { topic: 'english', sub: errQ.sub, seed: daily[0].seed, ref: errQ.ref, at: '2026-12-27', ts: 1 } } };

@@ -8,7 +8,7 @@ import { useX, font, Kbd } from '../ui';
 import { TOPIC } from '../topics';
 import { Matrix, FigureCell, Sequence, ChartView, TechDiagram } from './Visuals';
 import { haptic } from '../../design/haptics';
-import { ltr, isoNums } from '../../design/rtl';
+import { ltr, isoNums, rtl } from '../../design/rtl';
 import { expandFor } from '../data/expand';
 import { lessonFor } from '../data/lessons';
 import { ease, keep } from '../../design/tokens';
@@ -74,7 +74,7 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
         return (
           <View style={{ gap: 14 }}>
             <View style={{ ...c.card, paddingVertical: 18, paddingHorizontal: 18 }}>
-              <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 18, color: c.ink, marginBottom: 6 }]}>{q.passage.t}</Text>
+              {q.passage.t ? <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 18, color: c.ink, marginBottom: 6 }]}>{q.passage.t}</Text> : null}
               <Text style={[EN_TEXT, { fontFamily: font.r, fontSize: 17, lineHeight: 27, color: c.ink }]}>{q.passage.p}</Text>
             </View>
             <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 19, lineHeight: 27, color: c.ink }]}>{q.question}</Text>
@@ -187,7 +187,7 @@ export function Explain({ q, ok }) {
         <Ionicons name={ok ? 'checkmark-circle' : 'information-circle'} size={22} color={ok ? c.ok : c.bad} />
         <Text style={[t.strong, { color: ok ? c.ok : c.bad }]}>{ok ? 'נכון' : `התשובה הנכונה: ${LETTERS[q.answer]}`}</Text>
       </View>
-      <Text style={t.body}>{isoNums(q.explain)}</Text>
+      <Text style={t.body}>{rtl(isoNums(q.explain))}</Text>
       <ExpandMore q={q} accent={ok ? c.ok : c.bad} />
     </Rise>
   );
@@ -212,13 +212,13 @@ function ExpandMore({ q, accent }) {
           {more.rule ? (
             <View>
               <Text style={[t.strong, { marginBottom: 4 }]}>{`הכלל: ${more.rule.title}`}</Text>
-              {more.rule.lines.map((l, i) => <Text key={i} style={[t.body, { marginBottom: 4 }]}>{isoNums(l)}</Text>)}
+              {more.rule.lines.map((l, i) => <Text key={i} style={[t.body, { marginBottom: 4 }]}>{rtl(isoNums(l))}</Text>)}
             </View>
           ) : null}
           {more.method ? (
             <View>
               <Text style={[t.strong, { marginBottom: 4 }]}>{`איך ניגשים: ${more.method.title}`}</Text>
-              {more.method.steps.map((s, i) => <Text key={i} style={[t.body, { marginBottom: 3 }]}>{`${i + 1}. ${isoNums(s)}`}</Text>)}
+              {more.method.steps.map((s, i) => <Text key={i} style={[t.body, { marginBottom: 3 }]}>{rtl(`${i + 1}. ${isoNums(s)}`)}</Text>)}
             </View>
           ) : null}
           {nav ? (

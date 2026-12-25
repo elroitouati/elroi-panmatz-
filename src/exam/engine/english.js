@@ -1,9 +1,11 @@
 // ============================================================================
 //  אנגלית — נושא תשיעי, עם מסלול משלו (לא נוגע בתרגול הפסיכוטכני):
 //  • שישי 25.12: אבחון פתיחה — 24 שאלות, בלי שעון גלוי, רמת פתיחה לכל תת־נושא.
-//  • מ־26.12 (חוץ משבת): "אנגלית 10 דק׳" — טעויות מאתמול, 6 דקדוק מסתגל,
-//    קטע עם 3 שאלות, ואחר כך 5 כרטיסיות. נוסף על התרגול המלא.
+//  • מ־26.12 (חוץ משבת): "אנגלית 10 דק׳" — טעויות מאתמול, 4 השלמות משפט,
+//    2 קטעים קצרצרים, קטע עם 3 שאלות, ואחר כך כרטיסיות. נוסף על התרגול המלא.
 //  • בבדיקה השבועית ובסימולציות: בלוק של 8 שאלות.
+//  הדגש על קריאה: בדף הדוגמאות הרשמי של תיל לידע באנגלית 4 מתוך 5 השאלות הן הבנת הנקרא,
+//  מקטעים של 2–3 משפטים ועד כ־100 מילים, ואחת השלמת משפט. מספר השאלות והזמן לא פורסמו.
 //  • מוכנות נפרדת לאנגלית. לא מדללת את מוכנות הפסיכוטכני.
 // ============================================================================
 import { EN_POOL, EN_READ, EN_GRAMMAR_SUBS, enItem } from '../gen/english';
@@ -20,7 +22,17 @@ export const EN_SUBS = EN_TOPIC.subs.map(([id]) => id);
 const EN_SUB_NAME = Object.fromEntries(EN_TOPIC.subs);
 export const enSubName = (sub) => EN_SUB_NAME[sub] || '';
 export const EN_MAX_LEVEL = 4;
-export const EN_LEVEL_NAMES = [null, 'בסיס (A2)', 'A2+', 'B1', 'B1+'];
+export const EN_LEVEL_NAMES = [null, 'בסיס', 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
+const EXAM_LV = 2; // הרמה של הדוגמאות הרשמיות
+// משקל בציון המוכנות וברמה הכללית: קריאה חצי, השלמת משפט, מילים
+const PART = (sub) => (EN_READ.includes(sub) ? 'read' : sub === 'ctx' ? 'words' : 'fill');
+const PART_W = { read: 0.5, fill: 0.35, words: 0.15 };
+const weighted = (f) => Object.entries(PART_W).reduce((a, [k, w]) => {
+  const subs = EN_SUBS.filter((s) => PART(s) === k);
+  return a + (w * subs.reduce((x, s) => x + f(s), 0)) / subs.length;
+}, 0);
+// בשבוע האחרון עובדים ברמת המבחן בלבד
+const finalWeek = (state, day) => { const left = dayDiff(day, state.settings?.examDate || '2027-01-19'); return left >= 0 && left <= 7; };
 
 // זמן יעד לשאלה (שניות): דקדוק ומילים עד 20, קריאה ~50 (כולל קריאת הקטע)
 export const enBudget = (sub) => (EN_READ.includes(sub) ? 50000 : 20000);
@@ -79,10 +91,10 @@ export function enLevel(state, sub, res = enDiagResult(state)) {
   return level;
 }
 
-// הרמה הכללית באנגלית: ממוצע הרמות של כל הסוגים
+// הרמה הכללית באנגלית: ממוצע הרמות של הסוגים, וחצי מהמשקל הוא קריאה
 export function enOverall(state) {
   const res = enDiagResult(state);
-  return Math.round(EN_SUBS.reduce((a, s) => a + enLevel(state, s, res), 0) / EN_SUBS.length);
+  return Math.round(weighted((s) => enLevel(state, s, res)));
 }
 
 // שליטה בתת־נושא (כמו בפסיכוטכני: הנחה של 25% שדועכת עם הנתונים)
@@ -103,10 +115,10 @@ export function enSubStats(state, sub) {
   return { n, mastery, acc, avgMs, budget: enBudget(sub), slow: !!avgMs && avgMs > enBudget(sub) };
 }
 
-// מוכנות באנגלית = ממוצע השליטה בכל 17 תתי־הנושאים (שלא תורגל = ניחוש)
+// מוכנות באנגלית: קריאה 50%, השלמת משפט 35%, מילים 15% (מה שלא תורגל = ניחוש)
 export function enReadiness(state) {
-  const subs = EN_SUBS.map((s) => enSubStats(state, s));
-  const value = subs.reduce((a, x) => a + x.mastery * (x.slow ? 0.9 : 1), 0) / subs.length;
+  const by = Object.fromEntries(EN_SUBS.map((s) => [s, enSubStats(state, s)])), subs = Object.values(by);
+  const value = weighted((s) => by[s].mastery * (by[s].slow ? 0.9 : 1));
   const n = subs.reduce((a, x) => a + x.n, 0);
   return { value, n, covered: subs.filter((x) => x.n >= 3).length, total: subs.length, solid: n >= 80 };
 }
@@ -154,29 +166,36 @@ const asItem = (x, seed) => ({ topic: 'english', sub: enItem(x.ref).sub, seed, r
 // קטע שלם (3 שאלות) ברמה הקרובה, שעוד לא נקרא, ועדיף שיש בו סוג שאלה מסוים
 function pickPassage(r, lv, seen, type) {
   const byPid = {};
-  for (const sub of EN_READ) for (const x of EN_POOL[sub]) (byPid[x.pid] = byPid[x.pid] || []).push(x);
-  const all = Object.entries(byPid).map(([pid, qs]) => ({ pid, qs: qs.sort((a, b) => (a.ref < b.ref ? -1 : 1)), lv: qs[0].lv }));
+  for (const sub of EN_READ) for (const x of EN_POOL[sub]) if (x.pid) (byPid[x.pid] = byPid[x.pid] || []).push(x);
+  const all = Object.entries(byPid).map(([pid, qs]) => ({ pid, qs: qs.sort((a, b) => (a.ref < b.ref ? -1 : 1)), lv: qs[0].lv, til: qs[0].til }));
   const unseen = all.filter((p) => !p.qs.some((q) => seen.has(q.ref)));
   let pool = unseen.length ? unseen : all;
+  // קטעים בסגנון המבחן קודם, כל עוד הם לא רחוקים מהרמה
+  const til = pool.filter((p) => p.til && Math.abs(p.lv - lv) <= 1);
+  if (til.length) pool = til;
   if (type) { const withType = pool.filter((p) => p.qs.some((q) => enItem(q.ref).sub === type)); if (withType.length) pool = withType; }
   return r.pick(near(pool, lv));
 }
 
-// ---- אבחון פתיחה: 12 דקדוק, 2 קטעים × 3, 6 מילים בהקשר ----
+// קטעים קצרצרים (1–3 משפטים ושאלה אחת), אחד מכל סוג שאלה ברשימה
+const miniPool = (type) => EN_POOL[type].filter((x) => x.mini);
+
+// ---- אבחון פתיחה: 12 דקדוק, 2 קטעים קצרצרים, 2 קטעים × 3, 4 מילים בהקשר ----
 export function buildEnDiagnostic() {
   const r = makeRng(seedFrom('endiag'));
   const items = [];
-  EN_GRAMMAR_SUBS.forEach((sub, i) => {
+  EN_GRAMMAR_SUBS.filter((s) => s !== 'gWord').forEach((sub, i) => {
     const pool = EN_POOL[sub].filter((x) => x.lv === 2);
     items.push(asItem(r.pick(pool.length ? pool : EN_POOL[sub]), seedFrom('endiag', sub, i)));
   });
-  // קטע קצר (~60 מילים) וקטע ארוך (~130 מילים): פרט, רעיון מרכזי, הסקה
+  ['rMain', 'rPurpose'].forEach((type) => items.push(asItem(r.pick(miniPool(type).filter((x) => x.lv === EXAM_LV)), seedFrom('endiag', 'mini', type))));
+  // קטע ברמת המבחן וקטע מעליה
   const order = { rDetail: 0, rMain: 1, rInfer: 2, rPurpose: 3 };
-  for (const pid of ['p15', 'p20']) {
+  for (const pid of ['p604', 'p610']) {
     const qs = EN_READ.flatMap((s) => EN_POOL[s].filter((x) => x.pid === pid)).sort((a, b) => order[enItem(a.ref).sub] - order[enItem(b.ref).sub]);
     qs.forEach((x, k) => items.push(asItem(x, seedFrom('endiag', pid, k))));
   }
-  [2, 2, 3, 3, 4, 4].forEach((lv, k) => {
+  [2, 2, 3, 3].forEach((lv, k) => {
     const pool = EN_POOL.ctx.filter((x) => x.lv === lv && !items.some((y) => y.ref === x.ref));
     items.push(asItem(r.pick(pool), seedFrom('endiag', 'ctx', k)));
   });
@@ -192,45 +211,83 @@ export function buildEnDaily(state, day) {
   // 1. טעויות אנגלית פתוחות (עד 3)
   // במקום אותה שאלה — שאלה אחרת מאותו נושא (מילה בהקשר: אותה מילה, בסדר תשובות אחר)
   Object.entries(state.errors || {})
-    .filter(([, e]) => e.topic === 'english' && e.at < day && !okDaysOf(e).includes(day) && !EN_READ.includes(e.sub))
+    .filter(([, e]) => e.topic === 'english' && e.at < day && !okDaysOf(e).includes(day) && EN_POOL[e.sub])
     .sort((a, b) => okDaysOf(b[1]).length - okDaysOf(a[1]).length || (a[1].at < b[1].at ? -1 : 1))
     .slice(0, 3)
     .forEach(([qid, e], k) => {
-      const x = e.sub === 'ctx' ? { ref: e.ref, lv: enItem(e.ref)?.lv || 2 } : chooseNear(r, EN_POOL[e.sub].filter((y) => y.ref !== e.ref), enItem(e.ref)?.lv || 2, seen, 1)[0];
+      // טעות בקריאה: קטע קצרצר חדש עם אותו סוג שאלה
+      const x = e.sub === 'ctx' ? { ref: e.ref, lv: enItem(e.ref)?.lv || 2 } : chooseNear(r, EN_POOL[e.sub].filter((y) => y.ref !== e.ref && !y.pid), enItem(e.ref)?.lv || 2, seen, 1)[0];
       if (!x || !enItem(x.ref)) return;
       seen.set(x.ref, 1e15);
       items.push({ ...asItem(x, seedFrom('en-err', day, qid, k)), errOf: qid, retry: true });
     });
-  // 2. דקדוק: תתי־הנושאים החלשים, שתיים מכל אחד, ברמה הנוכחית (6 שאלות, ו־10 כשהרמה נמוכה).
+  const last = finalWeek(state, day), low = enLow(state);
+  const cap = (lv) => (last ? Math.min(lv, EXAM_LV) : lv);
+  // 2. השלמת משפט: תתי־הנושאים החלשים, שתיים מכל אחד (4 שאלות, ו־6 כשהרמה נמוכה): אחת ברמה הנוכחית,
+  // ואחת ברמת המבחן, כדי לא לשכוח אותה.
   // תת־נושא שכל השאלות שלו כבר נענו יורד לסוף התור
-  const weak = EN_GRAMMAR_SUBS.map((s) => ({ s, p: enPriority(state, s, res) - (EN_POOL[s].filter((x) => !seen.has(x.ref)).length < 2 ? 3 : 0) })).sort((a, b) => b.p - a.p).slice(0, enLow(state) ? 5 : 3);
+  const weak = EN_GRAMMAR_SUBS.map((s) => ({ s, p: enPriority(state, s, res) - (EN_POOL[s].filter((x) => !seen.has(x.ref)).length < 2 ? 3 : 0) })).sort((a, b) => b.p - a.p).slice(0, low ? 3 : 2);
   weak.forEach(({ s }, i) => {
     const lv = enLevel(state, s, res);
-    chooseNear(r, EN_POOL[s], lv, seen, 2).forEach((x, k) => items.push(asItem(x, seedFrom('en-daily', day, s, i, k))));
+    [cap(lv), Math.min(lv, EXAM_LV)].forEach((want, k) => {
+      const x = chooseNear(r, EN_POOL[s], want, seen, 1)[0];
+      seen.set(x.ref, 1e15);
+      items.push(asItem(x, seedFrom('en-daily', day, s, i, k)));
+    });
   });
-  // 3. קטע עם 3 שאלות, בסבב של סוגי השאלות
-  const type = EN_READ[Math.abs(dayDiff(EN_DAILY_FROM, day)) % EN_READ.length];
+  // 3. קטעים קצרצרים (2, ו־4 כשהרמה נמוכה), כל אחד סוג שאלה אחר, בסבב. הראשון ברמת המבחן
+  const turn = Math.abs(dayDiff(EN_DAILY_FROM, day));
+  const typeAt = (k) => EN_READ[(turn + k) % EN_READ.length];
   const lvR = Math.round(EN_READ.reduce((a, s) => a + enLevel(state, s, res), 0) / EN_READ.length);
-  const p = pickPassage(r, lvR, seen, type);
+  Array.from({ length: low ? 4 : 2 }, (_, k) => {
+    const want = k % 2 ? cap(lvR) : Math.min(lvR, EXAM_LV);
+    const open = (t) => miniPool(t).some((x) => !seen.has(x.ref) && Math.abs(x.lv - want) <= 1);
+    const type = [0, 1, 2, 3].map((j) => typeAt(k + j)).find(open) || typeAt(k); // סוג שנגמרו בו הקטעים החדשים — הבא בתור
+    const x = chooseNear(r, miniPool(type), want, seen, 1)[0];
+    seen.set(x.ref, 1e15);
+    items.push(asItem(x, seedFrom('en-daily', day, 'mini', k)));
+  });
+  // 4. קטע עם 3 שאלות
+  const p = pickPassage(r, cap(lvR), seen, typeAt(2));
   p.qs.forEach((x, k) => items.push(asItem(x, seedFrom('en-daily', day, p.pid, k))));
   return items;
 }
 
-// ---- בלוק של 8 שאלות לבדיקה השבועית ולסימולציה: 5 דקדוק + קטע ----
+// ---- תרגול חופשי של כל האנגלית: קטע עם 3 שאלות, ואחריו קטעים קצרצרים והשלמות משפט לסירוגין ----
+export function buildEnTopic(state, count, salt, day) {
+  const r = makeRng(seedFrom('en-topic', salt));
+  const res = enDiagResult(state), seen = seenRefs(state), items = [];
+  const cap = (lv, i) => (finalWeek(state, day) || i % 2 ? Math.min(lv, EXAM_LV) : lv);
+  const add = (x, k) => { seen.set(x.ref, 1e15); items.push(asItem(x, seedFrom('en-topic', salt, k))); };
+  if (count >= 6) pickPassage(r, cap(enOverall(state), 0), seen, null).qs.forEach((x, k) => add(x, `p${k}`));
+  const types = r.shuffle(EN_READ);
+  const fill = [...EN_GRAMMAR_SUBS, 'ctx'].map((s) => ({ s, p: enPriority(state, s, res) + r.next() * 0.3 })).sort((a, b) => b.p - a.p);
+  for (let i = 0; items.length < count; i++) {
+    const s = i % 2 ? fill[(i >> 1) % fill.length].s : types[(i >> 1) % types.length];
+    add(chooseNear(r, i % 2 ? EN_POOL[s] : miniPool(s), cap(enLevel(state, s, res), i >> 1), seen, 1)[0], i);
+  }
+  return items;
+}
+
+// ---- בלוק של 8 שאלות לבדיקה השבועית ולסימולציה, ברמת המבחן: 3 השלמות משפט, 2 קטעים קצרצרים וקטע ----
 export function buildEnBlock(key, state) {
   const r = makeRng(seedFrom('en-block', key));
   const seen = state ? seenRefs(state) : new Map();
-  const subs = r.sample(EN_GRAMMAR_SUBS, 5);
-  const items = subs.map((s, i) => asItem(chooseNear(r, EN_POOL[s], 2, seen, 1)[0], seedFrom('en-block', key, s, i)));
-  const p = pickPassage(r, 2, seen, null);
+  const items = r.sample(EN_GRAMMAR_SUBS, 3).map((s, i) => asItem(chooseNear(r, EN_POOL[s], EXAM_LV, seen, 1)[0], seedFrom('en-block', key, s, i)));
+  r.sample(EN_READ, 2).forEach((s, i) => items.push(asItem(chooseNear(r, miniPool(s), EXAM_LV, seen, 1)[0], seedFrom('en-block', key, 'mini', s, i))));
+  const p = pickPassage(r, EXAM_LV, seen, null);
   p.qs.forEach((x, k) => items.push(asItem(x, seedFrom('en-block', key, p.pid, k))));
   return items;
 }
 
-// ---- כרטיסיות אנגלית: 5 ביום (קודם מה שהגיע זמנו, אחר כך חדשות) ----
+// ---- כרטיסיות אנגלית: עד 10 ביום — קודם מה שהגיע זמנו, ולפחות 4 חדשות ----
 export const EN_WORDS = WORDS.filter((w) => w.tier === 'E');
-export function enCardDeck(state, day, n = 5) {
-  return todaysDeck(EN_WORDS, state.cards || {}, day, { newLimit: n, max: n });
+export function enCardDeck(state, day, n = 10) {
+  const cards = state.cards || {}, keep = Math.ceil(n * 0.4);
+  // מקום שמור למילים חדשות, כדי שהחזרות לא יתפסו את כל החבילה
+  const due = todaysDeck(EN_WORDS, cards, day, { newLimit: 0, max: n - keep });
+  const fresh = EN_WORDS.filter((w) => !cards[w.id]).slice(0, Math.min(n - due.length, Math.ceil(n * 0.6)));
+  return due.length + fresh.length < n ? [...todaysDeck(EN_WORDS, cards, day, { newLimit: 0, max: n - fresh.length }), ...fresh] : [...due, ...fresh];
 }
 
 // משימות האנגלית ליום (נוספות על התוכנית — לא מחליפות כלום)
@@ -241,8 +298,8 @@ export function englishTasks(state, day) {
   }
   if (day < EN_DAILY_FROM) return [];
   const low = enLow(state);
-  const tasks = [{ id: 'english', kind: 'quiz', mode: 'english', title: `אנגלית ${low ? 15 : 10} דק׳`, sub: `טעויות קודמות · ${low ? 10 : 6} דקדוק · קטע ו־3 שאלות`, minutes: low ? 12 : 8, count: low ? 13 : 9 }];
-  const deck = enCardDeck(state, day, low ? 8 : 5);
+  const tasks = [{ id: 'english', kind: 'quiz', mode: 'english', title: `אנגלית ${low ? 15 : 10} דק׳`, sub: `${low ? 6 : 4} השלמות משפט · ${low ? 5 : 3} קטעי קריאה`, minutes: low ? 12 : 8, count: low ? 13 : 9 }];
+  const deck = enCardDeck(state, day, low ? 14 : 10);
   if (deck.length) tasks.push({ id: 'encards', kind: 'cards', title: 'כרטיסיות אנגלית', sub: `${deck.length} כרטיסיות`, minutes: low ? 3 : 2, count: deck.length, words: deck.map((w) => w.id) });
   return tasks;
 }
