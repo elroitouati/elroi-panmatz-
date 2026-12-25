@@ -13,7 +13,7 @@ import { dir } from '../../design/rtl';
 import { haptic } from '../../design/haptics';
 import PaceChart from '../components/PaceChart';
 import ScoreView from '../components/ScoreView';
-import { forecast } from '../engine/forecast';
+import { canForecast } from '../engine/forecast';
 import { enTests, enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
 
 // ============================================================================
@@ -29,7 +29,7 @@ export default function ExamProgress({ navigation }) {
   const [copied, setCopied] = useState(false);
   const [view, setView] = useProgressView();
   if (!state) return null;
-  const canScore = !!forecast(state.attempts, state.sessions);
+  const canScore = canForecast(state.attempts);
   const p = pace(state, today);
   const table = topicTable(state.attempts);
   const dec = decisions(state, today);

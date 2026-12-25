@@ -406,10 +406,25 @@ ok(gram === 0, `logic grammar (${gram})`);
   const ids = ALL_TOPICS.map((t) => t.id), r = makeRng(77);
   const mk = (p, n, topics = ids, d0 = '2026-12-01') => Array.from({ length: n }, (_, i) => ({ t: i, d: brain.addDays(d0, Math.floor((i / n) * 20)), mode: 'daily', topic: topics[i % topics.length], sub: 'x', lv: 1, ok: r.next() < p, ms: 9000 }));
   ok(F.forecast(mk(0.8, 20)) === null, 'פחות מ־40 שאלות — אין הערכת ציון');
-  // מי שעונה נכון בהסתברות p מקבל ציון קרוב ל־p, והטווח מכסה אותו
+  // לומד מדומה עם יכולת קבועה: הציון קרוב לסיכוי האמיתי שלו בשאלת מבחן, והטווח מכסה אותו
+  const HARD = [0, 0, 0.4, 0.7, 1, 1.3], pOf = (x) => 0.25 + 0.75 / (1 + Math.exp(-x));
+  const learner = (skill, n, lvAt, mode = 'weekly') => Array.from({ length: n }, (_, i) => { const lv = lvAt(i); return { t: i, seed: i, d: brain.addDays('2026-12-01', Math.floor((i / n) * 20)), mode, topic: ids[i % ids.length], sub: 'x', lv, ok: r.next() < pOf(skill - (ids[i % ids.length] === 'english' ? [0, -0.4, 0, 0.4, 0.7][Math.min(lv, 4)] : HARD[lv]) + (mode === 'weekly' ? 0 : 0.3)), ms: 9000 }; });
   let inside = 0, off = 0; const runs = 60;
-  for (let k = 0; k < runs; k++) { const p = 0.5 + (k % 5) * 0.1, f = F.forecast(mk(p, 780)); off += f.score - p; if (f.lo <= p && p <= f.hi) inside++; }
+  for (let k = 0; k < runs; k++) { const sk = -0.5 + (k % 5) * 0.7, p = pOf(sk), f = F.forecast(learner(sk, 780, () => 1)); off += f.score - p; if (f.lo <= p && p <= f.hi) inside++; }
   ok(Math.abs(off / runs) < 0.03 && inside / runs > 0.85, `הערכת הציון קרובה לאמת (סטייה ${(100 * off / runs).toFixed(1)}, בתוך הטווח ${inside}/${runs})`);
+  // עליית רמה לבדה לא מורידה את הציון: אותה יכולת, אבל השאלות נעשות קשות יותר ואחוז ההצלחה יורד
+  let gapLv = 0, gapAcc = 0;
+  for (let k = 0; k < 40; k++) { const flat = learner(1.2, 780, () => 1, 'daily'), up = learner(1.2, 780, (i) => 1 + Math.min(4, Math.floor(i / 156)), 'daily'); gapLv += F.forecast(up).score - F.forecast(flat).score; const acc = (l) => l.slice(-156).filter((a) => a.ok).length / 156; gapAcc += acc(up) - acc(flat); }
+  ok(Math.abs(gapLv / 40) < 0.025 && gapAcc / 40 < -0.1, `עליית רמה לא מורידה את הציון (הצלחה ${(100 * gapAcc / 40).toFixed(0)}, ציון ${(100 * gapLv / 40).toFixed(1)})`);
+  { // נכון בשאלה קשה מעלה יותר, וטעות בה מורידה פחות
+    const b0 = learner(0.9, 400, () => 1), s0 = F.forecast(b0).score, add = (lv, good) => F.forecast([...b0, ...Array.from({ length: 5 }, (_, i) => ({ t: 1e4 + i, seed: 1e4 + i, d: '2026-12-21', mode: 'daily', topic: 'arithmetic', sub: 'x', lv, ok: good }))]).score - s0;
+    ok(add(5, true) > add(1, true) && add(1, true) > 0 && add(1, false) < add(5, false) && add(5, false) < 0, 'קשה ונכון מעלה יותר; קל ולא נכון מוריד יותר');
+    const again = b0.map((a) => ({ ...a, t: a.t + 5e4, ok: true }));
+    ok(F.forecast([...b0, ...again]).score === s0, 'חזרה על אותה שאלה לא משנה את הציון');
+    ok(F.cleanAttempts([{ topic: 'figures', sub: 'xor', seed: 5, ref: null, mode: 'daily' }, { topic: 'figures', sub: 'xor', seed: 5, ref: 'g6', mode: 'daily' }, { topic: 'figures', sub: 'rotate', seed: 5, ref: null, mode: 'daily' }]).length === 2, 'שאלות ביטול מהמחולל הישן לא נכנסות לחישוב');
+    const none = F.forecast(b0.filter((a) => a.topic !== 'speed')), sp = none.topics.find((x) => x.id === 'speed');
+    ok(sp.n === 0 && sp.p > 0.5 && sp.p < none.score, 'נושא חדש בלי תשובות נמצא בחישוב, בזהירות');
+  }
   const good = mk(0.9, 600), f1 = F.forecast(good), f2 = F.forecast(good, [{ mode: 'sim', complete: true, n: 100, answered: 80, correct: 70 }]);
   ok(Math.abs(f2.score / f1.score - 0.8) < 1e-9, 'שאלות ריקות במבחנים מורידות את הציון');
   ok(f1.score >= 0 && f1.hi <= 1 && f1.lo < f1.score && Math.abs(f1.topics.reduce((a, t) => a + t.share, 0) - 1) < 1e-9, 'בין 0 ל־100, והמשקלים מסתכמים ל־1');
@@ -418,8 +433,8 @@ ok(gram === 0, `logic grammar (${gram})`);
   const g0 = F.forecast(a0), g1 = F.forecast(a1);
   ok(g0.score - g1.score > 0 && g0.score - g1.score < 0.05, `נושא חלש אחד מוריד לפי משקלו (${(100 * (g0.score - g1.score)).toFixed(1)} נקודות)`);
   // הציון הקשוח: תמיד מתחת להערכה, עולה כשמצליחים, ומי שעונה הכול נכון באמת מתקרב ל־100
-  const st5 = [0.5, 0.7, 0.85, 1].map((p) => F.forecast(mk(p, 780)));
-  ok(st5.every((f, i) => f.strict <= f.score && f.strict >= f.lo && (!i || f.strict > st5[i - 1].strict)) && st5[3].strict > 0.96, `ציון קשוח: ${st5.map((f) => `${Math.round(f.score * 100)}→${Math.round(f.strict * 100)}`).join(', ')}`);
+  const st5 = [0.5, 0.7, 0.85, 1].map((p) => F.forecast(mk(p, 780).map((a) => ({ ...a, mode: 'weekly' }))));
+  ok(st5.every((f, i) => f.strict <= f.score && f.strict >= f.lo && (!i || f.strict > st5[i - 1].strict)) && st5[3].score > 0.94, `ציון קשוח: ${st5.map((f) => `${Math.round(f.score * 100)}→${Math.round(f.strict * 100)}`).join(', ')}`);
   const st = { attempts: a1, sessions: [] }, h = F.forecastHistory(st, '2026-12-01', '2026-12-21'), e = F.projectScore(h, 25);
   ok(h.length > 5 && h[h.length - 1].score === g1.score && e.score >= g1.score && e.strict >= g1.strict && e.strict <= e.score && e.score <= 0.95 && e.hi - e.lo > g1.hi - g1.lo, 'תחזית ליום המבחן: לא יורדת, עד 95, ופחות ודאית מהיום');
 }

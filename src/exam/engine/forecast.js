@@ -2,31 +2,63 @@
 //  הערכת ציון 0–100: איזה אחוז מהשאלות היה יוצא נכון אם המבחן היה היום, ומה צפוי ביום המבחן.
 //  שונה מ"מוכנות": המוכנות מתחילה מניחוש (25%) ודורשת הוכחה בכל סוג שאלה. כאן מעריכים תוצאה.
 //
-//  לכל נושא: ממוצע התשובות, כשהחדשות שוקלות יותר (0.96 לכל שאלה אחורה), מבחנים שוקלים פי 1.5, וטעות
-//  ברמה גבוהה מהמבחן שוקלת פחות. כשיש מעט שאלות, ההערכה נמשכת לממוצע הכללי (K). הנושאים משוקללים לפי
-//  הסימולציה. שאלות שנשארו ריקות במבחנים האחרונים מורידות מהציון, כי ריקה = טעות.
-//  הטווח: אי־הוודאות בכל נושא + המקריות של מבחן אחד + 4 נקודות שהמודל עצמו עלול לטעות בהן (80%).
-//  הציון הקשוח (strict): מה שמוצג בגדול. הקצה התחתון של הטווח — רק מה שכבר הוכח. קרוב ל־100 הוא מתקרב
-//  להערכה עצמה (לכל היותר פי 1.5 מהטעויות הצפויות), כדי שמי שעונה הכול נכון באמת יוכל להגיע לשם.
+//  לכל נושא דירוג יכולת (כמו בשחמט): לכל רמת שאלה יש קושי, והסיכוי לענות נכון הוא
+//  ניחוש + (1 − ניחוש) · σ(יכולת − קושי). לכן נכון בשאלה קשה מעלה הרבה, טעות בה כמעט לא מורידה,
+//  ועליית רמה לבדה לא יכולה להוריד את הציון. הציון = הסיכוי בשאלה ברמת המבחן, משוקלל לפי הסימולציה.
+//  • תשובות במבחנים שוקלות פי 1.5, ותרגול נחשב קל יותר ממבחן (PRACTICE), כי אין בו לחץ זמן.
+//  • נושא עם מעט תשובות נשען על הרמה הכללית; נושא חדש בלי תשובות — מתחתיה, אבל תמיד בחישוב.
+//  • שאלות שנשארו ריקות במבחנים האחרונים מורידות מהציון, כי ריקה = טעות.
+//  הפרמטרים נבחרו לפי חיזוי יום־קדימה על תשובות אמיתיות ונבדקו מול הבדיקות והסימולציה הקודמות.
+//  הטווח (80%): אי־הוודאות בכל נושא + המקריות של מבחן אחד + 4 נקודות שהמודל עצמו עלול לטעות בהן.
+//  הרצפה (strict): הקצה התחתון; קרוב ל־100 היא מתקרבת לציון עצמו (לכל היותר פי 1.5 מהטעויות הצפויות).
 //  תיל נותנים ציון 200–800 ולא מפרסמים איך מגיעים אליו, ולכן זה אחוז נכונות ולא ציון תיל.
 // ============================================================================
 import { TOPIC, X_TOPICS, simSections, X_FROM } from '../topics';
 import { addDays, dayDiff } from './time';
 
-const DECAY = 0.96, TEST_W = 1.5, K = 6, MODEL_SD = 0.04, Z80 = 1.28;
+const GUESS = 0.25, DECAY = 0.94, TEST_W = 1.5, PRACTICE = 0.3, PRIOR_MEAN = 0.9, PRIOR_N = 2, PRIOR_SD = 0.8, NEW_GAP = 0.6, MODEL_SD = 0.04, Z80 = 1.28;
+const HARD = [0, 0, 0.4, 0.7, 1, 1.3]; // קושי לפי רמה; 1 = רמת המבחן (ותשובות ישנות בלי רמה)
+const HARD_EN = [0, -0.4, 0, 0.4, 0.7]; // באנגלית רמת המבחן היא 2
 const TEST_MODES = new Set(['sim', 'weekly', 'diagnostic', 'endiag', 'entest']);
-const WRONG_W = [1, 1, 0.75, 0.5, 0.35, 0.25];
 const NEW = new Set(X_TOPICS.map((t) => t.id));
 export const strictOf = (score, half) => Math.max(0, score - half, 1 - 1.5 * (1 - score));
 export const FORECAST_MIN = 40; // פחות מזה — אין הערכה
 
-function mean(list, prior, k) {
-  let w = 0, c = 0, g = 1;
-  for (let i = list.length - 1; i >= 0 && g > 1e-4; i--, g *= DECAY) {
-    const a = list[i], x = g * (TEST_MODES.has(a.mode) ? TEST_W : 1) * (a.ok ? 1 : WRONG_W[a.lv || 1]);
-    w += x; if (a.ok) c += x;
+// רשת של יכולות אפשריות, וטבלת לוג־סיכויים לכל קושי (מחושבת פעם אחת)
+const GRID = Array.from({ length: 73 }, (_, k) => -3 + k * 0.125);
+const chance = (x) => GUESS + (1 - GUESS) / (1 + Math.exp(-x));
+const AT_EXAM = GRID.map(chance), LOGS = {};
+const logs = (b) => (LOGS[b] = LOGS[b] || [GRID.map((x) => Math.log(1 - chance(x - b))), GRID.map((x) => Math.log(chance(x - b)))]);
+
+// תשובות שאפשר ללמוד מהן: פעם ראשונה של כל שאלה (בחזרה על אותה שאלה זוכרים את התשובה, והשלמות כפולות
+// חזרו על אותן שאלות), ובלי חיבור/ביטול מהמחולל הישן, שבחלק מהן היו שתי תשובות נכונות
+export function cleanAttempts(attempts) {
+  const seen = new Set();
+  return attempts.filter((a) => {
+    if (a.mode === 'lesson' || !TOPIC[a.topic]) return false;
+    const ref = String(a.ref || '').replace(/~$/, ''), made = !ref || /^g\d$/.test(ref);
+    const key = made ? `${a.topic}:${a.sub}:${a.seed ?? a.t}:${ref}:${a.lv || 0}` : `${a.topic}:${ref}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return !(a.topic === 'figures' && (a.sub === 'union' || a.sub === 'xor') && !ref && a.seed != null);
+  });
+}
+// כמה התשובות תומכות בכל יכולת אפשרית
+function evidence(list) {
+  const L = new Array(GRID.length).fill(0);
+  for (let i = list.length - 1, g = 1; i >= 0 && g > 0.005; i--, g *= DECAY) {
+    const a = list[i], test = TEST_MODES.has(a.mode), hard = a.topic === 'english' ? HARD_EN[a.lv || 2] ?? 0.7 : HARD[a.lv || 1] ?? 1.3;
+    const row = logs(Math.round((hard - (test ? 0 : PRACTICE)) * 100) / 100)[a.ok ? 1 : 0], w = g * (test ? TEST_W : 1);
+    for (let k = 0; k < L.length; k++) L[k] += w * row[k];
   }
-  return { p: (c + prior * k) / (w + k), w };
+  return L;
+}
+// יכולת ממוצעת, הסיכוי בשאלת מבחן והשונות שלו
+function estimate(L, mean) {
+  let top = -Infinity, s = 0, p = 0, pp = 0, skill = 0;
+  const full = L.map((x, k) => { const y = x - (GRID[k] - mean) ** 2 / (2 * PRIOR_SD ** 2); if (y > top) top = y; return y; });
+  full.forEach((x, k) => { const q = Math.exp(x - top); s += q; p += q * AT_EXAM[k]; pp += q * AT_EXAM[k] ** 2; skill += q * GRID[k]; });
+  return { p: p / s, v: pp / s - (p / s) ** 2, skill: skill / s };
 }
 // כמה מהשאלות נענו במבחנים האחרונים (ריקה נחשבת טעות)
 function answeredShare(sessions) {
@@ -34,21 +66,22 @@ function answeredShare(sessions) {
   const n = t.reduce((a, s) => a + s.n, 0);
   return n ? t.reduce((a, s) => a + s.answered, 0) / n : 1;
 }
-export function forecast(attempts, sessions = []) {
-  const real = attempts.filter((a) => a.mode !== 'lesson' && TOPIC[a.topic]);
-  if (real.length < FORECAST_MIN) return null;
-  const sec = simSections(X_FROM), total = sec.reduce((a, s) => a + s.count, 0), done = answeredShare(sessions);
-  const by = Object.fromEntries(sec.map((s) => [s.topic, real.filter((a) => a.topic === s.topic)]));
-  // הממוצע הכללי: ממוצע הנושאים שתורגלו, לפי משקלם. לא לפי סדר התשובות — אחרת התרגול האחרון קובע הכול
-  const known = sec.filter((s) => by[s.topic].length >= 3), kw = known.reduce((a, s) => a + s.count, 0);
-  const all = kw ? known.reduce((a, s) => a + s.count * mean(by[s.topic], 0.65, K).p, 0) / kw : 0.65;
+export const canForecast = (attempts) => attempts.filter((a) => a.mode !== 'lesson').length >= FORECAST_MIN;
+export function forecast(attempts, sessions = [], sections = simSections(X_FROM)) {
+  if (!canForecast(attempts)) return null;
+  const real = cleanAttempts(attempts), total = sections.reduce((a, s) => a + s.count, 0), done = answeredShare(sessions);
+  const by = Object.fromEntries(sections.map((s) => [s.topic, []]));
+  for (const a of real) by[a.topic]?.push(a);
+  const L = Object.fromEntries(sections.map((s) => [s.topic, evidence(by[s.topic])]));
+  // הרמה הכללית: ממוצע הנושאים שתורגלו. ממנה מתחיל כל נושא
+  const known = sections.filter((s) => by[s.topic].length >= 3);
+  let mean = PRIOR_MEAN;
+  for (let r = 0; r < 3; r++) mean = (PRIOR_MEAN * PRIOR_N + known.reduce((a, s) => a + estimate(L[s.topic], mean).skill, 0)) / (PRIOR_N + known.length);
   let score = 0, v = MODEL_SD ** 2;
-  const topics = sec.map(({ topic, count }) => {
-    const list = by[topic], share = count / total;
-    // נושא חדש שעוד לא תורגל: מעט מתחת לממוצע
-    const { p, w } = mean(list, NEW.has(topic) ? Math.max(0.25, all - 0.08) : all, K);
-    score += share * p; v += share ** 2 * ((p * (1 - p)) / (w + K)) + (share * p * (1 - p)) / total;
-    return { id: topic, name: TOPIC[topic].name, p, n: list.length, share, gain: share * (1 - p) };
+  const topics = sections.map(({ topic, count }) => {
+    const n = by[topic].length, share = count / total, e = estimate(L[topic], mean - (NEW.has(topic) || !n ? NEW_GAP : 0));
+    score += share * e.p; v += share ** 2 * e.v + (share * e.p * (1 - e.p)) / total;
+    return { id: topic, name: TOPIC[topic].name, p: e.p, n, share, gain: share * (1 - e.p) };
   });
   const half = Z80 * Math.sqrt(v);
   return { score: score * done, strict: strictOf(score * done, half), lo: Math.max(0, score * done - half), hi: Math.min(1, score * done + half), topics, answered: done };
