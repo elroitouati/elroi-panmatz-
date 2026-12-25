@@ -10,7 +10,8 @@ import { useExam } from '../ExamContext';
 import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES, LEVEL_MAX, extraReadiness } from '../engine/brain';
 import { dir } from '../../design/rtl';
 import PaceChart from '../components/PaceChart';
-import { enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
+import ScoreCard from '../components/ScoreCard';
+import { enTests, enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
 
 // ============================================================================
 //  התקדמות — כאן (ורק כאן) המוח מראה את עצמו: מוכנות, קצב מול היעד,
@@ -68,6 +69,10 @@ export default function ExamProgress({ navigation }) {
             הרמה בכל נושא מסתגלת אליך: מתחילים ברמת המבחן, ומי שמצליח עולה רמה. סוג שאלה שעוד לא תרגלת נחשב כניחוש, וסימולציות ובדיקות שבועיות שוקלות יותר.
           </Text>
         </Flow>
+      </Reveal>
+
+      <Reveal index={1}>
+        <ScoreCard state={state} today={today} />
       </Reveal>
 
       <Reveal index={1}>
@@ -187,6 +192,7 @@ function EnglishCard({ state, navigation }) {
         <Text style={[t.sub, { fontSize: 14, marginTop: 6 }]}>
           {done ? `${er.n} שאלות · ${er.covered} מתוך ${er.total} נושאים תורגלו · נפרד ממוכנות הפסיכוטכני` : `אבחון הפתיחה ב־${fmtDay(EN_DIAG_DAY)}, ואחריו 10 דקות ביום`}
         </Text>
+        {enTests(state).length ? <Text style={[t.sub, { fontSize: 14, marginTop: 4 }]}>{`עם שעון: ${enTests(state).slice(-5).map((s) => `${Math.round((s.correct / s.n) * 100)}%`).join(' · ')}`}</Text> : null}
         {done ? (
           <View style={{ marginTop: 10, gap: 6 }}>
             {rows.filter((r) => r.st.n).map((r) => (

@@ -37,6 +37,14 @@ export function enItem(ref) {
   return null;
 }
 export const enPassage = (pid) => P[pid] || null;
+// המשפט בקטע שמוכיח את התשובה: מחפשים בהסבר ציטוט באנגלית (שתי מילים לפחות) שנמצא בקטע. אין — null
+const plain = (s) => s.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim();
+export function proofOf(p, e) {
+  const quotes = String(e || '').split(/[\u05d0-\u05ea\u05be]+|\.\.\.|=|:/).map(plain).filter((x) => x.split(' ').length >= 2);
+  const sents = String(p || '').match(/[^.!?]+[.!?]+["']?\s*/g) || [];
+  const hit = sents.filter((x) => quotes.some((q) => plain(x).includes(q)));
+  return hit.length ? hit.slice(0, 2).map((x) => x.trim()) : null;
+}
 
 // בחירת פריט לפי זרע: הרמה המבוקשת, ואם אין — הקרובה אליה
 function pickRef(seed, sub, lv) {
@@ -63,6 +71,6 @@ export function englishQuestion(seed, sub, ref, lv) {
       explain: `${it.c.w} = ${it.c.o[0]}. ${it.c.s}` };
   }
   const i = it.p.q.indexOf(it.q);
-  return { ...base, ref: `${it.p.id}.${i}`, kind: 'enread', prompt: 'הבנת הנקרא', question: it.q.s, passage: { id: it.p.id, t: it.p.t, p: it.p.p },
+  return { ...base, ref: `${it.p.id}.${i}`, kind: 'enread', prompt: 'הבנת הנקרא', question: it.q.s, passage: { id: it.p.id, t: it.p.t, p: it.p.p }, proof: proofOf(it.p.p, it.q.e),
     options: opts(it.q.o), explain: it.q.e };
 }

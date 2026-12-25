@@ -17,7 +17,7 @@ import { WORDS } from '../data/words';
 import { todaysDeck, wordStats } from './srs';
 import { okDaysOf, errorVariant, errorAfter } from './errors';
 import { HARD_ORDER, SORT_FROM, planDeck, deckMinutes, sortInfo } from './words';
-import { englishTasks, buildEnBlock, buildEnTopic, EN_DIAG_DAY, enReadiness, enDiagResult, enLevel, enSubStats, enSubName, EN_SUBS, enDiagDone, EN_LEVEL_NAMES } from './english';
+import { englishTasks, enNextLesson, enPush, enTests, buildEnBlock, buildEnTopic, EN_DIAG_DAY, enReadiness, enDiagResult, enLevel, enSubStats, enSubName, EN_SUBS, enDiagDone, EN_LEVEL_NAMES } from './english';
 
 export const TARGET = 0.9;           // היעד ביום המבחן ("100, לא 95")
 export const START_BASE = 0.25;      // הערכת פתיחה לפני שיש נתונים (= ניחוש)
@@ -646,7 +646,8 @@ export function planForDay(state, day, opts = {}) {
   const ratioLesson = push && !state.lessons?.ratio?.done
     ? { id: 'lesson-ratio', kind: 'lesson', topic: 'ratio', title: 'לימוד: יחס ופרופורציה', sub: 'שיעור קצר עם דוגמאות', minutes: 6 } : null;
   // אנגלית: אבחון / 10 דקות ביום — נוסף על התוכנית, לא במקום התרגול
-  const en = englishTasks(state, day);
+  // ביום של בדיקה שבועית אין "אנגלית עם שעון" — הבדיקה כבר כוללת אנגלית
+  const en = englishTasks(state, day).filter((x) => x.id !== 'entest' || !(wd === 5 || cu.weeklyDue));
   const enMin = en.reduce((a, t) => a + t.minutes, 0);
   if (wd === 5 || cu.weeklyDue) {
     const makeup = wd !== 5;
@@ -669,13 +670,14 @@ export function planForDay(state, day, opts = {}) {
   }
   // שיעור: הנושא החלש ביותר שעוד לא נלמד
   // ביום עם שיעור היחס לא מוסיפים שיעור של נושא חדש, כדי לא להעמיס
-  const nextL = nextLessonTopic(state, day), lessonTopic = nextL && ratioLesson && TOPIC[nextL].maxLv ? null : nextL;
+  const nextL = nextLessonTopic(state, day), enL = enNextLesson(state, day), lessonTopic = nextL && (ratioLesson || enL) && TOPIC[nextL].maxLv ? null : nextL;
   let lessonMin = 0;
   if (lessonTopic) {
     lessonMin = 6;
     tasks.push({ id: `lesson-${lessonTopic}`, kind: 'lesson', topic: lessonTopic, title: `לימוד: ${TOPIC[lessonTopic].name}`, sub: 'הסבר קצר עם דוגמאות', minutes: lessonMin });
   }
   if (ratioLesson) tasks.push(ratioLesson);
+  if (enL) tasks.push({ id: `lesson-${enL}`, kind: 'lesson', topic: enL, title: `לימוד: ${enL === 'enread' ? 'קטע ארוך באנגלית' : 'צורות הפועל באנגלית'}`, sub: 'שיעור קצר עם דוגמאות', minutes: 7 });
   if (boost) tasks.push(boost);
   const basePractice = Math.max(push ? MIN_PRACTICE : 10, minutes - wordsMin - errMin - lessonMin);
   // השלמה: חלק מהחוב נכנס לתרגול של היום, בלי לעבור את תקרת היום
@@ -837,7 +839,7 @@ export function examMonthStats(state, keys, today) {
 // ---------------------------------------------------------------------------
 //  דוח מצב — טקסט קצר להעתקה (למשל כדי לשלוח לניתוח). רק מספרים, בלי פרטים אישיים.
 // ---------------------------------------------------------------------------
-const MODE_HE = { weekly: 'בדיקה שבועית', sim: 'סימולציה', diagnostic: 'אבחון', daily: 'תרגול', topic: 'תרגול נושא', errors: 'טעויות', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים' };
+const MODE_HE = { weekly: 'בדיקה שבועית', sim: 'סימולציה', diagnostic: 'אבחון', daily: 'תרגול', topic: 'תרגול נושא', errors: 'טעויות', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים', entest: 'אנגלית עם שעון' };
 const REASON_HE = { rule: 'לא ידעתי את החוק', calc: 'טעות בחישוב', read: 'קראתי לא נכון', time: 'לחץ זמן', guess: 'ניחשתי' };
 
 export function statusReport(state, today) {
@@ -883,7 +885,7 @@ export function statusReport(state, today) {
       L.push(`${enSubName(sub)} | ${EN_LEVEL_NAMES[enLevel(state, sub, res)]} | ${s.n} | ${s.acc == null ? '—' : pct(s.acc)} | ${s.avgMs ? Math.round(s.avgMs / 1000) + 'ש׳' : '—'} / ${Math.round(s.budget / 1000)}ש׳`);
     }
   }
-  const tests = (state.sessions || []).filter((s) => ['weekly', 'sim', 'diagnostic', 'endiag'].includes(s.mode) && s.complete);
+  const tests = (state.sessions || []).filter((s) => ['weekly', 'sim', 'diagnostic', 'endiag', 'entest'].includes(s.mode) && s.complete);
   if (tests.length) {
     L.push('');
     L.push('בדיקות:');

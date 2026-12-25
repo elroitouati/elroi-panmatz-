@@ -297,7 +297,35 @@ ok(gram === 0, `logic grammar (${gram})`);
   ok(p27.tasks.some((x) => x.id === 'english') && p27.tasks.some((x) => x.id === 'encards'), 'מ־27.12: אנגלית 10 דק׳ + כרטיסיות');
   ok(practice.minutes === plain.minutes && practice.count === plain.count, 'האנגלית לא מורידה זמן או שאלות מהתרגול המעורב');
   const daily = E.buildEnDaily(done, '2026-12-27');
-  ok(daily.filter((x) => x.sub.startsWith('g')).length === 4 && daily.filter((x) => x.sub.startsWith('r')).length === 5, 'יומי: 4 השלמות, 2 קטעים קצרצרים וקטע עם 3 שאלות');
+  ok(daily.filter((x) => x.sub.startsWith('g')).length === 6 && daily.filter((x) => x.sub.startsWith('r')).length === 8, 'יומי (תוכנית מלאה): 6 השלמות, 2 קטעים קצרצרים ושני קטעים עם 3 שאלות');
+  { // התוכנית המלאה באנגלית (אבחון מתחת ל־80%)
+    const st = (r, more = []) => ({ ...S, sessions: [...S.sessions, { id: 'e1', mode: 'endiag', complete: true, d: '2026-12-25', t: 4, n: 24, items: d.map((x, k) => ({ ...x, ok: k / d.length < r, ms: 12000 })) }, { id: 'w2', mode: 'weekly', complete: true, d: '2026-12-25', t: 5 }, ...more] });
+    const low = st(0.45), T = (s, day) => brain.planForDay(s, day).tasks, ids2 = (s, day) => T(s, day).map((x) => x.id);
+    ok(E.enPush(low) && !E.enPush(st(0.9)), 'תוכנית מלאה רק כשהאבחון מתחת ל־80%');
+    const en = T(low, '2026-12-27').filter((x) => ['english', 'entest', 'encards'].includes(x.id));
+    ok(en.length === 3 && en.reduce((a, x) => a + x.minutes, 0) >= 20 && en.reduce((a, x) => a + x.minutes, 0) <= 24, `כ־20 דק׳ אנגלית ביום (${en.map((x) => x.minutes).join('+')})`);
+    ok(ids2(low, '2026-12-27').includes('lesson-enread') && ids2({ ...low, lessons: { enread: { done: true } } }, '2026-12-28').includes('lesson-enverbs'), 'שני השיעורים, אחד ביום');
+    const w8 = ids2(st(0.45, [{ id: 'sm', mode: 'sim', complete: true, d: '2027-01-01', t: 6 }]), '2027-01-08');
+    ok(!w8.includes('entest') && w8.includes('weekly') && w8.includes('english'), 'ביום בדיקה שבועית אין גם "עם שעון"');
+    const daily = E.buildEnDaily(low, '2026-12-27'), test = E.buildEnTest(low, '2026-12-27');
+    ok(daily.length === 14 && daily.filter((x) => /^p/.test(x.ref)).length === 6 && test.length === 8 && new Set(test.map((x) => x.ref)).size === 8, 'לימוד: 14 שאלות עם שני קטעים. עם שעון: 8');
+    ok(E.buildEnTest(low, '2027-01-14').length === 10 && E.buildEnTest(low, '2027-01-14').every((x) => x.lv <= 3), 'בשבוע האחרון שני קטעים, סביב רמת המבחן');
+    const ses = (...a) => st(0.45, a.map((c, i) => ({ id: `t${i}`, mode: 'entest', complete: true, d: '2026-12-28', t: 10 + i, n: 8, correct: c, items: [] })));
+    ok(E.enTestMinutes(low, '2026-12-27') === 8 && E.enTestMinutes(ses(6), '2026-12-29') === 7 && E.enTestMinutes(ses(6, 5), '2026-12-29') === 7 && E.enTestMinutes(ses(6, 3), '2026-12-29') === 8 && E.enTestMinutes(ses(8, 8, 8, 8, 8), '2026-12-29') === 5, 'השעון מתקצר רק כשהדיוק מחזיק, ומתארך כשהוא יורד');
+    // כל הימים עד המבחן: כמה חוזר
+    let s2 = low, rep = 0, n = 0; const refs = new Set(), pass = [];
+    for (let day = '2026-12-27'; day < '2027-01-19'; day = brain.addDays(day, 1)) for (const t of ids2(s2, day).filter((x) => ['english', 'entest', 'sim', 'weekly'].includes(x))) {
+      const l = t === 'english' ? E.buildEnDaily(s2, day) : t === 'entest' ? E.buildEnTest(s2, day) : E.buildEnBlock(`${t}-${day}`, s2);
+      new Set(l.filter((x) => /^p/.test(x.ref)).map((x) => x.ref.split('.')[0])).forEach((x) => pass.push(x));
+      l.forEach((x) => { n++; if (refs.has(x.ref)) rep++; refs.add(x.ref); });
+      s2 = { ...s2, sessions: [...s2.sessions, { id: t + day, mode: t, complete: true, d: day, t: 9, n: l.length, correct: Math.round(l.length * 0.7), items: [] }], attempts: [...s2.attempts, ...l.map((x, i) => ({ t: n + i, d: day, mode: t, topic: 'english', sub: x.sub, ref: x.ref, lv: x.lv, ok: i % 10 < 7, ms: 15000 }))] };
+    }
+    ok(new Set(pass).size === pass.length && rep <= 8, `התוכנית המלאה עד המבחן: ${n} שאלות, ${pass.length} קטעים ארוכים שונים, ${rep} חזרות`);
+    const GE = await imp('gen/english.js'), nw = EB.EN_PASSAGES.filter((p) => p.til && Number(p.id.slice(1)) >= 615), pf = nw.flatMap((p) => p.q.map((q) => GE.proofOf(p.p, q.e)));
+    ok(nw.length === 20 && pf.filter(Boolean).length === pf.length, `משפט מוכיח לכל שאלה בקטעים החדשים (${pf.filter(Boolean).length}/${pf.length})`);
+    const LS = await imp('data/lessons.js');
+    ok(LS.lessonFor({ topic: 'english', sub: 'rDetail', kind: 'enread' }) === 'enread' && LS.lessonFor({ topic: 'english', sub: 'gPast', kind: 'en' }) === 'enverbs' && LS.LESSONS.enread.length === 8, 'כל שאלה באנגלית פותחת את השיעור שמתאים לה');
+  }
   { // בנק בסגנון תיל: תקינות, והתשובה הנכונה לא בולטת באורך שלה
     const qs = [...EB.EN_PASSAGES, ...EB.EN_MINI].filter((p) => !EB.EN_RETIRED.has(p.id)).flatMap((p) => p.q);
     ok(EB.EN_MINI.length >= 70 && EB.EN_MINI.every((p) => p.q.length === 1 && p.p.split(/\s+/).length <= 50 && new Set(p.q[0].o).size === 4 && p.q[0].e), `${EB.EN_MINI.length} קטעים קצרצרים`);
@@ -369,6 +397,26 @@ ok(gram === 0, `logic grammar (${gram})`);
   const e = its[5], er = { ...S, errors: { [e.q.id]: { topic: e.q.topic, sub: e.q.sub, seed: e.it.seed, ref: e.q.ref, at: '2026-12-27', ts: 1 } } }, back = brain.buildErrors(er, 5, '2026-12-28')[0];
   ok(back && back.topic === e.q.topic && back.sub === e.q.sub && makeQuestion(g.freshItem(back, g.historyOf([]))).id !== e.q.id, 'טעות בנושא חדש חוזרת כשאלה אחרת מאותו סוג');
   ok(/נושאים נוספים/.test(brain.statusReport({ ...S, attempts: all }, '2026-12-28')), 'הנושאים הנוספים בדוח המצב');
+}
+// ---- הערכת ציון 0–100 ----
+{
+  const F = await imp('engine/forecast.js'), { ALL_TOPICS } = await imp('topics.js'), { makeRng } = await imp('gen/rng.js');
+  const ids = ALL_TOPICS.map((t) => t.id), r = makeRng(77);
+  const mk = (p, n, topics = ids, d0 = '2026-12-01') => Array.from({ length: n }, (_, i) => ({ t: i, d: brain.addDays(d0, Math.floor((i / n) * 20)), mode: 'daily', topic: topics[i % topics.length], sub: 'x', lv: 1, ok: r.next() < p, ms: 9000 }));
+  ok(F.forecast(mk(0.8, 20)) === null, 'פחות מ־40 שאלות — אין הערכת ציון');
+  // מי שעונה נכון בהסתברות p מקבל ציון קרוב ל־p, והטווח מכסה אותו
+  let inside = 0, off = 0; const runs = 60;
+  for (let k = 0; k < runs; k++) { const p = 0.5 + (k % 5) * 0.1, f = F.forecast(mk(p, 780)); off += f.score - p; if (f.lo <= p && p <= f.hi) inside++; }
+  ok(Math.abs(off / runs) < 0.03 && inside / runs > 0.85, `הערכת הציון קרובה לאמת (סטייה ${(100 * off / runs).toFixed(1)}, בתוך הטווח ${inside}/${runs})`);
+  const good = mk(0.9, 600), f1 = F.forecast(good), f2 = F.forecast(good, [{ mode: 'sim', complete: true, n: 100, answered: 80, correct: 70 }]);
+  ok(Math.abs(f2.score / f1.score - 0.8) < 1e-9, 'שאלות ריקות במבחנים מורידות את הציון');
+  ok(f1.score >= 0 && f1.hi <= 1 && f1.lo < f1.score && Math.abs(f1.topics.reduce((a, t) => a + t.share, 0) - 1) < 1e-9, 'בין 0 ל־100, והמשקלים מסתכמים ל־1');
+  // רצף טעויות בנושא אחד בסוף לא מפיל את כל הציון
+  const eight = ids.filter((x) => TOPICS.some((t) => t.id === x)), a0 = mk(0.85, 400, eight), a1 = [...a0, ...Array.from({ length: 24 }, (_, i) => ({ t: 999 + i, d: '2026-12-21', mode: 'endiag', topic: 'english', sub: 'gPres', lv: 1, ok: i < 8, ms: 9000 }))];
+  const g0 = F.forecast(a0), g1 = F.forecast(a1);
+  ok(g0.score - g1.score > 0 && g0.score - g1.score < 0.05, `נושא חלש אחד מוריד לפי משקלו (${(100 * (g0.score - g1.score)).toFixed(1)} נקודות)`);
+  const st = { attempts: a1, sessions: [] }, h = F.forecastHistory(st, '2026-12-01', '2026-12-21'), e = F.projectScore(h, 25);
+  ok(h.length > 5 && h[h.length - 1].score === g1.score && e.score >= g1.score && e.score <= 0.95 && e.hi - e.lo > g1.hi - g1.lo, 'תחזית ליום המבחן: לא יורדת, עד 95, ופחות ודאית מהיום');
 }
 // ---- מילים קשות יותר בחבילה היומית ----
 {
@@ -793,8 +841,8 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
   const diagWith = (r) => ({ ...S0, sessions: [...S0.sessions, { id: 'e', mode: 'endiag', d: '2026-12-25', t: 2, complete: true, items: dg.map((x, i) => ({ sub: x.sub, ok: i / dg.length < r, ms: 9000 })) }] });
   ok(dg.length === 24 && dg.every((x) => makeQuestion(x).options.length === 4), 'האבחון: 24 שאלות תקינות');
   const hi = en5.englishTasks(diagWith(0.9), '2026-12-27'), lo = en5.englishTasks(diagWith(0.3), '2026-12-27');
-  ok(hi[0].minutes + hi[1].minutes === 10 && lo[0].minutes + lo[1].minutes === 15, '10 דקות ביום, 15 כשהרמה נמוכה');
-  ok(en5.buildEnDaily(diagWith(0.9), '2026-12-27').length === 9 && en5.buildEnDaily(diagWith(0.3), '2026-12-27').length === 13, '9 / 13 שאלות');
+  ok(hi[0].minutes + hi[1].minutes === 10 && lo.reduce((a, x) => a + x.minutes, 0) >= 20 && lo.length === 3, '10 דקות ביום, ומעל 20 בתוכנית המלאה');
+  ok(en5.buildEnDaily(diagWith(0.9), '2026-12-27').length === 9 && en5.buildEnDaily(diagWith(0.3), '2026-12-27').length === 14, '9 / 14 שאלות');
   { // 23 ימים עד המבחן בלי לחזור על קטע קריאה
     let st = diagWith(0.3); const pids = []; let rep = 0; const refs = new Set();
     for (let d = '2026-12-27'; d < '2027-01-19'; d = brain.addDays(d, 1)) { const list = en5.buildEnDaily(st, d); const p = list.find((x) => /^p/.test(x.ref)).ref.split('.')[0]; pids.push(p); list.forEach((x) => { if (refs.has(x.ref)) rep++; refs.add(x.ref); });

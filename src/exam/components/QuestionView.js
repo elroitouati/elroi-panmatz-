@@ -24,7 +24,7 @@ import { Rise } from './Finale';
 export const LETTERS = ['א', 'ב', 'ג', 'ד'];
 const EN_TEXT = { writingDirection: 'ltr', textAlign: 'left' };
 
-export default function QuestionView({ q, chosen, onChoose, reveal, width = 340, wide }) {
+export default function QuestionView({ q, chosen, onChoose, reveal, width = 340, wide, train }) {
   // במסך רחב: השאלה מימין, התשובות משמאל
   const duo = q.kind === 'figures' && q.options[0]?.t === 'duo'; // רמות 4–5: שני ציורים בכל תשובה, אז שתי תשובות בשורה
   const colW = wide ? (width - 28) / 2 : width;
@@ -91,16 +91,26 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
           </View>
         );
       }
-      case 'enread':
+      case 'enread': {
+        // בתרגול (לא במבחן): השאלה גם לפני הקטע, כדי לקרוא אותו כשיודעים מה מחפשים. אחרי התשובה המשפט המוכיח מסומן
+        const long = !!q.passage.t, proof = reveal && q.proof ? q.proof : null;
+        const cut = proof ? proof.reduce((parts, s) => parts.flatMap((x) => { if (x.hit) return [x]; const i = x.s.indexOf(s); return i < 0 ? [x] : [{ s: x.s.slice(0, i) }, { s, hit: true }, { s: x.s.slice(i + s.length) }]; }), [{ s: q.passage.p }]) : [{ s: q.passage.p }];
         return (
           <View style={{ gap: 14 }}>
+            {train && long ? (
+              <View style={{ borderRadius: 16, backgroundColor: c.accentSoft, paddingVertical: 12, paddingHorizontal: 16 }}>
+                <Text style={[t.sub, { fontFamily: font.b, color: c.accentInk, marginBottom: 2 }]}>קודם השאלה. מה מחפשים בקטע?</Text>
+                <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 18, lineHeight: 26, color: c.ink }]}>{q.question}</Text>
+              </View>
+            ) : null}
             <View style={{ ...c.card, paddingVertical: 18, paddingHorizontal: 18 }}>
               {q.passage.t ? <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 18, color: c.ink, marginBottom: 6 }]}>{q.passage.t}</Text> : null}
-              <Text style={[EN_TEXT, { fontFamily: font.r, fontSize: 17, lineHeight: 27, color: c.ink }]}>{q.passage.p}</Text>
+              <Text style={[EN_TEXT, { fontFamily: font.r, fontSize: 17, lineHeight: 27, color: c.ink }]}>{cut.map((x, i) => (x.hit ? <Text key={i} style={{ fontFamily: font.b, backgroundColor: c.accentSoft }}>{x.s}</Text> : x.s))}</Text>
             </View>
             <Text style={[EN_TEXT, { fontFamily: font.b, fontSize: 19, lineHeight: 27, color: c.ink }]}>{q.question}</Text>
           </View>
         );
+      }
       default:
         return null;
     }
@@ -210,6 +220,12 @@ export function Explain({ q, ok }) {
         <Text style={[t.strong, { color: ok ? c.ok : c.bad }]}>{ok ? 'נכון' : `התשובה הנכונה: ${LETTERS[q.answer]}`}</Text>
       </View>
       <Text style={t.body}>{rtl(isoNums(q.explain))}</Text>
+      {q.proof ? (
+        <View style={{ marginTop: 10, paddingStart: 12, borderStartWidth: 3, borderColor: c.accent }}>
+          <Text style={[t.sub, { marginBottom: 2 }]}>המשפט שמוכיח:</Text>
+          <Text style={[EN_TEXT, { fontFamily: font.m, fontSize: 16.5, lineHeight: 25, color: c.ink }]}>{q.proof.join(' … ')}</Text>
+        </View>
+      ) : null}
       <ExpandMore q={q} accent={ok ? c.ok : c.bad} />
     </Rise>
   );

@@ -103,7 +103,7 @@ export function enSubStats(state, sub) {
   const n = list.length;
   let w = 0, wc = 0;
   for (let i = n - 1, k = 0; i >= 0; i--, k++) {
-    const weight = 0.94 ** k * (list[i].mode === 'endiag' || list[i].mode === 'weekly' || list[i].mode === 'sim' ? 1.5 : 1);
+    const weight = 0.94 ** k * (list[i].mode === 'endiag' || list[i].mode === 'weekly' || list[i].mode === 'sim' || list[i].mode === 'entest' ? 1.5 : 1);
     w += weight; if (list[i].ok) wc += weight;
   }
   const K = 144 / (12 + n);
@@ -129,6 +129,31 @@ export function enLow(state) {
   if (!s || !s.items?.length) return false;
   return s.items.filter((x) => x.ok).length / s.items.length < 0.6 && enReadiness(state).value < 0.6;
 }
+
+// ---- תוכנית מלאה (כ־20 דק׳ ביום): כשהאבחון מתחת ל־80%, ועד המבחן ----
+// הדגש על קטעים ארוכים ועל צורות פועל (שם היו הטעויות באבחון), ועל קצב: כל יום "אנגלית עם שעון" — בלי משוב עד הסוף, עם דילוג, סימון וחזרה.
+export function enPush(state) {
+  const s = enDiagSession(state);
+  return !!s?.items?.length && s.items.filter((x) => x.ok).length / s.items.length < 0.8;
+}
+// שלב: base = שיטה, בלי לחץ · pace = קצב · exam = השבוע האחרון, כמו במבחן
+export function enPhase(state, day) {
+  const left = dayDiff(day, state.settings?.examDate || '2027-01-19');
+  return left > 16 ? 'base' : left > 7 ? 'pace' : 'exam';
+}
+// השעון מתקצר רק כשהדיוק מחזיק: 75%+ → דקה פחות, מתחת ל־50% → דקה יותר. (זמני תיל לא פורסמו — זה יעד שלנו)
+const TEST_MIN = [8, 7, 6, 5];
+export const enTests = (state) => (state.sessions || []).filter((s) => s.mode === 'entest' && s.complete && s.n);
+export function enTestStep(state) {
+  let k = 0;
+  for (const s of enTests(state)) { const acc = s.correct / s.n; if (acc >= 0.75) k = Math.min(TEST_MIN.length - 1, k + 1); else if (acc < 0.5) k = Math.max(0, k - 1); }
+  return k;
+}
+// בשבוע האחרון יש שני קטעים, ולכן עוד 3 דקות
+export const enTestMinutes = (state, day) => TEST_MIN[enTestStep(state)] + (enPhase(state, day) === 'exam' ? 3 : 0);
+export const enTestCount = (state, day) => (enPhase(state, day) === 'exam' ? 10 : 8);
+export const EN_LESSONS = ['enread', 'enverbs'];
+export const enNextLesson = (state, day) => (day >= EN_DAILY_FROM && enPush(state) ? EN_LESSONS.find((l) => !state.lessons?.[l]?.done) || null : null);
 
 // סדר עדיפות: מתחת ל־80% או איטי מהיעד — ראשונים בתור
 export function enPriority(state, sub, res = enDiagResult(state)) {
@@ -221,7 +246,7 @@ export function buildEnDaily(state, day) {
       seen.set(x.ref, 1e15);
       items.push({ ...asItem(x, seedFrom('en-err', day, qid, k)), errOf: qid, retry: true });
     });
-  const last = finalWeek(state, day), low = enLow(state);
+  const last = finalWeek(state, day), push = enPush(state), low = push || enLow(state), base = push && enPhase(state, day) === 'base';
   const cap = (lv) => (last ? Math.min(lv, EXAM_LV) : lv);
   // 2. השלמת משפט: תתי־הנושאים החלשים, שתיים מכל אחד (4 שאלות, ו־6 כשהרמה נמוכה): אחת ברמה הנוכחית,
   // ואחת ברמת המבחן, כדי לא לשכוח אותה.
@@ -239,7 +264,7 @@ export function buildEnDaily(state, day) {
   const turn = Math.abs(dayDiff(EN_DAILY_FROM, day));
   const typeAt = (k) => EN_READ[(turn + k) % EN_READ.length];
   const lvR = Math.round(EN_READ.reduce((a, s) => a + enLevel(state, s, res), 0) / EN_READ.length);
-  Array.from({ length: low ? 4 : 2 }, (_, k) => {
+  Array.from({ length: low && !push ? 4 : 2 }, (_, k) => {
     const want = k % 2 ? cap(lvR) : Math.min(lvR, EXAM_LV);
     const open = (t) => miniPool(t).some((x) => !seen.has(x.ref) && Math.abs(x.lv - want) <= 1);
     const type = [0, 1, 2, 3].map((j) => typeAt(k + j)).find(open) || typeAt(k); // סוג שנגמרו בו הקטעים החדשים — הבא בתור
@@ -247,9 +272,22 @@ export function buildEnDaily(state, day) {
     seen.set(x.ref, 1e15);
     items.push(asItem(x, seedFrom('en-daily', day, 'mini', k)));
   });
-  // 4. קטע עם 3 שאלות
-  const p = pickPassage(r, cap(lvR), seen, typeAt(2));
-  p.qs.forEach((x, k) => items.push(asItem(x, seedFrom('en-daily', day, p.pid, k))));
+  // 4. קטע עם 3 שאלות. בשלב הראשון של התוכנית המלאה שני קטעים: קל ואז רגיל
+  (base ? [1, Math.min(lvR, EXAM_LV)] : [cap(lvR)]).forEach((lv, j) => {
+    const p = pickPassage(r, lv, seen, j || !base ? typeAt(2) : null);
+    p.qs.forEach((x, k) => { seen.set(x.ref, 1e15); items.push(asItem(x, seedFrom('en-daily', day, p.pid, k))); });
+  });
+  return items;
+}
+
+// ---- אנגלית עם שעון: 2 השלמות משפט מהסוגים החלשים, 3 קטעים קצרצרים וקטע (בשבוע האחרון: 2 ו־2 קטעים) ----
+export function buildEnTest(state, day) {
+  const r = makeRng(seedFrom('en-test', day)), res = enDiagResult(state), seen = seenRefs(state), exam = enPhase(state, day) === 'exam', items = [];
+  const add = (x, k) => { seen.set(x.ref, 1e15); items.push(asItem(x, seedFrom('en-test', day, k))); };
+  const fill = EN_GRAMMAR_SUBS.map((s) => ({ s, p: enPriority(state, s, res) + r.next() * 0.4 })).sort((a, b) => b.p - a.p);
+  fill.slice(0, 2).forEach(({ s }, k) => add(chooseNear(r, EN_POOL[s], EXAM_LV, seen, 1)[0], `g${k}`));
+  r.shuffle(EN_READ).slice(0, exam ? 2 : 3).forEach((s, k) => add(chooseNear(r, miniPool(s), EXAM_LV, seen, 1)[0], `m${k}`));
+  for (let j = 0; j < (exam ? 2 : 1); j++) pickPassage(r, EXAM_LV, seen, null).qs.forEach((x, k) => add(x, `p${j}${k}`));
   return items;
 }
 
@@ -297,7 +335,16 @@ export function englishTasks(state, day) {
     return [{ id: 'endiag', kind: 'quiz', mode: 'endiag', title: 'אבחון פתיחה באנגלית', sub: '24 שאלות · כ־15 דק׳ · בלי שעון גלוי', minutes: 15, count: 24 }];
   }
   if (day < EN_DAILY_FROM) return [];
-  const low = enLow(state);
+  const low = enLow(state) || enPush(state);
+  if (enPush(state)) {
+    const base = enPhase(state, day) === 'base', m = enTestMinutes(state, day);
+    const deck = enCardDeck(state, day, 14);
+    return [
+      { id: 'english', kind: 'quiz', mode: 'english', title: 'אנגלית: לימוד', sub: `6 השלמות משפט · ${base ? 4 : 3} קטעי קריאה · עם הסבר`, minutes: base ? 12 : 9, count: base ? 14 : 11 },
+      { id: 'entest', kind: 'quiz', mode: 'entest', title: 'אנגלית עם שעון', sub: `${enTestCount(state, day)} שאלות ב־${m} דק׳ · אפשר לדלג ולחזור`, minutes: m, count: enTestCount(state, day) },
+      ...(deck.length ? [{ id: 'encards', kind: 'cards', title: 'כרטיסיות אנגלית', sub: `${deck.length} כרטיסיות`, minutes: 3, count: deck.length, words: deck.map((w) => w.id) }] : []),
+    ];
+  }
   const tasks = [{ id: 'english', kind: 'quiz', mode: 'english', title: `אנגלית ${low ? 15 : 10} דק׳`, sub: `${low ? 6 : 4} השלמות משפט · ${low ? 5 : 3} קטעי קריאה`, minutes: low ? 12 : 8, count: low ? 13 : 9 }];
   const deck = enCardDeck(state, day, low ? 14 : 10);
   if (deck.length) tasks.push({ id: 'encards', kind: 'cards', title: 'כרטיסיות אנגלית', sub: `${deck.length} כרטיסיות`, minutes: low ? 3 : 2, count: deck.length, words: deck.map((w) => w.id) });

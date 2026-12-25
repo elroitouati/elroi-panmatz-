@@ -267,7 +267,7 @@ export default function ExamToday({ navigation }) {
   );
 }
 
-const TASK_NAME = (k) => ({ weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', practice: 'תרגול מעורב', words: 'כרטיסיות מילים', errors: 'חזרה על טעויות', boost: 'חיזוק', english: 'אנגלית', extra: 'נושאים נוספים' }[k]
+const TASK_NAME = (k) => ({ weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', practice: 'תרגול מעורב', words: 'כרטיסיות מילים', errors: 'חזרה על טעויות', boost: 'חיזוק', english: 'אנגלית', extra: 'נושאים נוספים', entest: 'אנגלית עם שעון' }[k]
   || (String(k).startsWith('lesson-') ? 'לימוד' : 'משימה'));
 
 function Meta({ big, label }) {

@@ -10,7 +10,7 @@ import { useExam } from '../ExamContext';
 import { TOPIC } from '../topics';
 import { LESSONS } from '../data/lessons';
 import { statsFor, strengthOf, levelFor, maxLevelOf, LEVEL_NAMES, LEVEL_RUN } from '../engine/brain';
-import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
+import { enTestCount, enTestMinutes, enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
 
 // ============================================================================
 //  מרכז נושא: לפני הלימוד — "לימוד" ראשי ו"ישר לתרגול" משני. אחרי — הפוך.
@@ -20,7 +20,7 @@ import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/
 export default function TopicHub({ navigation, route }) {
   const { c, t } = useX();
   const insets = useSafeAreaInsets();
-  const { state } = useExam();
+  const { state, today } = useExam();
   const topic = route.params?.topic;
   const tp = TOPIC[topic];
   const L = LESSONS[topic] || [];
@@ -69,6 +69,16 @@ export default function TopicHub({ navigation, route }) {
             )}
           </View>
         </Reveal>
+
+        {en ? (
+          <Reveal index={1}>
+            <View style={{ marginTop: 14, gap: 10 }}>
+              <Tile icon="reader-outline" title="שיעור: קטע ארוך" sub={state.lessons.enread?.done ? 'נלמד · אפשר לחזור עליו' : `איך קוראים, ${LESSONS.enread.length} שלבים`} onPress={() => navigation.navigate('Lesson', { topic: 'enread' })} />
+              <Tile icon="time-outline" title="שיעור: צורות הפועל" sub={state.lessons.enverbs?.done ? 'נלמד · אפשר לחזור עליו' : `חמישה כללים, ${LESSONS.enverbs.length} שלבים`} onPress={() => navigation.navigate('Lesson', { topic: 'enverbs' })} />
+              <Tile icon="stopwatch-outline" title="אנגלית עם שעון" sub={`${enTestCount(state, today)} שאלות ב־${enTestMinutes(state, today)} דקות`} onPress={() => navigation.navigate('Quiz', { mode: 'entest' })} />
+            </View>
+          </Reveal>
+        ) : null}
 
         {topic === 'arithmetic' ? (
           <Reveal index={1}>

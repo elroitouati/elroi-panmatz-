@@ -12,7 +12,7 @@ import { ANIM } from '../anim';
 import { useX, Btn, Bar, SectionTitle, HeroRing, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { ALL_TOPICS, TOPIC } from '../topics';
-import { enSubName, enBudget, enStartLevel, enDiagResult, EN_LEVEL_NAMES } from '../engine/english';
+import { enTestMinutes, enSubName, enBudget, enStartLevel, enDiagResult, EN_LEVEL_NAMES } from '../engine/english';
 import { fmtClock } from './Quiz';
 import { makeQuestion } from '../gen';
 import { dir } from '../../design/rtl';
@@ -23,12 +23,12 @@ import { levelFor, LEVEL_NAMES } from '../engine/brain';
 //  להסבר ולבחירת "למה טעיתי". סקירת טעויות היא החלק שבו הכי לומדים.
 // ============================================================================
 
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול נושא', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', extra: 'נושאים נוספים', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק' };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול נושא', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', sim: 'סימולציה מלאה', extra: 'נושאים נוספים', entest: 'אנגלית עם שעון', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק' };
 
 export default function Results({ navigation, route }) {
   const { c, t } = useX();
   const insets = useSafeAreaInsets();
-  const { state } = useExam();
+  const { state, today } = useExam();
   // fresh = הגענו ישר מהתרגול. בפתיחה חוזרת מההיסטוריה האנימציות עומדות על הפריים האחרון
   const { sessionId, timeUp, fresh } = route.params || {};
   const s = state?.sessions.find((x) => x.id === sessionId);
@@ -114,7 +114,15 @@ export default function Results({ navigation, route }) {
           </Reveal>
         ) : null}
 
-        {s.mode === 'endiag' || s.mode === 'english' ? (
+        {s.mode === 'entest' ? (
+          <Reveal index={1}>
+            <View style={{ ...c.card, padding: 18, marginTop: 14, gap: 4 }}>
+              <Text style={t.strong}>{`בפעם הבאה: ${enTestMinutes(state, today)} דקות`}</Text>
+              <Text style={t.sub}>{pct >= 75 ? 'הדיוק החזיק, ולכן השעון מתקצר מעט.' : pct < 50 ? 'קודם דיוק. נותנים לך עוד זמן, ומתקצר רק כשתגיע ל־75%.' : 'השעון נשאר כמו שהוא. הוא מתקצר רק מ־75% נכונות.'}</Text>
+            </View>
+          </Reveal>
+        ) : null}
+        {s.mode === 'endiag' || s.mode === 'english' || s.mode === 'entest' ? (
           <Reveal index={1}>
             <SectionTitle>{s.mode === 'endiag' ? 'לפי נושא · רמת פתיחה' : 'לפי נושא'}</SectionTitle>
             <View style={{ ...c.card, paddingVertical: 6 }}>

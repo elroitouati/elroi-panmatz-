@@ -9,7 +9,7 @@ import { useExam } from '../ExamContext';
 import { lessonFor } from '../data/lessons';
 import { makeQuestion, freshItem, historyOf } from '../gen';
 import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors, buildBoost, buildExtra } from '../engine/brain';
-import { buildEnDiagnostic, buildEnDaily } from '../engine/english';
+import { buildEnDiagnostic, buildEnDaily, buildEnTest, enTestMinutes } from '../engine/english';
 import { TOPIC } from '../topics';
 import { haptic } from '../../design/haptics';
 import { ltr } from '../../design/rtl';
@@ -23,7 +23,7 @@ import { ltr } from '../../design/rtl';
 // ============================================================================
 
 const FEEDBACK = { boost: true, daily: true, topic: true, errors: true, english: true, extra: true };
-const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים' };
+const TITLES = { daily: 'תרגול מעורב', topic: 'תרגול', errors: 'חזרה על טעויות', diagnostic: 'אבחון פתיחה', weekly: 'בדיקה שבועית', endiag: 'אבחון אנגלית', english: 'אנגלית', boost: 'חיזוק', extra: 'נושאים נוספים', entest: 'אנגלית עם שעון' };
 const LIMIT_MIN = { weekly: 30 };
 
 export function fmtClock(ms) {
@@ -51,6 +51,7 @@ export default function Quiz({ navigation, route }) {
     else if (mode === 'boost') list = buildBoost(s, forDay || ex.today);
     else if (mode === 'endiag') list = buildEnDiagnostic();
     else if (mode === 'extra') list = buildExtra(s, forDay || ex.today);
+    else if (mode === 'entest') list = buildEnTest(s, forDay || ex.today);
     else if (mode === 'english') list = buildEnDaily(s, forDay || ex.today);
     else list = [];
     // שאלות שכבר הופיעו לא חוזרות (חוץ מהאבחון, שהוא תמיד אותו אבחון)
@@ -64,10 +65,15 @@ export default function Quiz({ navigation, route }) {
 
   const feedback = !!FEEDBACK[mode];
   // בבדיקה השבועית: עוד 6 דקות לאנגלית, ועוד 6 לנושאים הנוספים
-  const limit = LIMIT_MIN[mode] ? (LIMIT_MIN[mode] + (items.some((x) => x.topic === 'english') ? 6 : 0) + (items.some((x) => x.topic === 'hebrew') ? 6 : 0)) * 60000 : null;
+  const testMin = useMemo(() => (mode === 'entest' ? enTestMinutes(ex.state, forDay || ex.today) : 0), []);
+  const limit = testMin ? testMin * 60000 : LIMIT_MIN[mode] ? (LIMIT_MIN[mode] + (items.some((x) => x.topic === 'english') ? 6 : 0) + (items.some((x) => x.topic === 'hebrew') ? 6 : 0)) * 60000 : null;
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState(() => items.map(() => ({ chosen: null, first: null, changes: 0, ms: 0 })));
   const [checked, setChecked] = useState(false);
+  // במבחן: אפשר לדלג ולסמן. אחרי השאלה האחרונה חוזרים רק לריקות ולמסומנות (queue = מה שנשאר בסיבוב הזה)
+  const [flags, setFlags] = useState({});
+  const [queue, setQueue] = useState(null);
+  const [endOpen, setEndOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   const startedAt = useRef(Date.now());
@@ -128,7 +134,24 @@ export default function Quiz({ navigation, route }) {
     navigation.replace('Results', { sessionId: id, timeUp: !!timeUp, fresh: true });
   }
 
+  // אחרי לחיצה בעכבר הכפתור נשאר בפוקוס, ואז Enter היה לוחץ עליו שוב במקום לעבור שאלה
+  const blur = () => { if (WEB && typeof document !== 'undefined') document.activeElement?.blur?.(); };
+  const goTo = (i) => {
+    setAnswers((arr) => arr.map((x, k) => (k === idx ? { ...x, ms: x.ms + stamp() } : x)));
+    setIdx(i);
+    qStart.current = Date.now();
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  const blanks = answers.map((x, i) => (x.chosen == null ? i : -1)).filter((i) => i >= 0);
+  const nextExam = () => {
+    if (queue == null && idx < items.length - 1) { goTo(idx + 1); return; }
+    const todo = queue == null ? items.map((_, i) => i).filter((i) => answers[i].chosen == null || flags[i]) : queue;
+    if (todo.length) { setQueue(todo.slice(1)); if (todo[0] !== idx) goTo(todo[0]); else setFlags((f) => ({ ...f, [idx]: false })); return; }
+    if (blanks.length) { setEndOpen(true); return; }
+    finish(false);
+  };
   const next = () => {
+    if (!feedback) { nextExam(); return; }
     if (a.chosen == null) return;
     if (feedback && !checked) {
       const ok = a.chosen === cur.q.answer;
@@ -138,8 +161,7 @@ export default function Quiz({ navigation, route }) {
       setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
       return;
     }
-    if (idx === items.length - 1) { finish(false, !feedback); return; }
-    if (!feedback) setAnswers((arr) => arr.map((x, k) => (k === idx ? { ...x, ms: x.ms + stamp() } : x)));
+    if (idx === items.length - 1) { finish(false, false); return; }
     setChecked(false);
     setIdx(idx + 1);
     qStart.current = Date.now();
@@ -156,20 +178,24 @@ export default function Quiz({ navigation, route }) {
 
   // מקלדת (מחשב): 1–4 בוחרים, Enter = בדיקה / הבא
   useKeys((k) => {
-    if (exitOpen || !items.length) return false;
+    if (exitOpen || endOpen || !items.length) return false;
     if (['1', '2', '3', '4'].includes(k) && !(feedback && checked)) { choose(Number(k) - 1); return true; }
     if (k === 'Enter') { next(); return true; }
     return false;
   });
 
-  const warn = left != null && left < 5 * 60000;
-  const nextLabel = feedback && !checked ? 'בדיקה' : idx === items.length - 1 ? 'סיום' : 'הבא';
+  const warn = left != null && left < (testMin ? 60000 : 5 * 60000);
+  // במבחן: מה יקרה בלחיצה — דילוג, השאלה הבאה, חזרה למסומנות או סיום
+  const back = queue == null && idx === items.length - 1 ? answers.filter((x, i) => i !== idx && (x.chosen == null || flags[i])).length + (flags[idx] || a.chosen == null ? 1 : 0) : 0;
+  const nextLabel = feedback ? (!checked ? 'בדיקה' : idx === items.length - 1 ? 'סיום' : 'הבא')
+    : back ? `חזרה ל־${back} שנשארו` : queue != null ? (queue.length ? 'הבאה' : blanks.length ? (blanks.length === 1 ? 'נשארה אחת ריקה' : `נשארו ${blanks.length} ריקות`) : 'סיום')
+      : idx === items.length - 1 ? 'סיום' : a.chosen == null ? 'דילוג' : 'הבאה';
 
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <FocusBar
         onClose={() => setExitOpen(true)}
-        title={ltr(`${idx + 1} / ${items.length}`)}
+        title={queue != null ? `חזרה · ${ltr(`${idx + 1} / ${items.length}`)}` : ltr(`${idx + 1} / ${items.length}`)}
         right={(
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             {feedback ? <Pill label="לימוד" icon="book-outline" onPress={() => navigation.navigate('Lesson', { topic: lessonFor(cur), peek: true })} /> : null}
@@ -184,12 +210,27 @@ export default function Quiz({ navigation, route }) {
       />
       <View style={{ paddingHorizontal: 18, marginBottom: 6 }}><Bar value={(idx + (checked || !feedback ? 1 : 0)) / items.length} height={5} /></View>
       <ScrollView ref={scroll} contentContainerStyle={{ padding: 18, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-        <QuestionView q={cur.q} chosen={a.chosen} onChoose={choose} reveal={feedback && checked} width={width - 36} wide={wide} />
+        <QuestionView q={cur.q} chosen={a.chosen} onChoose={choose} reveal={feedback && checked} width={width - 36} wide={wide} train={feedback} />
         {feedback && checked ? <Explain q={cur.q} ok={a.chosen === cur.q.answer} /> : null}
       </ScrollView>
       <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: insets.bottom + 14, borderTopWidth: 1, borderColor: c.mist, backgroundColor: c.paper }}>
-        <Btn label={WEB ? `${nextLabel}  ·  Enter` : nextLabel} onPress={next} disabled={a.chosen == null} />
+        {feedback ? <Btn label={WEB ? `${nextLabel}  ·  Enter` : nextLabel} onPress={next} disabled={a.chosen == null} /> : (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Btn wrapStyle={{ flex: 2 }} variant={flags[idx] ? 'accent' : 'line'} icon={flags[idx] ? 'flag' : 'flag-outline'} label={flags[idx] ? 'מסומן' : 'סימון'} onPress={() => { blur(); setFlags((f) => ({ ...f, [idx]: !f[idx] })); }} />
+            <Btn wrapStyle={{ flex: 3 }} variant={a.chosen == null && !back ? 'line' : 'primary'} label={nextLabel} onPress={next} />
+          </View>
+        )}
       </View>
+      <ExamSheet
+        visible={endOpen}
+        onClose={() => setEndOpen(false)}
+        title={blanks.length === 1 ? 'נשארה שאלה ריקה' : `נשארו ${blanks.length} שאלות ריקות`}
+        body="שאלה ריקה נחשבת לא נכונה, ולכן עדיף לסמן את התשובה הכי סבירה."
+        primary="לשאלה הריקה הראשונה"
+        onPrimary={() => { setEndOpen(false); setQueue(blanks.slice(1)); if (blanks[0] !== idx) goTo(blanks[0]); }}
+        secondary="לסיים בכל זאת"
+        onSecondary={() => { setEndOpen(false); finish(false); }}
+      />
       <ExamSheet
         visible={exitOpen}
         onClose={() => setExitOpen(false)}
