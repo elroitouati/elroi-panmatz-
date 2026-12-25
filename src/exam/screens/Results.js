@@ -106,7 +106,7 @@ export default function Results({ navigation, route }) {
                   <Ionicons name="arrow-down-circle" size={28} color={c.deep} />
                   <View style={{ flex: 1 }}>
                     <Text style={t.strong}>{`ב${m.name} — רמה אחת למטה, זמנית`}</Text>
-                    <Text style={t.sub}>{`"${LEVEL_NAMES[m.to]}" כדי לחזק את הבסיס · חוזרים למעלה אחרי 75% ב־8 שאלות`}</Text>
+                    <Text style={t.sub}>{`"${LEVEL_NAMES[m.to]}" כדי לחזק את הבסיס · 4 נכונות ברצף מחזירות למעלה`}</Text>
                   </View>
                 </View>
               ))}

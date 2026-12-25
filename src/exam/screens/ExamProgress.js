@@ -5,7 +5,7 @@ import Flow from '../../components/Flow';
 import Press from '../../components/Press';
 import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
-import { useX, Bar, Tile, SectionTitle, ON_FLOW, font } from '../ui';
+import { useX, Bar, Tile, SectionTitle, ON_FLOW, font, LevelSteps } from '../ui';
 import { useExam } from '../ExamContext';
 import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES } from '../engine/brain';
 import { dir } from '../../design/rtl';
@@ -97,9 +97,10 @@ export default function ExamProgress({ navigation }) {
               </View>
               <Bar value={tp.stats.n ? tp.stats.strength : 0} color={tp.stats.strength >= 0.85 ? c.ok : c.deep} />
               {tp.stats.n ? (
-                <Text style={[t.sub, { fontSize: 14, marginTop: 6 }]}>
-                  {`${LEVEL_NAMES[tp.stats.level.level]} · ${tp.stats.n} שאלות · ${tp.stats.covered} מתוך ${tp.stats.subsTotal} סוגים`}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                  <LevelSteps level={tp.stats.level.level} label={LEVEL_NAMES[tp.stats.level.level]} />
+                  <Text style={[t.sub, { fontSize: 14 }]}>{`${tp.stats.n} שאלות · ${tp.stats.covered} מתוך ${tp.stats.subsTotal} סוגים`}</Text>
+                </View>
               ) : null}
             </Press>
           ))}

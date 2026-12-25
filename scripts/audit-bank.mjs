@@ -46,6 +46,7 @@ function fits(s) { // האם הסדרה המלאה מצייתת לחוק מוכ�
   }
   const dO = d.filter((_, i) => i % 2 === 0), dE = d.filter((_, i) => i % 2 === 1);
   if (d.length >= 7 && linear(dO) && linear(dE)) return 'הפרשים לסירוגין';
+  if (n >= 9 && same(s.slice(1).filter((_, i) => i % 2 === 0).map((x, i) => x / s[2 * i])) && linear(dE)) return 'כפל ואז תוספת שגדלה';
   if (J(d) === J([2, 3, 5, 7, 11, 13, 17, 19].slice(0, d.length))) return 'ראשוניים';
   if (n >= 8 && linear(dd.slice(1).map((x, i) => x - 2 * dd[i]))) return 'חזקות 2 ועוד סדרה';
   return null;
@@ -70,6 +71,8 @@ function solveFigures(q) {
     if (t === 'arrow' || t === 'flag') return step('a');
     if (t === 'hands' || t === 'move') return step('a') && step('b');
     if (t === 'many') { const kOk = rows.every((L) => L.every((c) => c.k === L[0].k)); if (kOk && (rows.every((L) => L[0].n + L[1].n === L[2].n) || rows.every((L) => L[0].n - L[1].n === L[2].n))) return true; const s = rows.flatMap((L) => [L[1].n - L[0].n, L[2].n - L[1].n]); return same(s) && rows.every((L) => L.every((c) => c.k === L[0].k)); }
+    // כמות = סכום / הפרש בשורה, וצורה ומילוי בריבוע לטיני
+    if (t === 'multi' && ['k', 'f'].every((p) => [...rows, ...cols].every((L) => new Set(L.map((c) => c[p])).size === 3)) && [1, -1].some((z) => rows.every((L) => L[0].n + z * L[1].n === L[2].n))) return true;
     // צורה/כמות/מילוי: כל תכונה — קבועה בכל המטריצה, או פעם אחת בכל שורה וטור
     return ['k', 'n', 'f'].every((p) => { const v = g.map((c) => c[p]); return same2(v) || [...rows, ...cols].every((L) => new Set(L.map((c) => c[p])).size === 3); });
   });
@@ -83,7 +86,15 @@ function solveCharts(q) {
   const sum = (a) => a.reduce((x, y) => x + y, 0), P = q.prompt;
   const at = (after = 0) => L.map((l, i) => [P.indexOf(l, after), i]).filter(([k]) => k >= 0).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   let ans;
-  if (/אחוז מהסכום הכולל/.test(P)) ans = (A[at(P.indexOf('מהווה'))[0]] / sum(A)) * 100;
+  let mm; const Y = (name) => (name === series?.[0] ? A : B);
+  if ((mm = /שתי העמודות (.+) שייך ל(.+)\?/.exec(P))) { const k = at(P.indexOf('העמודות'))[0]; ans = (Y(mm[2])[k] / (A[k] + B[k])) * 100; }
+  else if (/יחד בכל התקופות/.test(P)) { const k = at(P.indexOf('שבין')); ans = 0; for (let i = k[0]; i <= k[1]; i++) ans += A[i] + B[i]; }
+  else if ((mm = /בכמה אחוזים גדול הסכום הכולל של (.+) מהסכום הכולל של (.+)\?/.exec(P))) ans = (sum(Y(mm[1])) / sum(Y(mm[2])) - 1) * 100;
+  else if ((mm = /גדול הממוצע לתקופה של (.+) מהממוצע לתקופה של (.+)\?/.exec(P))) ans = sum(Y(mm[1])) / L.length - sum(Y(mm[2])) / L.length;
+  else if ((mm = /הערך של (.+) גבוה מהממוצע של (.+)\?/.exec(P))) { const av = sum(Y(mm[2])) / L.length; ans = Y(mm[1]).filter((x) => x > av).length; }
+  else if (/השתנה הסכום של שתי הסדרות/.test(P)) { const k = at(P.indexOf('יחד')); const f = (i) => A[i] + B[i]; ans = (f(k[1]) / f(k[0]) - 1) * 100; }
+  else if ((mm = /הערך של (.+) עלה ב־(\d+)%, והערך של (.+) ירד ב־(\d+)%/.exec(P))) { const z = L.length - 1; ans = Y(mm[1])[z] * (100 + +mm[2]) / 100 + Y(mm[3])[z] * (100 - mm[4]) / 100; }
+  else if (/אחוז מהסכום הכולל/.test(P)) ans = (A[at(P.indexOf('מהווה'))[0]] / sum(A)) * 100;
   else if (two && /מה הסכום של/.test(P)) { const k = at(P.indexOf('מה הסכום') + 5); ans = A[k[0]] + B[k[1] ?? k[0]]; }
   else if (/ההפרש בין .* הוא הגדול ביותר/.test(P)) { const g = A.map((v, i) => Math.abs(v - B[i])), mx = Math.max(...g); return q.options.map((o) => g[L.indexOf(o)] === mx); }
   else if (/בכמה גדול הסכום הכולל/.test(P)) ans = Math.abs(sum(A) - sum(B));
@@ -162,7 +173,7 @@ function solveMatch(q) {
       if ((m = /^מי שהצבע שלו (.+) — הספורט שלו אינו (.+)$/.exec(t))) return sp[co.indexOf(m[1])] !== m[2];
       throw new Error(`רמז התאמה: ${t}`); })) ms.push([sp, co]); }
   const color = /שלו (.+)\?$/.exec(ask)[1], set = new Set(ms.map(([sp, co]) => sp[co.indexOf(color)]));
-  return q.options.map((o) => set.size === 1 && o === [...set][0]);
+  return q.options.map((o) => (set.size === 1 ? o === [...set][0] : o === 'אי אפשר לדעת'));
 }
 function solveMust(q) {
   const lines = q.prompt.split('\n'), ask = lines.pop(), prem = lines.map((l) => l.replace(/\.$/, '')), not = /איננה/.test(ask);
@@ -245,7 +256,17 @@ function solveConcept(q) {
 // ------------------------------------------------------------------ טכני
 function solveTechnical(q) {
   const P = q.prompt, d = q.diagram, v = (o) => parseFloat(o); let m, ans;
-  if ((m = /מונחים (\d+) ק״ג במרחק (\d+) מ׳ ו־(\d+) ק״ג במרחק (\d+) מ׳.*במרחק (\d+) מ׳/.exec(P))) ans = (m[1] * m[2] + m[3] * m[4]) / m[5];
+  const N = nums(P);
+  if (/על אותו ציר של ב׳ מורכב גלגל ג׳ \(\d+ שיניים/.test(P)) ans = N[4] * N[0] * N[2] / (N[1] * N[3]);
+  else if (/תוך כמה שניות/.test(P)) ans = (N[3] * N[2] * 60) / (N[0] * N[1]);
+  else if (/כמה שיניים יש לגלגל ג׳/.test(P)) ans = (N[0] * N[2]) / N[3];
+  else if (/משקל נוסף/.test(P)) ans = (N[0] * N[1] + N[2] * N[3] - N[4] * N[5]) / N[6];
+  else if (/נקודת המשען כדי/.test(P)) return q.options.map((o) => eq(N[1] * v(o), N[2] * (N[0] - v(o))));
+  else if (/באיזה מרחק בצד שמאל/.test(P)) ans = (N[0] * N[1] + N[2] * N[3]) / N[4];
+  else if (/תלוי על גלגלת שמשקלה/.test(P)) ans = (N[0] + N[1]) / N[2];
+  else if (/יספיק לאותו משא/.test(P)) ans = (N[0] * N[1]) / N[2];
+  else if (/באיזה כוח משכו/.test(P)) ans = (N[0] * N[1]) / N[2];
+  else if ((m = /מונחים (\d+) ק״ג במרחק (\d+) מ׳ ו־(\d+) ק״ג במרחק (\d+) מ׳.*במרחק (\d+) מ׳/.exec(P))) ans = (m[1] * m[2] + m[3] * m[4]) / m[5];
   else if ((m = /במרחק (\d+) מ׳ מנקודת המשען, מונח משקל של (\d+) ק״ג\. איזה משקל .*במרחק (\d+) מ׳/.exec(P))) ans = (m[1] * m[2]) / m[3];
   else if ((m = /במרחק (\d+) מ׳ מנקודת המשען, מונח משקל של (\d+) ק״ג\. באיזה מרחק .*משקל של (\d+) ק״ג/.exec(P))) ans = (m[1] * m[2]) / m[3];
   else if ((m = /(\d+) חבלים מחזיקים משא של (\d+) ק״ג/.exec(P))) ans = m[2] / m[1];
@@ -266,6 +287,15 @@ function solveTechnical(q) {
 // ------------------------------------------------------------------ חשבון: מציבים כל אפשרות בסיפור ובודקים אם הוא מסתדר
 const H = '(?:ב?־?(\\d+) שעות|(ב?שעתיים))', hh = (a, b) => (b ? 2 : +a), frac = (s) => { const [a, b] = s.split('/'); return a / b; };
 const ARITH = [
+  [/מערבבים (\d+) גרם תמיסה שיש בה (\d+)% סוכר עם (\d+) גרם תמיסה שיש בה (\d+)%/, (m, x) => eq(m[1] * (m[2] - x), m[3] * (x - m[4]))],
+  [/מוצר עלה ב־(\d+)%, ואחר כך ירד ב־(\d+)% מהמחיר החדש\. עכשיו הוא עולה (\d+)/, (m, x) => eq(x * (1 + m[1] / 100) * (1 - m[2] / 100), +m[3])],
+  [/סוחר קנה מוצר ב־(\d+) .* ב־(\d+)%\. .* של (\d+)%/, (m, x) => eq(+m[1] + x, m[1] * (1 + m[2] / 100) * (1 - m[3] / 100))],
+  [/הראשון לבדו ב־(\d+) ימים, השני ב־(\d+) ימים והשלישי ב־(\d+)/, (m, x) => eq(x / m[1] + x / m[2] + x / m[3], 1)],
+  [/ברז א׳ ממלא בריכה ב־(\d+) שעות וברז ב׳ ב־(\d+) שעות\. .* מלאה ב־(\d+)/, (m, x) => eq(x / m[1] + x / m[2] - x / m[3], 1)],
+  [/^(\d+) פועלים אמורים לסיים עבודה ב־(\d+) ימים\. אחרי (?:(\d+) ימים|(יומיים)|(יום אחד)) הצטרפו אליהם עוד (\d+)/, (m, x) => { const t = m[5] ? 1 : m[4] ? 2 : +m[3]; return eq(m[1] * t + (+m[1] + +m[6]) * x, m[1] * m[2]); }],
+  [/בקבוצה א׳ (\d+) תלמידים עם ממוצע (\d+)\. בקבוצה ב׳ הממוצע (\d+)\. .* הוא (\d+)/, (m, x) => eq(m[1] * m[2] + x * m[3], (+m[1] + x) * m[4])],
+  [/הממוצע של (\d+) מספרים יצא (\d+)\. .*המספר (\d+) נרשם בטעות (\d+)/, (m, x) => eq(x * m[1], m[1] * m[2] - m[4] + +m[3])],
+  [/הממוצע של (\d+) מספרים הוא (\d+)\. הממוצע של (\d+) מהם הוא (\d+)/, (m, x) => eq(m[3] * m[4] + (m[1] - m[3]) * x, m[1] * m[2])],
   [/היו (\d+) ש״ח\. \S+ הוציא (\d+\/\d+) מהכסף, ואחר כך חצי/, (m, x) => eq(x * 2, m[1] * (1 - frac(m[2])))],
   [/^(\d+\/\d+) מה.*ואלה (\d+)\./, (m, x) => eq(x * frac(m[1]), +m[2])],
   [/מסלול של (\d+) ק״מ בשלושה ימים.*צעד (\d+\/\d+) .*השני (\d+\/\d+)/, (m, x) => eq(x, m[1] * (1 - frac(m[2]) - frac(m[3])))],

@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Press from '../../components/Press';
 import Reveal from '../../components/Reveal';
 import { FocusBar } from '../components/Page';
-import { useX, Btn, Tile, Bar, SectionTitle, MiniRing, font } from '../ui';
+import { useX, Btn, Tile, Bar, SectionTitle, MiniRing, LevelSteps, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { TOPIC } from '../topics';
 import { LESSONS } from '../data/lessons';
-import { statsFor, strengthOf, levelFor, LEVEL_NAMES } from '../engine/brain';
-import { enReadiness } from '../engine/english';
+import { statsFor, strengthOf, levelFor, LEVEL_NAMES, LEVEL_RUN } from '../engine/brain';
+import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
 
 // ============================================================================
 //  מרכז נושא: לפני הלימוד — "לימוד" ראשי ו"ישר לתרגול" משני. אחרי — הפוך.
@@ -27,6 +27,11 @@ export default function TopicHub({ navigation, route }) {
   const lesson = state.lessons[topic] || {};
   const s = { ...statsFor(state.attempts, topic), ...strengthOf(state.attempts, topic) };
   const learned = !!lesson.done;
+  const en = topic === 'english';
+  const lv = en ? null : levelFor(state.attempts, topic);
+  const level = en ? enOverall(state) : lv.level;
+  const step = en ? `ממוצע של כל הסוגים. ${LEVEL_RUN} נכונות ברצף בסוג מעלות בו רמה.`
+    : lv.level === 3 ? 'הרמה הכי גבוהה. 3 טעויות ברצף מורידות רמה אחת.' : `${LEVEL_RUN} נכונות ברצף מעלות ל"${LEVEL_NAMES[lv.level + 1]}".`;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
@@ -39,9 +44,14 @@ export default function TopicHub({ navigation, route }) {
               <Ionicons name={tp.icon} size={26} color={c.deep} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={t.over}>{topic === 'english' ? `מוכנות באנגלית ${Math.round(enReadiness(state).value * 100)}% · ${enReadiness(state).n} שאלות` : s.n ? `חוזק ${Math.round(s.strength * 100)}% · ${LEVEL_NAMES[levelFor(state.attempts, topic).level]} · ${s.n} שאלות` : `מתחילים ב${LEVEL_NAMES[1]}`}</Text>
+              <Text style={t.over}>{topic === 'english' ? `מוכנות באנגלית ${Math.round(enReadiness(state).value * 100)}% · ${enReadiness(state).n} שאלות` : s.n ? `חוזק ${Math.round(s.strength * 100)}% · ${s.n} שאלות` : `מתחילים ב${LEVEL_NAMES[1]}`}</Text>
               <Text style={t.title}>{tp.name}</Text>
             </View>
+          </View>
+          <View style={{ ...c.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 14, gap: 6 }}>
+            <LevelSteps size="lg" level={level} max={en ? EN_MAX_LEVEL : 3} label={`הרמה שלך: ${en ? EN_LEVEL_NAMES[level] : LEVEL_NAMES[level]}`} />
+            <Text style={t.sub}>{step}</Text>
+            {lv?.slow ? <Text style={[t.sub, { color: c.accentInk }]}>{`לאט מדי: ${Math.round(lv.avgMs / 1000)} שניות לתשובה נכונה, היעד ${Math.round(lv.budget / 1000)}.`}</Text> : null}
           </View>
           <View style={{ gap: 10 }}>
             {learned ? (

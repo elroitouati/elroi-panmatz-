@@ -1,7 +1,7 @@
 // צורות — מהדורה 6: רמה 2 אמיתית לסיבוב ולתנועה (קודם היא הייתה זהה לרמת המבחן). שאר השאלות — ממהדורה 5.
 //  • סיבוב, רמה 2: שני מחוגים באותו כיוון, בקצב שונה.   • כמות, רמה 2: התא השלישי = סכום או הפרש של שני הראשונים.
 import { makeRng, withDistractors } from '../rng';
-import { figures5 } from '../g5/figures';
+import { figures5, opAnswers } from '../g5/figures';
 
 const m8 = (x) => ((x % 8) + 8) % 8;
 const key = (c) => JSON.stringify(c);
@@ -27,9 +27,46 @@ function sums(r) {
 // השורות הראשונות חייבות לפסול חוק אחר ("גדל בקבוע"), אחרת יש שתי תשובות אפשריות
 const clear = (q) => { const n = q.cells.map((c) => c.n); return !(n[1] - n[0] === n[2] - n[1] && n[4] - n[3] === n[5] - n[4]) && !(n[0] + n[1] === n[2] && n[0] - n[1] === n[2]); };
 
+// חיבור / ביטול, רמה 3: יותר קווים ומשבצות בכל תא, וכל המסיחים שונים מהתשובה בפריט אחד או שניים בלבד
+const srt = (a) => [...new Set(a)].sort((x, y) => x - y);
+function dense(r, s) {
+  const un = s === 'union', N = un ? 8 : 9, t = un ? 'spokes' : 'grid', all = Array.from({ length: N }, (_, i) => i);
+  const op = (a, b) => srt([...a, ...b].filter((x) => un || !(a.includes(x) && b.includes(x))));
+  for (let k = 0; k < 600; k++) {
+    const byCol = r.chance(0.5), g = [[], [], []]; let bad = false;
+    for (let i = 0; i < 3; i++) {
+      const a = srt(r.sample(all, un ? r.int(3, 4) : r.int(4, 6))), b = srt(r.sample(all, un ? r.int(2, 4) : r.int(4, 6))), c = op(a, b);
+      if (c.length < 2 || c.length > N - 1 || !a.some((x) => b.includes(x)) || String(a) === String(b)) bad = true;
+      if (byCol) { g[0][i] = a; g[1][i] = b; g[2][i] = c; } else { g[i][0] = a; g[i][1] = b; g[i][2] = c; }
+    }
+    const cells = g.flat().map((x) => ({ t, s: x }));
+    if (bad || opAnswers(cells).size !== 1) continue;
+    const c = cells[8].s, drop = r.pick(c), more = r.pick(all.filter((x) => !c.includes(x))), drop2 = r.pick(c.filter((x) => x !== drop));
+    const wrong = r.shuffle([c.filter((x) => x !== drop), srt([...c, more]), srt([...c.filter((x) => x !== drop2), more])]).map((x) => ({ t, s: x }));
+    return { cells, correct: cells[8], wrong, explain: `${byCol ? 'בכל טור, מלמעלה למטה' : 'בכל שורה, משמאל לימין'}: ${un ? 'התא השלישי מחבר את כל הקווים של שני התאים הראשונים' : 'משבצת ששחורה בשני התאים הראשונים נמחקת, ומשבצת ששחורה רק באחד מהם נשארת'}. התשובות דומות מאוד — בודקים ${un ? 'קו־קו' : 'משבצת־משבצת'}.` };
+  }
+  return null;
+}
+// שלוש תכונות, רמה 3: צורה ומילוי פעם אחת בכל שורה וטור, והכמות = סכום (או הפרש) של שני התאים הראשונים בשורה
+function mixed(r) {
+  const plus = r.chance(0.6), K = r.shuffle(['circle', 'square', 'tri']), F = r.shuffle(['none', 'half', 'full']), sk = r.pick([1, 2]), sf = r.pick([1, 2]);
+  const rows = r.shuffle(plus ? [[1, 1, 2], [1, 2, 3], [2, 1, 3]] : [[2, 1, 1], [3, 1, 2], [3, 2, 1]]), cells = [];
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) cells.push({ t: 'multi', k: K[(row * sk + col) % 3], f: F[(row * sf + col) % 3], n: rows[row][col] });
+  const c = cells[8], o = (arr, v) => r.pick(arr.filter((x) => x !== v));
+  const wrong = r.shuffle([{ ...c, n: o([1, 2, 3], c.n) }, { ...c, k: o(K, c.k) }, { ...c, f: o(F, c.f) }]);
+  return { cells, correct: c, wrong, explain: `כל צורה וכל מילוי מופיעים פעם אחת בכל שורה ובכל טור. הכמות היא חוק אחר: בכל שורה, התא השלישי הוא ${plus ? 'סכום' : 'ההפרש'} של שני הראשונים: ${rows[2][0]} ${plus ? '+' : '−'} ${rows[2][1]} = ${c.n}.` };
+}
+
 export function figures6(seed, sub, lv) {
-  if (lv !== 2 || (sub !== 'rotate' && sub !== 'count')) return figures5(seed, sub, lv);
+  const top = lv === 3 && ['union', 'xor', 'shade'].includes(sub);
+  if (!top && (lv !== 2 || (sub !== 'rotate' && sub !== 'count'))) return figures5(seed, sub, lv);
   const r = makeRng(seed);
+  if (top) {
+    const q3 = sub === 'shade' ? mixed(r) : dense(r, sub);
+    if (!q3) return figures5(seed, sub, lv);
+    const { options, answer } = withDistractors(r, q3.correct, q3.wrong, key);
+    return { topic: 'figures', sub, seed, kind: 'figures', ltr: true, prompt: 'איזה תא משלים את המטריצה?', matrix: q3.cells.slice(0, 8), options, answer, explain: q3.explain };
+  }
   let q = sub === 'rotate' ? hands(r) : sums(r);
   for (let k = 0; sub === 'count' && !clear(q) && k < 50; k++) q = sums(r);
   const { options, answer } = withDistractors(r, q.correct, q.wrong, key);

@@ -5,17 +5,17 @@ import Flow from '../../components/Flow';
 import Press from '../../components/Press';
 import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
-import { useX, Btn, Tile, MiniRing, SectionTitle, ON_FLOW, font } from '../ui';
+import { useX, Btn, Tile, MiniRing, LevelSteps, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
 import { ALL_TOPICS as TOPICS } from '../topics';
-import { enReadiness } from '../engine/english';
-import { statsFor, strengthOf, nextSimDate, fmtDay, openErrors } from '../engine/brain';
+import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
+import { statsFor, strengthOf, levelFor, LEVEL_NAMES, nextSimDate, fmtDay, openErrors } from '../engine/brain';
 import { dir } from '../../design/rtl';
 import PrepSheet, { PREP, prepCount } from '../components/ExamPrep';
 
 // ============================================================================
 //  תרגול — כל מה שאפשר לבחור ידנית: סימולציה, בדיקה, נושא, טעויות.
-//  רשת הנושאים מציגה טבעת שליטה קטנה — חזותית, בלי מספרים (המספרים בהתקדמות).
+//  רשת הנושאים מציגה טבעת שליטה קטנה ואת הרמה הנוכחית (המספרים בהתקדמות).
 // ============================================================================
 
 export default function ExamPractice({ navigation }) {
@@ -54,14 +54,18 @@ export default function ExamPractice({ navigation }) {
             const s = tp.id === 'english'
               ? { n: enReadiness(state).n, strength: enReadiness(state).value }
               : { ...statsFor(state.attempts, tp.id), ...strengthOf(state.attempts, tp.id) };
+            const en = tp.id === 'english', lv = en ? enOverall(state) : levelFor(state.attempts, tp.id).level;
             return (
               <Press key={tp.id} wrapStyle={{ width: '48.5%' }} onPress={() => navigation.navigate('TopicHub', { topic: tp.id })} accessibilityLabel={tp.name}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, ...c.card, borderRadius: 20, padding: 14, minHeight: 76 }}>
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, ...c.card, borderRadius: 20, padding: 14, minHeight: 86 }}>
                 <View style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ position: 'absolute' }}><MiniRing value={s.n ? s.strength : 0} /></View>
                   <Ionicons name={tp.icon} size={18} color={c.deep} />
                 </View>
-                <Text style={[t.strong, { flex: 1, fontSize: 16, lineHeight: 21 }]} numberOfLines={2}>{tp.name}</Text>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={[t.strong, { fontSize: 16, lineHeight: 21 }]} numberOfLines={2}>{tp.name}</Text>
+                  <LevelSteps level={lv} max={en ? EN_MAX_LEVEL : 3} label={en ? EN_LEVEL_NAMES[lv] : LEVEL_NAMES[lv]} />
+                </View>
               </Press>
             );
           })}

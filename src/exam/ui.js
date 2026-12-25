@@ -117,6 +117,22 @@ export function Bar({ value, color, track, height = 8 }) {
   );
 }
 
+// הרמה הנוכחית: מדרגות עולות (מלאות עד הרמה שלך) ושם הרמה. לא רק צבע — גם מספר המדרגות וגם מילה
+export function LevelSteps({ level, max = 3, label, size = 'sm' }) {
+  const { c, t } = useX();
+  const h = size === 'lg' ? 20 : 13, w = size === 'lg' ? 9 : 6;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: size === 'lg' ? 10 : 7 }} accessible accessibilityLabel={`רמה ${level} מתוך ${max}: ${label}`}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: h }}>
+        {Array.from({ length: max }, (_, i) => (
+          <View key={i} style={{ width: w, height: Math.round(h * (0.4 + (0.6 * (i + 1)) / max)), borderRadius: 2.5, backgroundColor: i < level ? c.accent : c.mist }} />
+        ))}
+      </View>
+      <Text style={size === 'lg' ? t.strong : [t.sub, { fontSize: 15 }]} numberOfLines={1}>{label}</Text>
+    </View>
+  );
+}
+
 export function MiniRing({ value, size = 42, stroke = 4 }) {
   const { c } = useX();
   const r = (size - stroke) / 2, C = 2 * Math.PI * r;

@@ -179,48 +179,41 @@ function interleave(groups) {
 }
 
 // ---------------------------------------------------------------------------
-//  רמה מסתגלת לכל נושא (כמו מדרגות): מתחילים ברמת המבחן (1). אחרי 8 שאלות ברמה
-//  הנוכחית — 75% ומעלה עולים רמה, 40% ומטה יורדים. 3 טעויות ברצף ברמה הנוכחית —
-//  יורדים מיד. אף פעם לא מתחת לרמת המבחן, ולא מעל 3 ("מאתגר").
-//  נספרות רק שאלות שנשאלו ברמה (lv) — שאלות ישנות בלי רמה לא משפיעות.
+//  רמה מסתגלת לכל נושא (כמו מדרגות), רק לפי שאלות שנשאלו ברמה הנוכחית (lv):
+//  ⬆ 4 תשובות נכונות ברצף — עולים מיד.
+//  ⬆ 75%+ ב־8 השאלות האחרונות — עולים.
+//  ⬇ 3 טעויות ברצף, או 40% ומטה ב־8 שאלות — יורדים רמה אחת, מתרגלים בה, ורצף טוב מחזיר למעלה.
+//  המהירות לא מעכבת עלייה: היא רק אזהרה (slow). אף פעם לא מתחת לרמת המבחן ולא מעל 3 ("מאתגר").
 // ---------------------------------------------------------------------------
-export const LEVEL_UP = 0.75, LEVEL_DOWN = 0.4, LEVEL_WIN = 8, LEVEL_FAST = 5;
+export const LEVEL_UP = 0.75, LEVEL_DOWN = 0.4, LEVEL_WIN = 8, LEVEL_RUN = 4, LEVEL_SLOW = 1.5;
 export const LEVEL_NAMES = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
-// מתי עולים ויורדים (לכל נושא בנפרד, רק לפי שאלות שנשאלו ברמה הנוכחית):
-//  ⬆ מסלול מהיר: 5 תשובות נכונות ברצף, כל אחת בזמן היעד — עולים מיד.
-//  ⬆ רגיל: 75%+ ב־8 השאלות האחרונות, והזמן הממוצע לתשובה נכונה עד פי 1.5 מהיעד.
-//     מדויק אבל איטי — נשארים ברמה ומתאמנים על מהירות (במבחן יש שעון).
-//  ⬇ 3 טעויות ברצף, או 40% ומטה ב־8 שאלות — יורדים רמה אחת כדי לחזק,
-//     ואז חוזרים למעלה באותם כללים. אף פעם לא מתחת לרמת המבחן ולא מעל 3.
 export function levelFor(attempts, topicId) {
   const budget = (TIME_BUDGET[topicId] || 60) * 1000;
   let level = 1, win = [];
-  const events = [];
+  const events = [], okMs = [];
   for (const a of attempts) {
-    if (a.topic !== topicId || !a.lv || a.lv !== level || a.mode === 'lesson') continue;
-    win.push({ ok: !!a.ok, ms: a.ms || 0 });
+    if (a.topic !== topicId || !a.lv || a.mode === 'lesson') continue;
+    if (a.ok && a.ms) okMs.push(a.ms);
+    if (a.lv !== level) continue;
+    win.push(!!a.ok);
     if (win.length > LEVEL_WIN) win.shift();
     const move = (to, why) => { events.push({ from: level, to, at: a.t || 0, d: a.d || null, why }); level = to; win = []; };
-    const last3 = win.slice(-3);
-    if (level > 1 && last3.length === 3 && last3.every((x) => !x.ok)) { move(level - 1, '3 טעויות ברצף'); continue; }
-    const lastF = win.slice(-LEVEL_FAST);
-    if (level < 3 && lastF.length === LEVEL_FAST && lastF.every((x) => x.ok && x.ms && x.ms <= budget)) { move(level + 1, `${LEVEL_FAST} נכונות ברצף, בזמן`); continue; }
+    const run = win.slice(-LEVEL_RUN), last3 = win.slice(-3);
+    if (level > 1 && last3.length === 3 && !last3.some(Boolean)) { move(level - 1, '3 טעויות ברצף'); continue; }
+    if (level < 3 && run.length === LEVEL_RUN && run.every(Boolean)) { move(level + 1, `${LEVEL_RUN} נכונות ברצף`); continue; }
     if (win.length >= LEVEL_WIN) {
-      const acc = win.filter((x) => x.ok).length / win.length;
-      const okMs = win.filter((x) => x.ok && x.ms).map((x) => x.ms);
-      const avg = okMs.length ? okMs.reduce((x, y) => x + y, 0) / okMs.length : 0;
-      if (level < 3 && acc >= LEVEL_UP && (!avg || avg <= budget * 1.5)) move(level + 1, `${Math.round(acc * 100)}% ב־${LEVEL_WIN} שאלות`);
-      else if (level > 1 && acc <= LEVEL_DOWN) move(level - 1, `${Math.round(acc * 100)}% ב־${LEVEL_WIN} שאלות`);
+      const acc = win.filter(Boolean).length / win.length, why = `${Math.round(acc * 100)}% ב־${LEVEL_WIN} שאלות`;
+      if (level < 3 && acc >= LEVEL_UP) move(level + 1, why);
+      else if (level > 1 && acc <= LEVEL_DOWN) move(level - 1, why);
     }
   }
   const n = win.length;
-  const acc = n ? win.filter((x) => x.ok).length / n : null;
-  const okMs = win.filter((x) => x.ok && x.ms).map((x) => x.ms);
-  const avgMs = okMs.length ? okMs.reduce((x, y) => x + y, 0) / okMs.length : 0;
-  // מדויק אבל איטי — הדיוק כבר מספיק לרמה הבאה, אבל המהירות עוד לא
-  const slowHold = level < 3 && n >= LEVEL_WIN && acc >= LEVEL_UP && avgMs > budget * 1.5;
-  const near = level < 3 && n >= 4 && acc >= 0.7 && !slowHold;
-  return { level, n, acc, avgMs, budget, slowHold, near, events, last: events[events.length - 1] || null };
+  const acc = n ? win.filter(Boolean).length / n : null;
+  const last = okMs.slice(-LEVEL_WIN);
+  const avgMs = last.length ? last.reduce((x, y) => x + y, 0) / last.length : 0;
+  const slow = last.length >= LEVEL_RUN && avgMs > budget * LEVEL_SLOW; // אזהרה בלבד
+  const near = level < 3 && n >= 4 && acc >= 0.7;
+  return { level, n, acc, avgMs, budget, slow, near, events, last: events[events.length - 1] || null };
 }
 
 export function buildDaily(state, day, count) {
@@ -693,9 +686,9 @@ export function decisions(state, today) {
     const L = levelFor(state.attempts, t.id);
     const ev = L.last && L.last.d && L.last.d >= weekAgo ? L.last : null;
     if (ev && ev.to > ev.from) out.push({ icon: 'arrow-up-circle-outline', text: `עלית רמה ב${t.name}: עכשיו "${LEVEL_NAMES[ev.to]}" (${ev.why}). פחות שאלות קלות — יותר אתגר.` });
-    else if (ev && ev.to < ev.from) out.push({ icon: 'arrow-down-circle-outline', text: `ב${t.name} ירדת זמנית ל"${LEVEL_NAMES[ev.to]}" (${ev.why}) — לחזק את הבסיס. חוזרים למעלה אחרי 75% ב־8 שאלות.` });
-    else if (L.slowHold) out.push({ icon: 'timer-outline', text: `${t.name}: הדיוק מספיק לרמה הבאה, אבל קודם מהירות — ${Math.round(L.avgMs / 1000)} שניות לשאלה, היעד ${Math.round(L.budget / 1000)}.` });
+    else if (ev && ev.to < ev.from) out.push({ icon: 'arrow-down-circle-outline', text: `ב${t.name} ירדת זמנית ל"${LEVEL_NAMES[ev.to]}" (${ev.why}) — לחזק את הבסיס. ${LEVEL_RUN} נכונות ברצף מחזירות למעלה.` });
     else if (L.near) out.push({ icon: 'trending-up', text: `ב${t.name} אתה קרוב לרמה הבאה ("${LEVEL_NAMES[L.level + 1]}") — ${Math.round(L.acc * 100)}% לאחרונה.` });
+    if (L.slow) out.push({ icon: 'timer-outline', text: `${t.name}: מדויק זה טוב, אבל לאט — ${Math.round(L.avgMs / 1000)} שניות לתשובה נכונה, היעד ${Math.round(L.budget / 1000)}. הרמה לא נעצרת בגלל זה, אבל במבחן יש שעון.` });
   }
   const table = topicTable(state.attempts).filter((t) => t.stats.n >= 5);
   const weakest = [...table].sort((a, b) => a.stats.mastery - b.stats.mastery)[0];

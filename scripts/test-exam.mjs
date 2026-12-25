@@ -409,10 +409,10 @@ ok(gram === 0, `logic grammar (${gram})`);
   ok(brain.buildDaily(S, '2026-11-29', 18).filter((x) => x.topic === 'series').every((x) => x.lv === 2), 'תרגול יומי בונה שאלות ברמה של הנושא');
   ok(brain.buildWeekly('2026-11-29').every((x) => !x.lv), 'בדיקה שבועית — רמת המבחן');
   const mkT = (n, ok, lv, ms) => Array.from({ length: n }, (_, i) => ({ topic: 'series', sub: 'add', ok, lv, ms, mode: 'daily', d: '2026-12-04', t: i }));
-  ok(brain.levelFor(mkT(5, true, 1, 20000), 'series').level === 2, 'מסלול מהיר: 5 נכונות בזמן → עולים');
-  ok(brain.levelFor(mkT(5, true, 1, 60000), 'series').level === 1, '5 נכונות אבל איטיות — עוד לא');
+  ok(brain.levelFor(mkT(4, true, 1, 20000), 'series').level === 2 && brain.levelFor(mkT(3, true, 1, 20000), 'series').level === 1, '4 נכונות ברצף → עולים');
+  ok(brain.levelFor(mkT(4, true, 1, 90000), 'series').level === 2, '4 נכונות איטיות — עולים, המהירות לא מעכבת');
   const slow = brain.levelFor(mkT(8, true, 1, 80000), 'series');
-  ok(slow.level === 1 && slow.slowHold, 'מדויק אבל איטי מאוד — נשארים ומתאמנים על מהירות');
+  ok(slow.level === 2 && slow.slow, 'מדויק אבל איטי מאוד — עולים, עם אזהרת מהירות');
   ok(brain.levelFor(mkT(8, true, 1, 55000), 'series').level === 2, 'מדויק ובזמן סביר (עד פי 1.5) → עולים');
   const back = brain.levelFor([...mkT(5, true, 1, 20000), ...mkT(3, false, 2, 30000), ...mkT(5, true, 1, 20000)], 'series');
   ok(back.level === 2 && back.events.length === 3 && back.events[1].to === 1, 'עולים, נכשלים ויורדים, ומשתפרים וחוזרים למעלה');
@@ -798,8 +798,12 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
     const daily = brain.buildDaily(ST(A), '2026-12-28', 40).filter((x) => x.topic === t.id), h = g6.historyOf(A);
     ok(daily.every((x) => x.lv === 3 && /:L3$/.test(makeQuestion(g6.freshItem(x, h)).id)), `${t.id}: בתרגול המעורב מוגשת רמה 3 (${daily.length})`);
     ok(brain.buildTopic(ST(A), t.id, null, 10, 'z').every((x) => /:L3$/.test(makeQuestion(g6.freshItem(x, h)).id)), `${t.id}: בתרגול נושא מוגשת רמה 3`);
-    const slow = A.map((a) => ({ ...a, lv: 1, ms: TIME_BUDGET[t.id] * 1800 })); ok(brain.levelFor(slow, t.id).level === 1, `${t.id}: מדויק אבל איטי — נשארים ברמה`);
+    const slow = A.map((a) => ({ ...a, lv: 1, ms: TIME_BUDGET[t.id] * 1800 })); ok(brain.levelFor(slow, t.id).level === 2 && brain.levelFor(slow, t.id).slow, `${t.id}: מדויק אבל איטי — עולים, עם אזהרה`);
     const down = [...A, ...[1, 2, 3].map((i) => ({ ...A[0], t: 9000 + i, lv: 3, ok: false }))]; ok(brain.levelFor(down, t.id).level === 2, `${t.id}: 3 טעויות ברצף — יורדים רמה`);
+  }
+  for (const t of TOPICS) for (const [sub] of t.subs) for (const [a, b] of [[1, 2], [2, 3]]) { // רמה גבוהה = שאלות אחרות, לא אותן שאלות
+    const S = new Set(), N = 400; for (let i = 1; i <= N; i++) S.add(g6.signature(mk(t.id, sub, a, i))); let same = 0; for (let i = 1; i <= N; i++) { const q = mk(t.id, sub, b, i), p = /^(an|tc|m\d)/.test(q.ref || '') ? null : makeQuestion({ topic: t.id, sub, seed: q.seed, ref: t.id === 'vocab' ? (a === 1 ? q.ref.replace('~', '') : q.ref) : a < 3 && (t.id === 'charts' || (sub === 'match' && a === 1)) ? null : q.ref, lv: a }); if (p && JSON.stringify([p.prompt, p.matrix, p.seq, p.chart, p.options]) === JSON.stringify([q.prompt, q.matrix, q.seq, q.chart, q.options])) same++; }
+    ok(same < N * 0.35, `${t.id}/${sub}: רמה ${b} שונה באמת מרמה ${a} (${same}/${N} זהות)`);
   }
   { let A = []; for (let i = 0; i < 40; i++) { const lv = en6.enLevel(ST(A), 'gPres'); A.push({ t: i, d: '2026-12-27', mode: 'english', topic: 'english', sub: 'gPres', lv, ok: true, ms: 8000 }); } ok(en6.enLevel(ST(A), 'gPres') === 4, 'אנגלית: עולה עד רמה 4'); }
 }

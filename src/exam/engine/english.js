@@ -60,9 +60,8 @@ export function enStartLevel(res, sub) {
 }
 
 // רמה נוכחית בתת־נושא: מתחילים מרמת הפתיחה, ואז כמו בשאר הנושאים —
-// 5 נכונות ברצף בזמן, או 80%+ ב־6 שאלות → עולים; 3 טעויות ברצף או 40%- → יורדים.
+// 4 נכונות ברצף, או 80%+ ב־6 שאלות → עולים; 3 טעויות ברצף או 40%- → יורדים.
 export function enLevel(state, sub, res = enDiagResult(state)) {
-  const budget = enBudget(sub);
   let level = enStartLevel(res, sub), win = [];
   for (const a of enAttempts(state)) {
     if (a.sub !== sub || a.mode === 'endiag' || a.lv !== level) continue;
@@ -70,14 +69,20 @@ export function enLevel(state, sub, res = enDiagResult(state)) {
     if (win.length > 6) win.shift();
     const last3 = win.slice(-3);
     if (level > 1 && last3.length === 3 && last3.every((x) => !x.ok)) { level--; win = []; continue; }
-    const last5 = win.slice(-5);
-    if (level < EN_MAX_LEVEL && last5.length === 5 && last5.every((x) => x.ok && x.ms && x.ms <= budget)) { level++; win = []; continue; }
+    const run = win.slice(-4); // 4 נכונות ברצף — עולים. המהירות היא רק אזהרה
+    if (level < EN_MAX_LEVEL && run.length === 4 && run.every((x) => x.ok)) { level++; win = []; continue; }
     if (win.length >= 6) {
       const acc = win.filter((x) => x.ok).length / win.length;
       if (level < EN_MAX_LEVEL && acc >= 0.8) { level++; win = []; } else if (level > 1 && acc <= 0.4) { level--; win = []; }
     }
   }
   return level;
+}
+
+// הרמה הכללית באנגלית: ממוצע הרמות של כל הסוגים
+export function enOverall(state) {
+  const res = enDiagResult(state);
+  return Math.round(EN_SUBS.reduce((a, s) => a + enLevel(state, s, res), 0) / EN_SUBS.length);
 }
 
 // שליטה בתת־נושא (כמו בפסיכוטכני: הנחה של 25% שדועכת עם הנתונים)

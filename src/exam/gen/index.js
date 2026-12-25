@@ -29,6 +29,10 @@ import { must5 } from './g5/must';
 import { series6 } from './g6/series';
 import { figures6 } from './g6/figures';
 import { concepts6 } from './g6/concepts';
+import { charts6 } from './g6/charts';
+import { arithmetic6 } from './g6/arithmetic';
+import { match6 } from './g6/match';
+import { technical6 } from './g6/technical';
 import { analogies6 } from './g6/analogies';
 import { must6 } from './g6/must';
 import { vocab6, vocabId } from './g6/vocab';
@@ -104,9 +108,10 @@ const EDITION5 = {
 // מהדורה 6 (ref 'g6') — מה שכל שאלה חדשה משתמשת בו. מהדורה 5 נשארת כמו שהיא, בשביל שאלות שכבר נשמרו.
 export const G6 = 'g6';
 const EDITION6 = {
-  series: series6, figures: figures6, arithmetic: arithmetic5, analogies: analogies6,
-  technical: (seed, sub, lv) => (sub === 'concepts' ? concepts6(seed, lv) : technical5(seed, sub, lv)),
-  logic: (seed, sub, lv) => must6(seed, lv),
+  series: series6, figures: figures6, arithmetic: arithmetic6, analogies: analogies6,
+  technical: (seed, sub, lv) => (sub === 'concepts' ? concepts6(seed, lv) : technical6(seed, sub, lv)),
+  charts: (seed, sub) => charts6(seed, sub), // רק ברמה 3; רמות 1–2 מהמחוללים הקיימים
+  logic: (seed, sub, lv) => (sub === 'match' ? match6(seed) : must6(seed, lv)), // התאמה — רק ברמה 2
 };
 const EDITIONS = { [G5]: EDITION5, [G6]: EDITION6 };
 function fixedMust(seed, ref) {
@@ -152,12 +157,13 @@ export function historyOf(attempts = []) {
     refs,
     // החתימות מחושבות רק לסוג השאלה שצריך, ופעם אחת
     sigs(topic, sub) {
-      const k = `${topic}|${sub}`;
+      const all = topic === 'analogies'; // אותו צמד יכול להופיע בשני סוגים, וגם במאגר וגם במחולל
+      const k = all ? topic : `${topic}|${sub}`;
       if (!sigs.has(k)) {
         const set = new Set();
         for (const a of attempts) {
-          if (a.topic !== topic || a.sub !== sub || !a.lv || isBankRef(a.ref)) continue;
-          try { set.add(signature(makeQuestion({ topic, sub, seed: a.seed, ref: a.ref || undefined, lv: a.lv }))); } catch (e) { /* ניסיון ישן שאי אפשר לשחזר */ }
+          if (a.topic !== topic || (!all && (a.sub !== sub || isBankRef(a.ref))) || !a.lv) continue;
+          try { set.add(signature(makeQuestion({ topic, sub: a.sub, seed: a.seed, ref: a.ref || undefined, lv: a.lv }))); } catch (e) { /* ניסיון ישן שאי אפשר לשחזר */ }
         }
         sigs.set(k, set);
       }
@@ -206,7 +212,10 @@ export function freshItem(it, hist = null) {
   if (it.ref) return seen(it);
   if (it.topic === 'analogies') {
     const ids = ANALOGIES.filter((a) => a.sub === sub).map((a) => a.id).filter((id) => !h.refs.has(`analogies|${id}`));
-    if (ids.length && r.chance(0.3)) return seen({ ...it, sub, ref: r.pick(ids) });
+    if (ids.length && r.chance(0.3)) {
+      const out = { ...it, sub, ref: r.pick(ids) }, sg = signature(makeQuestion(out)), k = hist ? hist.sigs('analogies', sub) : null;
+      if (!k || !k.has(sg)) { if (k) k.add(sg); return seen(out); }
+    }
   }
   if (it.topic === 'technical' && sub === 'concepts') {
     const open = TECH_CONCEPTS.filter((c) => c.lv === lv && !h.refs.has(`technical|${c.id}`));
@@ -217,7 +226,7 @@ export function freshItem(it, hist = null) {
     if (ids.length && r.chance(0.3)) return seen({ ...it, sub, ref: r.pick(ids) });
   }
   // שאלה ממחולל: מדלגים לזרע הבא עד שמקבלים שאלה שעוד לא הופיעה (ותרשים קריא)
-  const ref = it.topic === 'charts' || (it.topic === 'logic' && sub !== 'must') ? undefined : G6;
+  const ref = (it.topic === 'charts' && lv < 3) || (it.topic === 'logic' && sub !== 'must' && !(sub === 'match' && lv === 2)) ? undefined : G6;
   const known = hist ? hist.sigs(it.topic, sub) : null;
   let seed = it.seed >>> 0, q, best = null;
   for (let k = 0; k < 300; k++, seed = nextSeed(seed)) {
