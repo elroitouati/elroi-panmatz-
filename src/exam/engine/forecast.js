@@ -6,6 +6,8 @@
 //  ברמה גבוהה מהמבחן שוקלת פחות. כשיש מעט שאלות, ההערכה נמשכת לממוצע הכללי (K). הנושאים משוקללים לפי
 //  הסימולציה. שאלות שנשארו ריקות במבחנים האחרונים מורידות מהציון, כי ריקה = טעות.
 //  הטווח: אי־הוודאות בכל נושא + המקריות של מבחן אחד + 4 נקודות שהמודל עצמו עלול לטעות בהן (80%).
+//  הציון הקשוח (strict): מה שמוצג בגדול. הקצה התחתון של הטווח — רק מה שכבר הוכח. קרוב ל־100 הוא מתקרב
+//  להערכה עצמה (לכל היותר פי 1.5 מהטעויות הצפויות), כדי שמי שעונה הכול נכון באמת יוכל להגיע לשם.
 //  תיל נותנים ציון 200–800 ולא מפרסמים איך מגיעים אליו, ולכן זה אחוז נכונות ולא ציון תיל.
 // ============================================================================
 import { TOPIC, X_TOPICS, simSections, X_FROM } from '../topics';
@@ -15,6 +17,7 @@ const DECAY = 0.96, TEST_W = 1.5, K = 6, MODEL_SD = 0.04, Z80 = 1.28;
 const TEST_MODES = new Set(['sim', 'weekly', 'diagnostic', 'endiag', 'entest']);
 const WRONG_W = [1, 1, 0.75, 0.5, 0.35, 0.25];
 const NEW = new Set(X_TOPICS.map((t) => t.id));
+export const strictOf = (score, half) => Math.max(0, score - half, 1 - 1.5 * (1 - score));
 export const FORECAST_MIN = 40; // פחות מזה — אין הערכה
 
 function mean(list, prior, k) {
@@ -45,10 +48,10 @@ export function forecast(attempts, sessions = []) {
     // נושא חדש שעוד לא תורגל: מעט מתחת לממוצע
     const { p, w } = mean(list, NEW.has(topic) ? Math.max(0.25, all - 0.08) : all, K);
     score += share * p; v += share ** 2 * ((p * (1 - p)) / (w + K)) + (share * p * (1 - p)) / total;
-    return { id: topic, name: TOPIC[topic].name, p, n: list.length, share, gain: share * Math.max(0, 0.95 - p) };
+    return { id: topic, name: TOPIC[topic].name, p, n: list.length, share, gain: share * (1 - p) };
   });
   const half = Z80 * Math.sqrt(v);
-  return { score: score * done, lo: Math.max(0, score * done - half), hi: Math.min(1, score * done + half), topics, answered: done };
+  return { score: score * done, strict: strictOf(score * done, half), lo: Math.max(0, score * done - half), hi: Math.min(1, score * done + half), topics, answered: done };
 }
 
 // ההיסטוריה: אותה נוסחה בדיוק, רק עם מה שהיה ידוע בכל יום
@@ -70,5 +73,6 @@ export function projectScore(history, daysLeft) {
   const k = days >= 7 && w ? Math.min(0.03, Math.max(0, Math.log((1 - then) / Math.max(0.02, 1 - cur)) / days)) : 0;
   const score = Math.min(Math.max(0.95, now.score), 1 - (1 - now.score) * Math.exp(-k * 0.6 * Math.max(0, daysLeft)));
   const half = (now.hi - now.lo) / 2 + 0.0015 * Math.max(0, daysLeft); // רחוק יותר = פחות ודאי
-  return { score, lo: Math.max(0, score - half), hi: Math.min(1, score + half) };
+  // הציון הקשוח שיוצג ביום המבחן: אותה החמרה כמו היום, בלי אי־הוודאות של המרחק
+  return { score, strict: Math.max(now.strict, strictOf(score, (now.hi - now.lo) / 2)), lo: Math.max(0, score - half), hi: Math.min(1, score + half) };
 }

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Share, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import Flow from '../../components/Flow';
 import Press from '../../components/Press';
@@ -9,8 +10,10 @@ import { useX, Bar, Tile, SectionTitle, ON_FLOW, font, LevelSteps } from '../ui'
 import { useExam } from '../ExamContext';
 import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES, LEVEL_MAX, extraReadiness } from '../engine/brain';
 import { dir } from '../../design/rtl';
+import { haptic } from '../../design/haptics';
 import PaceChart from '../components/PaceChart';
-import ScoreCard from '../components/ScoreCard';
+import ScoreView from '../components/ScoreView';
+import { forecast } from '../engine/forecast';
 import { enTests, enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
 
 // ============================================================================
@@ -24,7 +27,9 @@ export default function ExamProgress({ navigation }) {
   const { c, t } = useX();
   const { state, today } = useExam();
   const [copied, setCopied] = useState(false);
+  const [view, setView] = useProgressView();
   if (!state) return null;
+  const canScore = !!forecast(state.attempts, state.sessions);
   const p = pace(state, today);
   const table = topicTable(state.attempts);
   const dec = decisions(state, today);
@@ -47,32 +52,33 @@ export default function ExamProgress({ navigation }) {
     <Page title="התקדמות" over={examCountdown(state, today)}>
       <Reveal index={0}>
         <Flow variant="exam" style={{ padding: 22 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-            <Text style={{ fontFamily: font.h, fontSize: 64, lineHeight: 68, color: ON_FLOW.ink, fontVariant: ['tabular-nums'] }}>
-              {pct == null ? '—' : pct}{pct == null ? null : <Text style={{ fontSize: 26, color: ON_FLOW.dim }}>%</Text>}
-            </Text>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.b, fontSize: 18, color: ON_FLOW.ink, textAlign: dir.start }}>מוכנות למבחן</Text>
-              {has && !conf.solid ? (
-                <Text style={{ fontFamily: font.r, fontSize: 14, color: ON_FLOW.dim, textAlign: dir.start, marginTop: 2 }}>הערכה ראשונית · {conf.n} שאלות עד עכשיו</Text>
-              ) : null}
-              {state.attempts.length ? (
-                <View style={{ alignSelf: 'flex-start', marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: chipColor.bg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
-                  <Ionicons name={p.status === 'behind' ? 'alert-circle' : 'checkmark-circle'} size={16} color={chipColor.fg} />
-                  <Text style={{ fontFamily: font.b, fontSize: 15, color: chipColor.fg }}>{PACE_LABEL[p.status]}</Text>
+          {canScore ? <ViewSwitch value={view} onChange={setView} /> : null}
+          {canScore && view === 'score' ? <ScoreView state={state} today={today} /> : (
+            <View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                <Text style={{ fontFamily: font.h, fontSize: 64, lineHeight: 68, color: ON_FLOW.ink, fontVariant: ['tabular-nums'] }}>
+                  {pct == null ? '—' : pct}{pct == null ? null : <Text style={{ fontSize: 26, color: ON_FLOW.dim }}>%</Text>}
+                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.b, fontSize: 18, color: ON_FLOW.ink, textAlign: dir.start }}>מוכנות למבחן</Text>
+                  {has && !conf.solid ? (
+                    <Text style={{ fontFamily: font.r, fontSize: 14, color: ON_FLOW.dim, textAlign: dir.start, marginTop: 2 }}>הערכה ראשונית · {conf.n} שאלות עד עכשיו</Text>
+                  ) : null}
+                  {state.attempts.length ? (
+                    <View style={{ alignSelf: 'flex-start', marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: chipColor.bg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                      <Ionicons name={p.status === 'behind' ? 'alert-circle' : 'checkmark-circle'} size={16} color={chipColor.fg} />
+                      <Text style={{ fontFamily: font.b, fontSize: 15, color: chipColor.fg }}>{PACE_LABEL[p.status]}</Text>
+                    </View>
+                  ) : <Text style={{ fontFamily: font.r, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>אחרי האבחון יופיע כאן מדד אמיתי</Text>}
                 </View>
-              ) : <Text style={{ fontFamily: font.r, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>אחרי האבחון יופיע כאן מדד אמיתי</Text>}
+              </View>
+              <PaceChart state={state} today={today} p={p} />
+              <Text style={{ fontFamily: font.r, fontSize: 15, lineHeight: 22, color: ON_FLOW.dim, textAlign: dir.start, marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderColor: ON_FLOW.faint }}>
+                הרמה בכל נושא מסתגלת אליך: מתחילים ברמת המבחן, ומי שמצליח עולה רמה. סוג שאלה שעוד לא תרגלת נחשב כניחוש, וסימולציות ובדיקות שבועיות שוקלות יותר.
+              </Text>
             </View>
-          </View>
-          <PaceChart state={state} today={today} p={p} />
-          <Text style={{ fontFamily: font.r, fontSize: 15, lineHeight: 22, color: ON_FLOW.dim, textAlign: dir.start, marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderColor: ON_FLOW.faint }}>
-            הרמה בכל נושא מסתגלת אליך: מתחילים ברמת המבחן, ומי שמצליח עולה רמה. סוג שאלה שעוד לא תרגלת נחשב כניחוש, וסימולציות ובדיקות שבועיות שוקלות יותר.
-          </Text>
+          )}
         </Flow>
-      </Reveal>
-
-      <Reveal index={1}>
-        <ScoreCard state={state} today={today} />
       </Reveal>
 
       <Reveal index={1}>
@@ -145,6 +151,30 @@ export default function ExamProgress({ navigation }) {
         ) : null}
       </Reveal>
     </Page>
+  );
+}
+
+// הכרטיס העליון מראה או את הציון המשוער או את המוכנות. הבחירה נשמרת במכשיר
+const VIEW_KEY = 'exam-progress-view';
+let lastView = null;
+function useProgressView() {
+  const [view, set] = useState(lastView || 'score');
+  useEffect(() => { if (!lastView) AsyncStorage.getItem(VIEW_KEY).then((v) => { if (v === 'score' || v === 'ready') { lastView = v; set(v); } }).catch(() => {}); }, []);
+  return [view, (v) => { lastView = v; set(v); AsyncStorage.setItem(VIEW_KEY, v).catch(() => {}); }];
+}
+function ViewSwitch({ value, onChange }) {
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 14, padding: 4, marginBottom: 18 }}>
+      {[['score', 'ציון משוער'], ['ready', 'מוכנות']].map(([id, label]) => {
+        const on = value === id;
+        return (
+          <Press key={id} wrapStyle={{ flex: 1 }} scaleTo={0.97} onPress={() => { if (!on) { haptic.selection(); onChange(id); } }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}
+            style={{ minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? ON_FLOW.ink : 'transparent' }}>
+            <Text style={{ fontFamily: font.b, fontSize: 16, color: on ? '#13233B' : ON_FLOW.dim }}>{label}</Text>
+          </Press>
+        );
+      })}
+    </View>
   );
 }
 

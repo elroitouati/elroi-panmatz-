@@ -415,8 +415,11 @@ ok(gram === 0, `logic grammar (${gram})`);
   const eight = ids.filter((x) => TOPICS.some((t) => t.id === x)), a0 = mk(0.85, 400, eight), a1 = [...a0, ...Array.from({ length: 24 }, (_, i) => ({ t: 999 + i, d: '2026-12-21', mode: 'endiag', topic: 'english', sub: 'gPres', lv: 1, ok: i < 8, ms: 9000 }))];
   const g0 = F.forecast(a0), g1 = F.forecast(a1);
   ok(g0.score - g1.score > 0 && g0.score - g1.score < 0.05, `נושא חלש אחד מוריד לפי משקלו (${(100 * (g0.score - g1.score)).toFixed(1)} נקודות)`);
+  // הציון הקשוח: תמיד מתחת להערכה, עולה כשמצליחים, ומי שעונה הכול נכון באמת מתקרב ל־100
+  const st5 = [0.5, 0.7, 0.85, 1].map((p) => F.forecast(mk(p, 780)));
+  ok(st5.every((f, i) => f.strict <= f.score && f.strict >= f.lo && (!i || f.strict > st5[i - 1].strict)) && st5[3].strict > 0.96, `ציון קשוח: ${st5.map((f) => `${Math.round(f.score * 100)}→${Math.round(f.strict * 100)}`).join(', ')}`);
   const st = { attempts: a1, sessions: [] }, h = F.forecastHistory(st, '2026-12-01', '2026-12-21'), e = F.projectScore(h, 25);
-  ok(h.length > 5 && h[h.length - 1].score === g1.score && e.score >= g1.score && e.score <= 0.95 && e.hi - e.lo > g1.hi - g1.lo, 'תחזית ליום המבחן: לא יורדת, עד 95, ופחות ודאית מהיום');
+  ok(h.length > 5 && h[h.length - 1].score === g1.score && e.score >= g1.score && e.strict >= g1.strict && e.strict <= e.score && e.score <= 0.95 && e.hi - e.lo > g1.hi - g1.lo, 'תחזית ליום המבחן: לא יורדת, עד 95, ופחות ודאית מהיום');
 }
 // ---- מילים קשות יותר בחבילה היומית ----
 {
