@@ -16,7 +16,7 @@ export const form = (w) => (w.w.includes(' ') ? 'phrase' : /^ל[א-ת]{2,}/.test
 const fin = (s) => s.replace(/[ךםןףץ]/g, (c) => ({ ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ' }[c]));
 const core = (s) => fin(s).replace(/^ל(?=.{3})/, '').replace(/^הת(?=.{3})/, '').replace(/[^א-ת]/g, '');
 // דמיון בצליל: כמה צמדי אותיות משותפים, ועוד בונוס על אותיות משותפות לפי הסדר
-function near(a, b) {
+export function near(a, b) {
   const x = core(a), y = core(b), pairs = (s) => new Set(Array.from({ length: s.length - 1 }, (_, i) => s.slice(i, i + 2)));
   const p = pairs(x), q = pairs(y); let c = 0; p.forEach((k) => { if (q.has(k)) c++; });
   let i = 0, l = 0; for (const ch of y) { const j = x.indexOf(ch, i); if (j >= 0) { l++; i = j + 1; } }

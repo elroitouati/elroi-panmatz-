@@ -25,6 +25,7 @@ const EN_TEXT = { writingDirection: 'ltr', textAlign: 'left' };
 
 export default function QuestionView({ q, chosen, onChoose, reveal, width = 340, wide }) {
   // במסך רחב: השאלה מימין, התשובות משמאל
+  const duo = q.kind === 'figures' && q.options[0]?.t === 'duo'; // רמות 4–5: שני ציורים בכל תשובה, אז שתי תשובות בשורה
   const colW = wide ? (width - 28) / 2 : width;
   const { c, t } = useX();
   const choose = (i) => { if (reveal) return; haptic.selection(); onChoose(i); };
@@ -111,15 +112,15 @@ export default function QuestionView({ q, chosen, onChoose, reveal, width = 340,
   const answers = (
     <View style={wide ? { flex: 1, paddingTop: 36 } : null}>
       {q.kind === 'figures' ? (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flexDirection: 'row', gap: 10, flexWrap: duo ? 'wrap' : 'nowrap' }}>
           {q.options.map((o, i) => {
             const L = look(stateOf(i));
             return (
-              <Press key={i} wrapStyle={{ flex: 1 }} onPress={() => choose(i)} accessibilityLabel={`תשובה ${LETTERS[i]}`} accessibilityState={{ selected: chosen === i }}
+              <Press key={i} wrapStyle={duo ? { width: '48%', flexGrow: 1 } : { flex: 1 }} onPress={() => choose(i)} accessibilityLabel={`תשובה ${LETTERS[i]}`} accessibilityState={{ selected: chosen === i }}
                 style={{ borderRadius: 16, alignItems: 'center', paddingTop: 9.5, paddingBottom: 7.5 }}>
                 <Tint bg={L.bg} border={L.border} fade={reveal} />
                 {/* עטוף ב-View: בדפדפן SVG בלי מיקום נצבע מתחת לרקע (Tint) ונעלם */}
-                <View><FigureCell cell={o} size={wide ? 70 : 62} /></View>
+                <View><FigureCell cell={o} size={duo ? 136 : wide ? 70 : 62} /></View>
                 <Text style={{ fontFamily: font.b, fontSize: 16, color: c.slate, marginTop: 2 }}>{LETTERS[i]}</Text>
                 <View style={{ marginTop: 4 }}><Kbd k={i + 1} /></View>
               </Press>

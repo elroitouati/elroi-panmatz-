@@ -9,7 +9,7 @@ import { useX, Btn, Tile, Bar, SectionTitle, MiniRing, LevelSteps, font } from '
 import { useExam } from '../ExamContext';
 import { TOPIC } from '../topics';
 import { LESSONS } from '../data/lessons';
-import { statsFor, strengthOf, levelFor, LEVEL_NAMES, LEVEL_RUN } from '../engine/brain';
+import { statsFor, strengthOf, levelFor, LEVEL_MAX, LEVEL_NAMES, LEVEL_RUN } from '../engine/brain';
 import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
 
 // ============================================================================
@@ -31,7 +31,7 @@ export default function TopicHub({ navigation, route }) {
   const lv = en ? null : levelFor(state.attempts, topic);
   const level = en ? enOverall(state) : lv.level;
   const step = en ? `ממוצע של כל הסוגים. ${LEVEL_RUN} נכונות ברצף בסוג מעלות בו רמה.`
-    : lv.level === 3 ? 'הרמה הכי גבוהה. 3 טעויות ברצף מורידות רמה אחת.' : `${LEVEL_RUN} נכונות ברצף מעלות ל"${LEVEL_NAMES[lv.level + 1]}".`;
+    : lv.level === LEVEL_MAX ? 'הרמה הכי גבוהה. 3 טעויות ברצף מורידות רמה אחת.' : `${LEVEL_RUN} נכונות ברצף מעלות ל"${LEVEL_NAMES[lv.level + 1]}".`;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
@@ -49,7 +49,7 @@ export default function TopicHub({ navigation, route }) {
             </View>
           </View>
           <View style={{ ...c.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 14, gap: 6 }}>
-            <LevelSteps size="lg" level={level} max={en ? EN_MAX_LEVEL : 3} label={`הרמה שלך: ${en ? EN_LEVEL_NAMES[level] : LEVEL_NAMES[level]}`} />
+            <LevelSteps size="lg" level={level} max={en ? EN_MAX_LEVEL : LEVEL_MAX} label={`הרמה שלך: ${en ? EN_LEVEL_NAMES[level] : LEVEL_NAMES[level]}`} />
             <Text style={t.sub}>{step}</Text>
             {lv?.slow ? <Text style={[t.sub, { color: c.accentInk }]}>{`לאט מדי: ${Math.round(lv.avgMs / 1000)} שניות לתשובה נכונה, היעד ${Math.round(lv.budget / 1000)}.`}</Text> : null}
           </View>

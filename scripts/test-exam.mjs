@@ -400,7 +400,10 @@ ok(gram === 0, `logic grammar (${gram})`);
   ok(brain.levelFor([], 'series').level === 1, 'מתחילים ברמת המבחן');
   ok(brain.levelFor(mk(8, true, 1), 'series').level === 2, '8 נכונות ברמה 1 → רמה 2');
   ok(brain.levelFor([...mk(8, true, 1), ...mk(8, true, 2)], 'series').level === 3, 'שוב 8 נכונות → רמה 3');
-  ok(brain.levelFor([...mk(8, true, 1), ...mk(8, true, 2), ...mk(8, true, 3)], 'series').level === 3, 'לא מעל 3');
+  ok(brain.levelFor([1, 2, 3, 4].flatMap((l) => mk(4, true, l)), 'series').level === 5, '4 נכונות בכל רמה → רמה 5');
+  ok(brain.levelFor([1, 2, 3, 4, 5].flatMap((l) => mk(8, true, l)), 'series').level === 5, 'לא מעל 5');
+  ok(brain.levelFor([...[1, 2, 3, 4].flatMap((l) => mk(4, true, l)), ...mk(3, false, 5)], 'series').level === 4, 'מרמה 5 יורדים רמה אחת בלבד');
+  ok(brain.LEVEL_NAMES.length === 6 && new Set(brain.LEVEL_NAMES).size === 6, 'שם לכל רמה');
   ok(brain.levelFor([...mk(8, true, 1), ...mk(3, false, 2)], 'series').level === 1, '3 טעויות ברצף → יורדים רמה');
   ok(brain.levelFor(mk(20, false, 1), 'series').level === 1, 'לא מתחת לרמת המבחן');
   ok(brain.levelFor(mk(20, true, null), 'series').level === 1, 'שאלות ישנות בלי רמה לא משפיעות');
@@ -601,7 +604,7 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
 //  9 התיקונים (25.12) ובדיקת הבנק
 // ============================================================================
 {
-  const { goldenHash, goldenG5 } = await import('./lib/golden.mjs');
+  const { goldenHash, goldenG5, goldenG6 } = await import('./lib/golden.mjs');
   const W5 = await imp('engine/words.js'), srs5 = await imp('engine/srs.js'), en5 = await imp('engine/english.js'), er = await imp('engine/errors.js'), g5 = await imp('gen/index.js');
   const { mergeExam: mg } = await imp('engine/merge.js');
   const { SPECIAL, lessonFor } = await imp('data/lessons.js');
@@ -612,6 +615,7 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
   const now5 = goldenHash(makeQuestion, TOPICS);
   for (const k of Object.keys(gold)) ok(now5[k] === gold[k], `שאלות ישנות ב־${k} לא השתנו`);
 
+  ok(goldenG6(makeQuestion, TOPICS, WORDS.filter((w) => w.tier !== 'E').map((w) => w.id)) === '80a7e8f11c77bb61', 'שאלות ממהדורה 6 (ה־APK הקודם) לא השתנו');
   ok(goldenG5(makeQuestion, TOPICS) === '69bafbc5fa6d4d9a', 'שאלות ממהדורה 5 (ה־APK הקודם) לא השתנו');
 
   // ---- שאלה חדשה: נבנית מחדש זהה, ולא חוזרת ----
@@ -760,7 +764,7 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
 {
   const g6 = await imp('gen/index.js'), { PAIR_GROUPS_6 } = await imp('data/analogyPairs.js'), { EN_POOL } = await imp('gen/english.js'), { ANALOGIES: AN } = await imp('data/analogies.js'), { TECH_CONCEPTS: TC } = await imp('data/technical.js');
   // ---- לפחות 150 שאלות שונות לכל סוג בכל רמה ----
-  for (const t of TOPICS) for (const [sub] of t.subs) for (const lv of [1, 2, 3]) {
+  for (const t of TOPICS) for (const [sub] of t.subs) for (const lv of [1, 2, 3, 4, 5]) {
     const S = new Set(); for (let i = 1; i <= 6000 && S.size < 150; i++) S.add(g6.signature(makeQuestion(g6.freshItem({ topic: t.id, sub, seed: (i * 2654435761 + lv) >>> 0, lv }))));
     ok(S.size >= 150, `${t.id}/${sub} רמה ${lv}: ${S.size} שאלות שונות`);
   }
@@ -784,25 +788,25 @@ ok(!brain.planForDay({ ...base, settings: { ...base.settings, startDate: '2026-1
   ok([1, 2, 3].every((lv) => TC.filter((c) => c.lv === lv).length >= 15), 'לכל עיקרון טכני יש רמה');
   { const { form } = await imp('gen/g6/vocab.js'); const he = WORDS.filter((w) => w.tier !== 'E'); let mixed = 0; for (const lv of [2, 3]) for (const sub of ['tierA', 'tierB', 'tierC', 'phrases']) for (let i = 1; i <= 300; i++) { const q = mk('vocab', sub, lv, i); const f = new Set(q.options.map((o) => { const ws = he.filter((w) => (q.kind === 'word' ? w.m === o : w.w === o)).map(form); return [...new Set(ws)]; }));const fs = [...f]; if (!['inf', 'word', 'phrase'].some((k) => fs.every((x) => x.includes(k)))) mixed++; } ok(mixed === 0, `אוצר מילים רמות 2–3: כל התשובות באותה צורה (${mixed})`); }
 
-  // ---- הרמה המסתגלת: מדויק ומהיר ← עולים עד 3, והשאלות שמוגשות באמת ברמה 3 ----
+  // ---- הרמה המסתגלת: מדויק ומהיר ← עולים עד 5, והשאלות שמוגשות באמת ברמה 5 ----
   const { TIME_BUDGET } = await imp('topics.js'), en6 = await imp('engine/english.js');
   const ST = (attempts) => ({ settings: { weeklyOff: [6], simDates: [], examDate: '2027-01-19', startDate: '2026-11-24' }, attempts, sessions: [], errors: {}, cards: {}, lessons: {}, daily: {}, diagnosticDone: true });
   for (const t of TOPICS) {
     let A = []; const path = [];
-    for (let d = 0; d < 6; d++) {
+    for (let d = 0; d < 7; d++) {
       const items = brain.buildTopic(ST(A), t.id, null, 10, `x${d}`), h = g6.historyOf(A);
       path.push(items[0].lv);
       A = [...A, ...items.map((x, i) => { const q = makeQuestion(g6.freshItem(x, h)); return { t: d * 100 + i, d: '2026-12-27', mode: 'topic', topic: t.id, sub: q.sub, seed: q.seed, ref: q.ref, lv: q.lv, ok: true, ms: TIME_BUDGET[t.id] * 700 }; })];
     }
-    ok(path[0] === 1 && path.includes(3) && brain.levelFor(A, t.id).level === 3, `${t.id}: עולה 1 → 3 (${path.join(',')})`);
+    ok(path[0] === 1 && path.join().startsWith('1,2,3,4,5') && brain.levelFor(A, t.id).level === 5, `${t.id}: עולה 1 → 5 (${path.join(',')})`);
     const daily = brain.buildDaily(ST(A), '2026-12-28', 40).filter((x) => x.topic === t.id), h = g6.historyOf(A);
-    ok(daily.every((x) => x.lv === 3 && /:L3$/.test(makeQuestion(g6.freshItem(x, h)).id)), `${t.id}: בתרגול המעורב מוגשת רמה 3 (${daily.length})`);
-    ok(brain.buildTopic(ST(A), t.id, null, 10, 'z').every((x) => /:L3$/.test(makeQuestion(g6.freshItem(x, h)).id)), `${t.id}: בתרגול נושא מוגשת רמה 3`);
+    ok(daily.every((x) => x.lv === 5 && /:L5$/.test(makeQuestion(g6.freshItem(x, h)).id)), `${t.id}: בתרגול המעורב מוגשת רמה 5 (${daily.length})`);
+    ok(brain.buildTopic(ST(A), t.id, null, 10, 'z').every((x) => /:L5$/.test(makeQuestion(g6.freshItem(x, h)).id)), `${t.id}: בתרגול נושא מוגשת רמה 5`);
     const slow = A.map((a) => ({ ...a, lv: 1, ms: TIME_BUDGET[t.id] * 1800 })); ok(brain.levelFor(slow, t.id).level === 2 && brain.levelFor(slow, t.id).slow, `${t.id}: מדויק אבל איטי — עולים, עם אזהרה`);
-    const down = [...A, ...[1, 2, 3].map((i) => ({ ...A[0], t: 9000 + i, lv: 3, ok: false }))]; ok(brain.levelFor(down, t.id).level === 2, `${t.id}: 3 טעויות ברצף — יורדים רמה`);
+    const down = [...A, ...[1, 2, 3].map((i) => ({ ...A[0], t: 9000 + i, lv: 5, ok: false }))]; ok(brain.levelFor(down, t.id).level === 4, `${t.id}: 3 טעויות ברצף — יורדים רמה`);
   }
-  for (const t of TOPICS) for (const [sub] of t.subs) for (const [a, b] of [[1, 2], [2, 3]]) { // רמה גבוהה = שאלות אחרות, לא אותן שאלות
-    const S = new Set(), N = 400; for (let i = 1; i <= N; i++) S.add(g6.signature(mk(t.id, sub, a, i))); let same = 0; for (let i = 1; i <= N; i++) { const q = mk(t.id, sub, b, i), p = /^(an|tc|m\d)/.test(q.ref || '') ? null : makeQuestion({ topic: t.id, sub, seed: q.seed, ref: t.id === 'vocab' ? (a === 1 ? q.ref.replace('~', '') : q.ref) : a < 3 && (t.id === 'charts' || (sub === 'match' && a === 1)) ? null : q.ref, lv: a }); if (p && JSON.stringify([p.prompt, p.matrix, p.seq, p.chart, p.options]) === JSON.stringify([q.prompt, q.matrix, q.seq, q.chart, q.options])) same++; }
+  for (const t of TOPICS) for (const [sub] of t.subs) for (const [a, b] of [[1, 2], [2, 3], [3, 4], [4, 5]]) { // רמה גבוהה = שאלות אחרות, לא אותן שאלות
+    const S = new Set(), N = 400; for (let i = 1; i <= N; i++) S.add(g6.signature(mk(t.id, sub, a, i))); let same = 0; for (let i = 1; i <= N; i++) { const q = mk(t.id, sub, b, i), p = /^(an|tc|m\d)/.test(q.ref || '') ? null : makeQuestion({ topic: t.id, sub, seed: q.seed, ref: t.id === 'vocab' ? (a === 1 ? q.ref.replace('~', '') : q.ref) : a === 3 && b === 4 ? (sub === 'order' || sub === 'match' ? null : 'g6') : a < 3 && (t.id === 'charts' || (sub === 'match' && a === 1)) ? null : q.ref, lv: a }); if (p && JSON.stringify([p.prompt, p.matrix, p.seq, p.chart, p.options]) === JSON.stringify([q.prompt, q.matrix, q.seq, q.chart, q.options])) same++; }
     ok(same < N * 0.35, `${t.id}/${sub}: רמה ${b} שונה באמת מרמה ${a} (${same}/${N} זהות)`);
   }
   { let A = []; for (let i = 0; i < 40; i++) { const lv = en6.enLevel(ST(A), 'gPres'); A.push({ t: i, d: '2026-12-27', mode: 'english', topic: 'english', sub: 'gPres', lv, ok: true, ms: 8000 }); } ok(en6.enLevel(ST(A), 'gPres') === 4, 'אנגלית: עולה עד רמה 4'); }

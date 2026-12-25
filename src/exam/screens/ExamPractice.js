@@ -9,7 +9,7 @@ import { useX, Btn, Tile, MiniRing, LevelSteps, SectionTitle, ON_FLOW, font } fr
 import { useExam } from '../ExamContext';
 import { ALL_TOPICS as TOPICS } from '../topics';
 import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
-import { statsFor, strengthOf, levelFor, LEVEL_NAMES, nextSimDate, fmtDay, openErrors } from '../engine/brain';
+import { statsFor, strengthOf, levelFor, LEVEL_MAX, LEVEL_NAMES, nextSimDate, fmtDay, openErrors } from '../engine/brain';
 import { dir } from '../../design/rtl';
 import PrepSheet, { PREP, prepCount } from '../components/ExamPrep';
 
@@ -64,7 +64,7 @@ export default function ExamPractice({ navigation }) {
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={[t.strong, { fontSize: 16, lineHeight: 21 }]} numberOfLines={2}>{tp.name}</Text>
-                  <LevelSteps level={lv} max={en ? EN_MAX_LEVEL : 3} label={en ? EN_LEVEL_NAMES[lv] : LEVEL_NAMES[lv]} />
+                  <LevelSteps stack level={lv} max={en ? EN_MAX_LEVEL : LEVEL_MAX} label={en ? EN_LEVEL_NAMES[lv] : LEVEL_NAMES[lv]} />
                 </View>
               </Press>
             );

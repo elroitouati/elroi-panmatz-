@@ -22,3 +22,14 @@ export function goldenG5(makeQuestion, topics, n = 200) {
   }
   return h.digest('hex').slice(0, 16);
 }
+// חותמת למהדורה 6, רמות 1–3 (ref 'g6', ומילים עם '~')
+export function goldenG6(makeQuestion, topics, wordIds, n = 150) {
+  const h = crypto.createHash('sha1');
+  const add = (it) => { const q = makeQuestion(it); h.update(JSON.stringify([q.id, q.prompt, q.word, q.pair, q.options, q.answer, q.seq, q.matrix, q.diagram, q.chart])); };
+  for (const t of topics) for (const [sub] of t.subs) {
+    if (t.id === 'vocab' || sub === 'order') continue;
+    for (const lv of t.id === 'charts' ? [3] : sub === 'match' ? [2] : [1, 2, 3]) for (let s = 1; s <= n; s++) add({ topic: t.id, sub, seed: (s * 2654435761) >>> 0, ref: 'g6', lv });
+  }
+  wordIds.forEach((id, i) => { for (const lv of [2, 3]) add({ topic: 'vocab', sub: null, seed: i * 7919 + 1, ref: `${id}~`, lv }); });
+  return h.digest('hex').slice(0, 16);
+}

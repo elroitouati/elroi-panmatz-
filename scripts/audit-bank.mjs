@@ -47,6 +47,20 @@ function fits(s) { // האם הסדרה המלאה מצייתת לחוק מוכ�
   const dO = d.filter((_, i) => i % 2 === 0), dE = d.filter((_, i) => i % 2 === 1);
   if (d.length >= 7 && linear(dO) && linear(dE)) return 'הפרשים לסירוגין';
   if (n >= 9 && same(s.slice(1).filter((_, i) => i % 2 === 0).map((x, i) => x / s[2 * i])) && linear(dE)) return 'כפל ואז תוספת שגדלה';
+  if (n >= 8 && same(d.slice(2).map((x, i) => x - d[i] - d[i + 1])) && eq(d[2], d[0] + d[1])) return 'הפרשים = סכום שניים';
+  if (n >= 7) { const rem = s.slice(2).map((x, i) => x - s[i + 1] - s[i]); if (linear(rem)) return 'סכום שניים ועוד מספר שגדל'; }
+  if (n >= 7) for (const [p, q] of [[2, 1], [1, 2], [3, -1], [1, 3]]) if (s.slice(2).every((x, i) => eq(x, p * s[i + 1] + q * s[i]))) return 'נסיגה';
+  if (n >= 8 && [1, 4, 9, 16, 25, 36, 49].some((z, k) => s.slice(1).every((x, i) => eq(x - 2 * s[i], (k + 1 + i) ** 2)))) return '×2 ועוד ריבוע';
+  if (n >= 9 && same(diffs(dd.slice(1).map((x, i) => x - 2 * dd[i])))) return '2^n ועוד ריבוע';
+  if (n >= 10 && d.slice(4).every((x, i) => eq(x, d[i]))) return 'מחזור הפרשים 4';
+  if (n >= 11 && same(d.slice(3).map((x, i) => x - d[i]))) return 'מחזור הפרשים 3 שגדל';
+  const affine = (x) => { if (x.length < 4) return false; const e = diffs(x); return e.every((z) => z) && same(e.slice(1).map((z, i) => z / e[i])); };
+  if (n >= 10 && [odd, even].every((x) => sub(x) || affine(x))) return 'לסירוגין מורכב';
+  if (n === 12 && [0, 1, 2].every((k) => { const x = s.filter((_, i) => i % 3 === k); return simple(x) || (same(diffs(diffs(x))) && x.every((z) => Number.isInteger(Math.sqrt(z)))); })) return 'שלוש סדרות';
+  for (const p of [3, 4]) if (n >= 2 * p + 3) {
+    const pos = (k) => { const st = []; for (let i = k; i < n - 1; i += p) st.push([s[i], s[i + 1]]); const g = st.map(([a, b]) => b - a); return st.length >= 2 && (same(g) || st.every(([a, b]) => eq(b, 2 * a)) || (st.length >= 3 && linear(g) && g[1] > g[0])); };
+    if (Array.from({ length: p }, (_, k) => pos(k)).every(Boolean)) return `מחזור ${p} שגדל`;
+  }
   if (J(d) === J([2, 3, 5, 7, 11, 13, 17, 19].slice(0, d.length))) return 'ראשוניים';
   if (n >= 8 && linear(dd.slice(1).map((x, i) => x - 2 * dd[i]))) return 'חזקות 2 ועוד סדרה';
   return null;
@@ -61,6 +75,7 @@ const U = (a, b) => [...new Set([...a, ...b])].sort((x, y) => x - y).join();
 const X = (a, b) => [...a, ...b].filter((x) => !(a.includes(x) && b.includes(x))).sort((x, y) => x - y).join();
 const mod8 = (x) => ((x % 8) + 8) % 8;
 function solveFigures(q) {
+  if (q.matrix[0].t === 'duo') { const half = (k) => solveFigures({ matrix: q.matrix.map((c) => c[k]), options: q.options.map((c) => c[k]) }), x = half('x'), y = half('y'); return x.map((v, i) => v && y[i]); }
   const m = q.matrix, t = m[0].t;
   const grid = (o) => [...m, o];
   return q.options.map((o) => {
@@ -87,7 +102,21 @@ function solveCharts(q) {
   const at = (after = 0) => L.map((l, i) => [P.indexOf(l, after), i]).filter(([k]) => k >= 0).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   let ans;
   let mm; const Y = (name) => (name === series?.[0] ? A : B);
-  if ((mm = /שתי העמודות (.+) שייך ל(.+)\?/.exec(P))) { const k = at(P.indexOf('העמודות'))[0]; ans = (Y(mm[2])[k] / (A[k] + B[k])) * 100; }
+  const gA = A.map((v, i) => (B ? v - B[i] : 0)), one = (re) => { const k = re.exec(P); return k && k[1]; }, LB = (x) => { const k = L.indexOf(x); if (k < 0) throw new Error(`תווית: ${x}`); return k; };
+  const strip = (x) => x.replace(/^[בלמ]־?/, '');
+  if ((mm = one(/מהסכום של כל העמודות בתרשים \(שתי הסדרות\) נמצא (.+)\?/))) { const k = LB(strip(mm)); ans = ((A[k] + B[k]) / (sum(A) + sum(B))) * 100; }
+  else if (/רק בתקופות שבהן/.test(P)) ans = sum(A.filter((v, i) => v > B[i]));
+  else if (/ההפרש בין שני הסכומים/.test(P)) ans = Math.abs(sum(gA.map((g, i) => (g > 0 ? 1 : -1) * (A[i] + B[i]))));
+  else if ((mm = /^אם הערך של (.+?) ([במל].+) היה נמוך ב־(\d+)%/.exec(P))) { const V = Y(mm[1]), k = LB(strip(mm[2])); ans = (sum(A) + sum(B) - V[k] * mm[3] / 100) / L.length; }
+  else if ((mm = /יהיה גדול ב־(\d+)%/.exec(P))) ans = sum(A) * (1 + mm[1] / 100) - sum(B);
+  else if (/הממוצע של ההפרשים/.test(P)) ans = sum(gA.map(Math.abs)) / L.length;
+  else if (/מורידים את הערך הגבוה/.test(P)) { const f = (V) => [...V].sort((x, y) => x - y).slice(1, -1).reduce((x, y) => x + y, 0) / (V.length - 2); ans = Math.abs(f(A) - f(B)); }
+  else if (/מגיע מתקופות שבהן/.test(P)) ans = (sum(B.filter((v) => v > sum(A) / A.length)) / sum(B)) * 100;
+  else if ((mm = /השתנה ההפרש בין שתי הסדרות (\S+(?: \d)?) (\S+(?: \d)?)\?/.exec(P))) { const g = (x) => Math.abs(gA[LB(strip(x))]); ans = (g(mm[2]) / g(mm[1]) - 1) * 100; }
+  else if ((mm = /הערך של (.+) עלה ב־(\d+)% בכל תקופה, שתי/.exec(P))) ans = Y(mm[1])[L.length - 1] * (1 + mm[2] / 100) ** 2;
+  else if ((mm = /הממוצע של (.+) בכל (\d+) התקופות יצא (\d+)/.exec(P))) { const V = Y(mm[1]); ans = ((mm[2] * mm[3] - sum(V)) / V[V.length - 1] - 1) * 100; }
+  else if ((mm = /הבאות הערך של (.+) עלה ב־(\d+)% והערך של (.+) ירד ב־(\d+)/.exec(P))) { const z = L.length - 1; ans = Y(mm[1])[z] * (1 + mm[2] / 100) ** 2 + Y(mm[3])[z] - 2 * mm[4]; }
+  else if ((mm = /שתי העמודות (.+) שייך ל(.+)\?/.exec(P))) { const k = at(P.indexOf('העמודות'))[0]; ans = (Y(mm[2])[k] / (A[k] + B[k])) * 100; }
   else if (/יחד בכל התקופות/.test(P)) { const k = at(P.indexOf('שבין')); ans = 0; for (let i = k[0]; i <= k[1]; i++) ans += A[i] + B[i]; }
   else if ((mm = /בכמה אחוזים גדול הסכום הכולל של (.+) מהסכום הכולל של (.+)\?/.exec(P))) ans = (sum(Y(mm[1])) / sum(Y(mm[2])) - 1) * 100;
   else if ((mm = /גדול הממוצע לתקופה של (.+) מהממוצע לתקופה של (.+)\?/.exec(P))) ans = sum(Y(mm[1])) / L.length - sum(Y(mm[2])) / L.length;
@@ -109,11 +138,16 @@ function solveCharts(q) {
 
 // ------------------------------------------------------------------ היגיון
 const perms = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
-const ORD = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי'];
+const ORD = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שביעי'];
 function posClue(t) { // רמז סידור → פונקציה על סידור (מערך שמות)
   let m; const at = (p, x) => { const i = p.indexOf(x); if (i < 0) throw new Error(`שם לא מוכר: ${x} / ${t}`); return i; };
   t = t.replace(/\.$/, '');
   const ord = (w) => ORD.indexOf(w);
+  if ((m = /^אם (.+), אז (.+)$/.exec(t))) { const a = posClue(m[1]), b = posClue(m[2]); return (p) => !a(p) || b(p); }
+  if ((m = /^(\S+) עומדת? לפני (\S+) וגם לפני (\S+)$/.exec(t))) return (p) => at(p, m[1]) < Math.min(at(p, m[2]), at(p, m[3]));
+  if ((m = /^(\S+) עומדת? קרובה? יותר ל(\S+) מאשר ל(\S+)$/.exec(t))) return (p) => Math.abs(at(p, m[1]) - at(p, m[2])) < Math.abs(at(p, m[1]) - at(p, m[3]));
+  if ((m = /^(\S+) עומדת? בקצה השורה או ליד (\S+)$/.exec(t))) return (p) => [0, p.length - 1].includes(at(p, m[1])) || Math.abs(at(p, m[1]) - at(p, m[2])) === 1;
+  if ((m = /^בין (\S+) ל(\S+) (?:עומד אדם אחד|עומדים (\d) אנשים)$/.exec(t))) return (p) => Math.abs(at(p, m[1]) - at(p, m[2])) === (m[3] ? +m[3] : 1) + 1;
   if ((m = /^המבחן ב(.+) יתקיים לפני המבחן ב(.+)$/.exec(t))) return (p) => at(p, m[1]) < at(p, m[2]);
   if ((m = /^המבחן ב(.+) יתקיים יום אחרי המבחן ב(.+)$/.exec(t))) return (p) => at(p, m[1]) - at(p, m[2]) === 1;
   if ((m = /^המבחנים ב(.+) וב(.+?) (לא )?יתקיימו בימים סמוכים$/.exec(t))) return (p) => (Math.abs(at(p, m[1]) - at(p, m[2])) === 1) !== !!m[3];
@@ -147,7 +181,24 @@ function solveOrder(q) {
   if ((m = /(?:מי עומד ליד |ליד חנות )(.+)\?/.exec(ask))) return q.options.map((o) => o !== NO && ms.every((p) => Math.abs(p.indexOf(strip(o)) - p.indexOf(m[1])) === 1));
   throw new Error(`שאלה לא מוכרת: ${ask}`);
 }
+// התאמה ברמות 4–5: בונים את הפתרון חבר אחרי חבר, ומחזיקים כל סידור שמקיים את כל הרמזים
+function solveMatchHard(q) {
+  const L = q.prompt.split('\n'), clues = L.filter((l) => l.startsWith('• ')).map((l) => l.slice(2).replace(/\.$/, '')), ask = L[L.length - 1];
+  const names = /החברים — (.+) — יש/.exec(L[0])[1].split(/, | ו(?=\S+$)/), V = [...L[0].matchAll(/\(([^)]+)\)/g)].map((x) => x[1].split(', ')), K = ['ספורט', 'צבע', 'חיה'], P = perms([0, 1, 2, 3]);
+  if (names.length !== 4) throw new Error(`שמות: ${names}`);
+  const who = (w, k, v) => names.findIndex((_, i) => w[k][i] === v), kind = (t) => K.findIndex((k) => t.includes(k)); let m;
+  const f = clues.map((t) => {
+    if ((m = /^(\S+) — ה\S+ ה(ספורט|צבע|חיה) של (\S+) או של (\S+)$/.exec(t)) || (m = /^(\S+) — (?:הוא|היא) ה(ספורט|צבע|חיה) של (\S+) או של (\S+)$/.exec(t))) { const [, v, k, a, b] = m; return (w) => [a, b].includes(names[who(w, K.indexOf(k), v)]); }
+    if ((m = /^מי שה(ספורט|צבע|חיה) שלו (\S+) — ה(ספורט|צבע|חיה) שלו (?:(אינו|אינה) )?(\S+)(?: או (\S+))?$/.exec(t))) { const [, k, v, k2, no, a, b] = m; return (w) => { const z = w[K.indexOf(k2)][who(w, K.indexOf(k), v)]; return no ? z !== a : z === a || (!!b && z === b); }; }
+    if ((m = /^ה(ספורט|צבע|חיה) של (\S+) אינ[וה] (\S+)$/.exec(t))) { const [, k, a, v] = m; return (w) => w[K.indexOf(k)][names.indexOf(a)] !== v; }
+    throw new Error(`רמז התאמה: ${t}`); });
+  let ws = P.map((p) => [p.map((i) => V[0][i])]); for (let k = 1; k < V.length; k++) ws = ws.flatMap((w) => P.map((p) => [...w, p.map((i) => V[k][i])]));
+  ws = ws.filter((w) => f.every((g) => g(w))); if (!ws.length) throw new Error('אין פתרון');
+  m = /^מה ה(ספורט|צבע|חיה) של מי שה(ספורט|צבע|חיה) שלו (\S+)\?$/.exec(ask); const set = new Set(ws.map((w) => w[K.indexOf(m[1])][who(w, K.indexOf(m[2]), m[3])]));
+  return q.options.map((o) => set.size === 1 && set.has(o));
+}
 function solveMatch(q) {
+  if (/ או |חיית מחמד/.test(q.prompt) && / — [^—]+ — יש/.test(q.prompt) && /מה ה\S+ של מי שה\S+ שלו/.test(q.prompt)) return solveMatchHard(q);
   const lines = q.prompt.split('\n'), head = lines[0], clues = lines.filter((l) => l.startsWith('• ')).map((l) => l.slice(2).replace(/\.$/, '')), ask = lines[lines.length - 1];
   const names = NAMES7.filter((n) => new RegExp(`(^|[ ול—-])ו?${n}($|[ ,])`).test(head.split('יש')[0]));
   const vals = head.match(/\(([^)]+)\)/g)?.map((x) => x.slice(1, -1).split(', ')) || [head.split(': ')[1].replace(/\.$/, '').split(', ')];
@@ -175,7 +226,16 @@ function solveMatch(q) {
   const color = /שלו (.+)\?$/.exec(ask)[1], set = new Set(ms.map(([sp, co]) => sp[co.indexOf(color)]));
   return q.options.map((o) => (set.size === 1 ? o === [...set][0] : o === 'אי אפשר לדעת'));
 }
+// מי דובר אמת: מניחים על כל חבר שהוא עשה את זה, וסופרים כמה משפטים יוצאים נכונים
+function solveTruth(q) {
+  const L = q.prompt.split('\n'), nm = /אחד מהחברים (.+?) ו(\S+) \S+ .*?\. כל אחד/.exec(L[0]), says = L.slice(1, -1).map((l) => /^(\S+): "(.+)\."$/.exec(l).slice(1));
+  const N = says.map((x) => x[0]), k = /ובדיוק אחד מהם/.test(L[0]) ? 1 : +/ובדיוק (\d) מהם/.exec(L[0])[1]; if (!nm || N.length < 4) throw new Error('חידת אמת');
+  const T = (me, t, g) => { let m; if (t === 'זה לא אני') return g !== me; if ((m = /^זה לא (\S+)$/.exec(t))) return g !== m[1]; if ((m = /^זה (\S+) או (\S+)$/.exec(t))) return g === m[1] || g === m[2]; if ((m = /^זה (\S+)$/.exec(t))) return g === m[1]; throw new Error(`משפט: ${t}`); };
+  const hit = N.filter((g) => says.filter(([me, t]) => T(me, t, g)).length === k);
+  return q.options.map((o) => hit.length === 1 && hit[0] === o);
+}
 function solveMust(q) {
+  if (/אמר משפט אחד/.test(q.prompt)) return solveTruth(q);
   const lines = q.prompt.split('\n'), ask = lines.pop(), prem = lines.map((l) => l.replace(/\.$/, '')), not = /איננה/.test(ask);
   let m;
   const judge = (ms, val, unk) => q.options.map((o) => { const u = unk(o); if (u) { const v = ms.map(u); return v.some(Boolean) && v.some((x) => !x); } const f = val(o); return not ? ms.every((x) => !f(x)) : ms.every(f); });
@@ -202,13 +262,13 @@ function solveMust(q) {
     if ((m = /^אי אפשר לדעת אם יש (\S+) שהוא (\S+)$/.exec(t))) return ['unk', root(m[1]), root(m[2])];
     throw new Error(`טענה: ${t}`); };
   const names = [...new Set(prem.concat(q.options).flatMap((t) => stmt(t).slice(1)))];
-  if (names.length === 4) {
+  if (names.length >= 4) {
     // ארבע קבוצות: מודל מרבי. העולם המותר הגדול ביותר, וממנו מוציאים מה שמקיים את הטענה
-    const ty = Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].map((b) => !!(i & (1 << b))));
+    const all4 = names.map((_, i) => i), ty = Array.from({ length: 2 ** names.length }, (_, i) => all4.map((b) => !!(i & (1 << b))));
     const P2 = prem.map(stmt), ix = (x) => names.indexOf(x);
     const uni = (z, [k, a, b]) => (k === 'all' ? !z[ix(a)] || z[ix(b)] : k === 'no' ? !(z[ix(a)] && z[ix(b)]) : true);
     const hit = (z, [k, a, b]) => z[ix(a)] && (k === 'some' ? z[ix(b)] : !z[ix(b)]);
-    const okWorld = (w) => [0, 1, 2, 3].every((s) => w.some((z) => z[s])) && P2.every((p) => (p[0] === 'all' || p[0] === 'no' ? w.every((z) => uni(z, p)) : w.some((z) => hit(z, p))));
+    const okWorld = (w) => all4.every((s) => w.some((z) => z[s])) && P2.every((p) => (p[0] === 'all' || p[0] === 'no' ? w.every((z) => uni(z, p)) : w.some((z) => hit(z, p))));
     const max = ty.filter((z) => P2.every((p) => uni(z, p)));
     if (!okWorld(max)) throw new Error('נתונים סותרים');
     const must = (s) => (s[0] === 'all' || s[0] === 'no' ? max.every((z) => uni(z, s)) : !okWorld(max.filter((z) => !hit(z, s))));
@@ -257,7 +317,23 @@ function solveConcept(q) {
 function solveTechnical(q) {
   const P = q.prompt, d = q.diagram, v = (o) => parseFloat(o); let m, ans;
   const N = nums(P);
-  if (/על אותו ציר של ב׳ מורכב גלגל ג׳ \(\d+ שיניים/.test(P)) ans = N[4] * N[0] * N[2] / (N[1] * N[3]);
+  const g2 = (a, b) => (b ? g2(b, a % b) : a), UM = P.replace(/מטר אחד/g, '1 מ׳').replace(/קפיץ אחד/g, '1 קפיצים').replace(/ליטר אחד/g, '1 ליטר').replace(/סיבוב אחד/g, '1 סיבובים'), M = nums(UM);
+  if (/ייפגשו הסימנים/.test(P)) { const s2 = /כעבור כמה שניות/.test(P), a = N[0], b = s2 ? N[2] : N[1]; // הפעם הראשונה: הקטן ביותר שמתאים לשני הגלגלים
+    let k = 1; while ((k * a) % b) k++; ans = s2 ? (k * 60) / N[1] : k; }
+  else if (/תוך כמה שניות ישלים גלגל ד׳/.test(P)) ans = (N[5] * 60) / (((N[1] * N[0]) / N[2]) * (N[3] / N[4]));
+  else if (/כמה סיבובים ישלים ו׳/.test(P)) ans = (M[6] * M[0] * M[2] * M[4]) / (M[1] * M[3] * M[5]);
+  else if (/^מוט אחיד/.test(P)) { const [Len, W0, p0, x0] = M; ans = /הקצה השמאלי תלויים/.test(P) ? (W0 * (Len / 2 - p0) + x0 * (Len - p0)) / p0 : (W0 * (Len / 2 - p0)) / p0; }
+  else if (/^קורה באורך/.test(P)) ans = (M[1] * M[2]) / M[0];
+  else if (/^שני מנופים מחוברים/.test(P)) ans = (M[0] * M[1] * M[3]) / (M[2] * M[4]);
+  else if (/בגלל חיכוך/.test(P)) ans = (M[0] / M[1]) * (1 + M[2] / 100);
+  else if (/מושכים את החבל בקצב/.test(P)) { const v0 = /מטר אחד/.test(P) ? 1 : /שני מטרים/.test(P) ? 2 : N[1]; ans = (N[0] * N[N.length - 1]) / v0; }
+  else if (/מערכת גלגלות שנייה/.test(P)) { const z = /זניח/.test(P), [w0, p0, n0, m0] = z ? [N[0], 0, N[1], N[2]] : N; ans = (w0 + p0) / n0 / m0; }
+  else if (/המספר הקטן ביותר של חבלים/.test(P)) return q.options.map((o) => { const n0 = v(o), f = (n1) => n1 * N[1] * N[2] >= N[0]; return f(n0) && !f(n0 - 1); });
+  else if (/^רפסודה/.test(P)) ans = N[0] * (N[1] - N[2]);
+  else if (/קפיצים זהים, זה לצד זה, וכל אחד נמתח/.test(P)) ans = (M[2] / (M[0] / M[1])) * (M[3] / M[4]);
+  else if (/שלוש כמויות מים/.test(P)) ans = (M[0] * M[1] + M[2] * M[3] + M[4] * M[5]) / (M[0] + M[2] + M[4]);
+  else if (/מניחים עליה \d+ משקולות/.test(P)) ans = (N[0] * (1 - N[1] / 100)) / N[2];
+  else if (/על אותו ציר של ב׳ מורכב גלגל ג׳ \(\d+ שיניים/.test(P)) ans = N[4] * N[0] * N[2] / (N[1] * N[3]);
   else if (/תוך כמה שניות/.test(P)) ans = (N[3] * N[2] * 60) / (N[0] * N[1]);
   else if (/כמה שיניים יש לגלגל ג׳/.test(P)) ans = (N[0] * N[2]) / N[3];
   else if (/משקל נוסף/.test(P)) ans = (N[0] * N[1] + N[2] * N[3] - N[4] * N[5]) / N[6];
@@ -286,7 +362,32 @@ function solveTechnical(q) {
 
 // ------------------------------------------------------------------ חשבון: מציבים כל אפשרות בסיפור ובודקים אם הוא מסתדר
 const H = '(?:ב?־?(\\d+) שעות|(ב?שעתיים))', hh = (a, b) => (b ? 2 : +a), frac = (s) => { const [a, b] = s.split('/'); return a / b; };
+const T1 = '(?:(\\d+) (?:שעות|ימים)|(שעתיים|יומיים)|(שעה אחת|יום אחד))', tt = (a, b, c) => (c ? 1 : b ? 2 : +a);
 const ARITH = [
+  [/הוציא (\S+) מהכסף שלו על ספרים, אחר כך (\S+) מהיתרה על אוכל, ואז (\S+) ממה .*לו (\d+) ש״ח/, (m, x) => eq(x * (1 - frac(m[1])) * (1 - frac(m[2])) * (1 - frac(m[3])), +m[4])],
+  [/מכל מים מלא עד (\S+) מהנפח.* הוסיפו (\d+) ליטר, .* עד (\d+\/\d+)/, (m, x) => eq(x * frac(m[1]) + +m[2], x * frac(m[3]))],
+  [/בשכבה, 1\/(\d+) נסעו .*, 1\/(\d+) הלכו .* עוד (\d+), ונשארו (\d+)/, (m, x) => eq(x * (1 - 1 / m[1]) * (1 - 1 / m[2]) - m[3], +m[4])],
+  [/יש ביחד (\d+) ש״ח\. (\S+) מהכסף של \S+ שווים ל־(\S+) מהכסף/, (m, x) => eq(x * frac(m[2]), (m[1] - x) * frac(m[3]))],
+  [/ב־(\d+) גרם תמיסה יש (\d+)% מלח\. התאדו ממנה (\d+)/, (m, x) => eq(m[1] * m[2], (m[1] - m[3]) * x)],
+  [/במפעל (\d+)% .* יש ל־(\d+)% מהגברים ול־(\d+)% מהנשים\. לאיזה/, (m, x) => eq(x, (m[1] * m[2] + (100 - m[1]) * m[3]) / 100)],
+  [/במפעל (\d+)% .* יש ל־(\d+)% מהגברים ול־(\d+)% מהנשים, ובסך הכול ל־(\d+)/, (m, x) => eq((x * (m[1] * m[2] + (100 - m[1]) * m[3])) / 10000, +m[4])],
+  [/חולצה ב־(\d+)%, .* נמכרו (\d+)% פחות .* עכשיו (\d+)/, (m, x) => eq(x * (1 + m[1] / 100) * (1 - m[2] / 100), +m[3])],
+  [/לכחולים בקופסה הוא (\d+):(\d+)\. הוציאו (\d+) אדומים והוסיפו (\d+)/, (m, x) => eq(x - m[3], (x * m[2]) / m[1] + +m[4])],
+  [/היחס בין הגיל .* הוא (\d+):(\d+)\. בעוד (\d+) שנים היחס יהיה (\d+):(\d+)/, (m, x) => eq((x + +m[3]) / ((x * m[2]) / m[1] + +m[3]), m[4] / m[5])],
+  [/חילקו ביניהם (\d+) ש״ח\. .* הוא (\d+):(\d+), .* הוא (\d+):(\d+)/, (m, x) => { const y = (x * m[4]) / m[5]; return eq(x + y + (y * m[2]) / m[3], +m[1]); }],
+  [/היחס בין המהירות .* הוא (\d+):(\d+)\. .* מסיים (\d+) דקות אחרי/, (m, x) => eq(x * m[1], (x + +m[3]) * m[2])],
+  [new RegExp(`^המרחק בין שתי ערים (\\d+) .* במהירות (\\d+) קמ״ש\\. אחרי ${T1} יצאה .* במהירות (\\d+) .*נפגשו`), (m, x) => eq(x / m[2] - tt(m[3], m[4], m[5]), (m[1] - x) / m[6])],
+  [new RegExp(`^נהג נסע (\\d+) ק״מ במהירות (\\d+) .* מנוחה של ${T1}, .* עוד (\\d+) ק״מ במהירות (\\d+)`.replace('של ', 'של ').replace(' מנוחה', ' למנוחה')), (m, x) => eq(x * (m[1] / m[2] + tt(m[3], m[4], m[5]) + m[6] / m[7]), +m[1] + +m[6])],
+  [new RegExp(`^סירה שטה (\\d+) ק״מ עם הזרם ב־?${T1}, .* הזרם ב־?${T1}\\. מה מהירות (הזרם|הסירה)`), (m, x) => { const a = m[1] / tt(m[2], m[3], m[4]), b = m[1] / tt(m[5], m[6], m[7]); return m[8] === 'הזרם' ? eq(a - x, b + x) : eq(a - x, x - b); }],
+  [/^רכבת באורך (\d+) מטר נוסעת (\d+) .* באורך (\d+) מטר נוסעת (\d+) .*(באותו כיוון|בכיוון ההפוך)/, (m, x) => eq(x * (m[5] === 'באותו כיוון' ? m[2] - m[4] : +m[2] + +m[4]), +m[1] + +m[3])],
+  [new RegExp(`^שלושה פועלים ביחד מסיימים עבודה (?:ב־(\\d+) ימים|(ביומיים))\\. .* ב־(\\d+) ימים, .* ב־(\\d+) ימים\\. בכמה`), (m, x) => eq(1 / x + 1 / m[3] + 1 / m[4], 1 / (m[2] ? 2 : m[1]))],
+  [/^(\d+) פועלים שעובדים (\d+) שעות ביום .* ב־(\d+) ימים\. .* (\d+) פועלים שעובדים (\d+)/, (m, x) => eq(m[1] * m[2] * m[3], m[4] * m[5] * x)],
+  [new RegExp(`^ברז ממלא בריכה ריקה (?:ב־(\\d+) שעות|(בשעתיים))\\. אחרי ${T1} פתחו .* ב־(\\d+) שעות`), (m, x) => { const a = m[2] ? 2 : +m[1]; return eq((tt(m[3], m[4], m[5]) + x) / a - x / m[6], 1); }],
+  [/מהר פי (\d+) מפועל ב׳, .* מהר פי (\d+) מפועל ג׳\. .* עבודה (?:ב־(\d+) ימים|(ביומיים))/, (m, x) => eq((1 / x) * (1 + 1 / m[1] + 1 / (m[1] * m[2])), 1 / (m[4] ? 2 : m[3]))],
+  [/^הממוצע של (\d+) מספרים הוא (\d+)\. הוסיפו שני מספרים שווים, .* ל־(\d+)/, (m, x) => eq(m[1] * m[2] + 2 * x, (+m[1] + 2) * m[3])],
+  [/^הממוצע של (\d+) ציונים הוא (\d+)\. מוחקים את הציונים (\d+) ו־(\d+)/, (m, x) => eq(x * (m[1] - 2) + +m[3] + +m[4], m[1] * m[2])],
+  [/^בכיתה (?:יש (\d+) בנות יותר מבנים|יש (בת אחת) יותר .*?)\. .* במבחן (\d+), של הבנות (\d+), .* (\d+)\. כמה/, (m, x) => { const k = m[2] ? 1 : +m[1], b = (x - k) / 2; return eq(b * m[3] + (b + k) * m[4], x * m[5]); }],
+  [/חמישה מספרים שונים .* כולם (\d+), .* הקטנים (\d+), .* הגדולים (\d+)/, (m, x) => eq(3 * m[2] + 3 * m[3] - x, 5 * m[1])],
   [/מערבבים (\d+) גרם תמיסה שיש בה (\d+)% סוכר עם (\d+) גרם תמיסה שיש בה (\d+)%/, (m, x) => eq(m[1] * (m[2] - x), m[3] * (x - m[4]))],
   [/מוצר עלה ב־(\d+)%, ואחר כך ירד ב־(\d+)% מהמחיר החדש\. עכשיו הוא עולה (\d+)/, (m, x) => eq(x * (1 + m[1] / 100) * (1 - m[2] / 100), +m[3])],
   [/סוחר קנה מוצר ב־(\d+) .* ב־(\d+)%\. .* של (\d+)%/, (m, x) => eq(+m[1] + x, m[1] * (1 + m[2] / 100) * (1 - m[3] / 100))],
@@ -356,7 +457,13 @@ function solveArithmetic(q) {
 // ------------------------------------------------------------------ אנלוגיות, מילים
 const pairKey = (o) => o.split(' : ').join(':');
 const GP = Object.values(PAIR_GROUPS).map((g) => ({ g, set: new Set(g.pairs.map((p) => p.join(':'))) }));
+const inG = (x, k) => x.set.has(k) || (x.g.sym && x.set.has(k.split(':').reverse().join(':')));
 function solveAnalogy(q) {
+  if (/חורג/.test(q.prompt)) { const K = q.options.map(pairKey); return K.map((k, i) => GP.some((x) => !inG(x, k) && K.every((z, j) => j === i || inG(x, z)))); }
+  if (/שני זוגות עם אותם/.test(q.prompt)) {
+    const cut = (t) => t.split('  |  ').map(pairKey), [a, b] = cut(/נתונים שני זוגות: (.+)/.exec(q.prompt)[1]), rel = (k, l) => GP.some((x) => inG(x, k) && inG(x, l));
+    return q.options.map((o) => { const [c, d] = cut(o); return rel(a, c) && rel(b, d); });
+  }
   if (!q.group) return null; // מהמאגר הקבוע
   const mine = GP.filter((x) => x.set.has(pairKey(q.pair)));
   return q.options.map((o) => mine.some((x) => x.g.id === q.group && (x.set.has(pairKey(o)) || (x.g.sym && x.set.has(pairKey(o).split(':').reverse().join(':'))))));
@@ -364,8 +471,13 @@ function solveAnalogy(q) {
 const norm = (m) => m.split(/[,/;]| או /).map((x) => x.trim());
 const W = Object.fromEntries(WORDS.map((w) => [w.id, w]));
 const HEW = WORDS.filter((x) => x.tier !== 'E');
+const near2 = (x, y) => norm(x.m).some((k) => norm(y.m).includes(k)) || norm(x.m).includes(y.w) || norm(y.m).includes(x.w);
 function solveVocab(q) {
   const w = W[q.wordId];
+  if (q.whole) { // צמדים של "מילה — פירוש"
+    const ok = q.options.map((o) => { const i = o.indexOf(' — '), a = o.slice(0, i), b = o.slice(i + 3), xs = HEW.filter((x) => x.w === a); if (!xs.length) throw new Error(`מילה לא מוכרת: ${a}`); return xs.some((x) => x.m === b || HEW.some((y) => y.m === b && near2(x, y))); });
+    return /לא מתאים/.test(q.prompt) ? ok.map((x) => !x) : ok;
+  }
   return q.options.map((o) => HEW.some((x) => (q.kind === 'word' ? x.m === o : x.w === o) && (x.id === w.id || norm(x.m).some((y) => norm(w.m).includes(y)) || norm(x.m).includes(w.w) || norm(w.m).includes(x.w))));
 }
 
@@ -378,9 +490,9 @@ const fail = {};
 const rows = [];
 for (const t of TOPICS) for (const [sub, name] of t.subs) {
   const per = [];
-  for (const lv of [1, 2, 3]) {
+  for (const lv of [1, 2, 3, 4, 5]) {
     const S = new Set();
-    for (let i = 1; i <= N; i++) {
+    for (let i = 1; i <= (t.id === 'logic' && lv > 3 ? Math.min(N, 600) : N); i++) {
       const it = freshItem({ topic: t.id, sub, seed: (i * 2654435761 + lv * 97) >>> 0, lv }), q = makeQuestion(it);
       total++; S.add(signature(q));
       const bad = (why) => { problems++; const k = `${t.id}/${sub}/רמה ${lv}: ${why}`; (fail[k] = fail[k] || { n: 0, ex: q }).n++; };
@@ -408,7 +520,7 @@ for (const c of EN_CONTEXT) { en.n++; if (ids.has(c.id)) enBad('מזהה כפו�
 for (const p of EN_PASSAGES) { if (ids.has(p.id)) enBad('מזהה כפול', p); ids.add(p.id); if (p.q.length !== 3) enBad('קטע בלי 3 שאלות', p); for (const q of p.q) { en.n++; if (new Set(q.o).size !== 4 || !q.e) enBad('קריאה', q); } }
 const sents = [...EN_GRAMMAR.map((g) => g.s + J([...g.o].sort())), ...EN_CONTEXT.map((c) => c.s)]; if (new Set(sents).size !== sents.length) enBad('משפט כפול', sents.filter((x, i) => sents.indexOf(x) !== i).slice(0, 3));
 
-console.log(`תת־נושא                          שאלות שונות מתוך ${N} (רמה 1 / 2 / 3)`);
+console.log(`תת־נושא                          שאלות שונות מתוך ${N} (רמות 1–5)`);
 for (const [t, s, name, p] of rows) console.log(`${t.padEnd(11)}${s.padEnd(10)}${p.map((x) => String(x).padStart(6)).join('')}   ${name}`);
 console.log(`אנגלית: ${en.n} שאלות קבועות · ${EN_TOPIC.subs.map(([s]) => `${s} ${EN_POOL[s].length}`).join(', ')}`);
 console.log(`\nנבדקו ${total} שאלות, מתוכן ${solved} נפתרו מחדש בפותר עצמאי. בעיות: ${problems}`);

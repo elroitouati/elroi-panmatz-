@@ -40,14 +40,16 @@ export function trimAttempts(list) {
 // ---------------------------------------------------------------------------
 //  מדדים לנושא / תת־נושא
 // ---------------------------------------------------------------------------
+// ברמות 4–5 השאלות ארוכות יותר ממה שיש במבחן, ולכן מותר בהן יותר זמן לפני שמזהירים על איטיות
+const lvTime = (lv) => (lv === 5 ? 2 : lv === 4 ? 1.5 : 1);
 export function statsFor(attempts, topic, sub) {
   const list = attempts.filter((a) => a.topic === topic && (!sub || a.sub === sub) && a.mode !== 'lesson');
   const n = list.length;
   let w = 0, wc = 0;
   for (let i = n - 1, k = 0; i >= 0; i--, k++) {
     const weight = DECAY ** k * (EXAM_MODES.has(list[i].mode) ? 1.5 : 1);
-    // טעות ברמה גבוהה מהמבחן שוקלת פחות (2 = ¾, 3 = ½) — היא לא טעות "ברמת המבחן"
-    const lvW = list[i].ok ? 1 : list[i].lv === 3 ? 0.5 : list[i].lv === 2 ? 0.75 : 1;
+    // טעות ברמה גבוהה מהמבחן שוקלת פחות (2 = ¾, 3 = ½, 4 = ⅓, 5 = ¼) — היא לא טעות "ברמת המבחן"
+    const lvW = list[i].ok ? 1 : [1, 1, 0.75, 0.5, 0.35, 0.25][list[i].lv || 1];
     w += weight * lvW;
     if (list[i].ok) wc += weight;
   }
@@ -57,7 +59,7 @@ export function statsFor(attempts, topic, sub) {
   const mastery = (wc + 0.25 * K) / (w + K);
   const recent = list.slice(-20);
   const recentAcc = recent.length ? recent.filter((a) => a.ok).length / recent.length : 0;
-  const okTimes = recent.filter((a) => a.ok).map((a) => a.ms);
+  const okTimes = recent.filter((a) => a.ok).map((a) => a.ms / lvTime(a.lv));
   const avgMs = okTimes.length ? okTimes.reduce((s, x) => s + x, 0) / okTimes.length : 0;
   const budget = TIME_BUDGET[topic] * 1000;
   const fastWrong = recent.filter((a) => !a.ok && a.ms < budget * 0.35).length;
@@ -183,27 +185,27 @@ function interleave(groups) {
 //  ⬆ 4 תשובות נכונות ברצף — עולים מיד.
 //  ⬆ 75%+ ב־8 השאלות האחרונות — עולים.
 //  ⬇ 3 טעויות ברצף, או 40% ומטה ב־8 שאלות — יורדים רמה אחת, מתרגלים בה, ורצף טוב מחזיר למעלה.
-//  המהירות לא מעכבת עלייה: היא רק אזהרה (slow). אף פעם לא מתחת לרמת המבחן ולא מעל 3 ("מאתגר").
+//  המהירות לא מעכבת עלייה: היא רק אזהרה (slow). אף פעם לא מתחת לרמת המבחן, והתקרה היא 5 ("אלוף").
 // ---------------------------------------------------------------------------
-export const LEVEL_UP = 0.75, LEVEL_DOWN = 0.4, LEVEL_WIN = 8, LEVEL_RUN = 4, LEVEL_SLOW = 1.5;
-export const LEVEL_NAMES = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
+export const LEVEL_UP = 0.75, LEVEL_DOWN = 0.4, LEVEL_WIN = 8, LEVEL_RUN = 4, LEVEL_SLOW = 1.5, LEVEL_MAX = 5;
+export const LEVEL_NAMES = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר', 'קשה מאוד', 'אלוף'];
 export function levelFor(attempts, topicId) {
   const budget = (TIME_BUDGET[topicId] || 60) * 1000;
   let level = 1, win = [];
   const events = [], okMs = [];
   for (const a of attempts) {
     if (a.topic !== topicId || !a.lv || a.mode === 'lesson') continue;
-    if (a.ok && a.ms) okMs.push(a.ms);
+    if (a.ok && a.ms) okMs.push(a.ms / lvTime(a.lv));
     if (a.lv !== level) continue;
     win.push(!!a.ok);
     if (win.length > LEVEL_WIN) win.shift();
     const move = (to, why) => { events.push({ from: level, to, at: a.t || 0, d: a.d || null, why }); level = to; win = []; };
     const run = win.slice(-LEVEL_RUN), last3 = win.slice(-3);
     if (level > 1 && last3.length === 3 && !last3.some(Boolean)) { move(level - 1, '3 טעויות ברצף'); continue; }
-    if (level < 3 && run.length === LEVEL_RUN && run.every(Boolean)) { move(level + 1, `${LEVEL_RUN} נכונות ברצף`); continue; }
+    if (level < LEVEL_MAX && run.length === LEVEL_RUN && run.every(Boolean)) { move(level + 1, `${LEVEL_RUN} נכונות ברצף`); continue; }
     if (win.length >= LEVEL_WIN) {
       const acc = win.filter(Boolean).length / win.length, why = `${Math.round(acc * 100)}% ב־${LEVEL_WIN} שאלות`;
-      if (level < 3 && acc >= LEVEL_UP) move(level + 1, why);
+      if (level < LEVEL_MAX && acc >= LEVEL_UP) move(level + 1, why);
       else if (level > 1 && acc <= LEVEL_DOWN) move(level - 1, why);
     }
   }
@@ -212,7 +214,7 @@ export function levelFor(attempts, topicId) {
   const last = okMs.slice(-LEVEL_WIN);
   const avgMs = last.length ? last.reduce((x, y) => x + y, 0) / last.length : 0;
   const slow = last.length >= LEVEL_RUN && avgMs > budget * LEVEL_SLOW; // אזהרה בלבד
-  const near = level < 3 && n >= 4 && acc >= 0.7;
+  const near = level < LEVEL_MAX && n >= 4 && acc >= 0.7;
   return { level, n, acc, avgMs, budget, slow, near, events, last: events[events.length - 1] || null };
 }
 

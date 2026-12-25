@@ -21,6 +21,11 @@ export function FigureCell({ cell, size = 72, color }) {
   const ink = color || c.ink;
   const id = useRef(`c${++uid}`).current;
   if (!cell) return null;
+  // שני ציורים זה לצד זה (רמות 4–5), תמיד מאותו צד גם בממשק מימין לשמאל
+  if (cell.t === 'duo') {
+    const h = size / 2 - 2;
+    return <View style={{ flexDirection: LTR_ROW, gap: 4, alignItems: 'center' }}><FigureCell cell={cell.x} size={h} color={color} /><FigureCell cell={cell.y} size={h} color={color} /></View>;
+  }
   const sw = 5;
   let body = null;
   if (cell.t === 'spokes') {
@@ -143,7 +148,7 @@ export function Matrix({ cells, width = 300 }) {
             return (
               <View key={col} style={{ width: cellW, height: cellW, alignItems: 'center', justifyContent: 'center',
                 borderColor: c.mist, borderTopWidth: row ? 1 : 0, ...(col ? (IS_RTL ? { borderEndWidth: 1 } : { borderLeftWidth: 1 }) : null) }}>
-                {i < 8 ? <FigureCell cell={cells[i]} size={cellW * 0.78} /> : <Text style={{ fontFamily: font.h, fontSize: 34, color: c.steel }}>?</Text>}
+                {i < 8 ? <FigureCell cell={cells[i]} size={cellW * (cells[i].t === 'duo' ? 0.92 : 0.78)} /> : <Text style={{ fontFamily: font.h, fontSize: 34, color: c.steel }}>?</Text>}
               </View>
             );
           })}

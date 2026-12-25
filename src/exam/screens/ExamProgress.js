@@ -7,7 +7,7 @@ import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
 import { useX, Bar, Tile, SectionTitle, ON_FLOW, font, LevelSteps } from '../ui';
 import { useExam } from '../ExamContext';
-import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES } from '../engine/brain';
+import { pace, PACE_LABEL, topicTable, decisions, openErrors, fmtDay, TARGET, readinessConfidence, examCountdown, statusReport, LEVEL_NAMES, LEVEL_MAX } from '../engine/brain';
 import { dir } from '../../design/rtl';
 import PaceChart from '../components/PaceChart';
 import { enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
@@ -98,7 +98,7 @@ export default function ExamProgress({ navigation }) {
               <Bar value={tp.stats.n ? tp.stats.strength : 0} color={tp.stats.strength >= 0.85 ? c.ok : c.deep} />
               {tp.stats.n ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-                  <LevelSteps level={tp.stats.level.level} label={LEVEL_NAMES[tp.stats.level.level]} />
+                  <LevelSteps level={tp.stats.level.level} max={LEVEL_MAX} label={LEVEL_NAMES[tp.stats.level.level]} />
                   <Text style={[t.sub, { fontSize: 14 }]}>{`${tp.stats.n} שאלות · ${tp.stats.covered} מתוך ${tp.stats.subsTotal} סוגים`}</Text>
                 </View>
               ) : null}

@@ -36,6 +36,13 @@ import { technical6 } from './g6/technical';
 import { analogies6 } from './g6/analogies';
 import { must6 } from './g6/must';
 import { vocab6, vocabId } from './g6/vocab';
+import { series7 } from './g7/series';
+import { figures7 } from './g7/figures';
+import { arithmetic7 } from './g7/arithmetic';
+import { technical7 } from './g7/technical';
+import { charts7 } from './g7/charts';
+import { logic7 } from './g7/logic';
+import { vocab7, analogies7 } from './g7/words';
 import { MUST_ALL } from './v2/logic';
 import { makeRng, seedFrom, withDistractors } from './rng';
 import { WORDS } from '../data/words';
@@ -113,14 +120,17 @@ const EDITION6 = {
   charts: (seed, sub) => charts6(seed, sub), // רק ברמה 3; רמות 1–2 מהמחוללים הקיימים
   logic: (seed, sub, lv) => (sub === 'match' ? match6(seed) : must6(seed, lv)), // התאמה — רק ברמה 2
 };
-const EDITIONS = { [G5]: EDITION5, [G6]: EDITION6 };
+// מהדורה 7 (ref 'g7') — רמות 4 ו־5 בלבד. רמות 1–3 נשארות במהדורה 6.
+export const G7 = 'g7', MAX_LEVEL = 5;
+const EDITION7 = { series: series7, figures: figures7, arithmetic: arithmetic7, technical: technical7, charts: charts7, logic: (s, sub, lv) => puzzle(s, sub, lv), analogies: analogies7 };
+const EDITIONS = { [G5]: EDITION5, [G6]: EDITION6, [G7]: EDITION7 };
 function fixedMust(seed, ref) {
   const m = MUST_ALL[Number(ref.slice(1))] || MUST_ALL[0];
   const r = makeRng(seed);
   const { options, answer } = withDistractors(r, m.c, r.shuffle(m.o), String);
   return { topic: 'logic', sub: 'must', seed, kind: 'text', prompt: `${m.p.join('\n')}\n${m.not ? 'איזו טענה איננה נכונה?' : 'איזו טענה בהכרח נכונה?'}`, options, answer, explain: m.ex };
 }
-export const LEVELS = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר'];
+export const LEVELS = [null, 'רמת המבחן', 'מעל המבחן', 'מאתגר', 'קשה מאוד', 'אלוף'];
 
 // גרסת השאלה: מפורשת (v), או לפי המזהה השמור (‎:vN‎ בסוף; בלי סיומת = גרסה 1), או החדשה
 export function versionOf(it) {
@@ -148,7 +158,7 @@ export function readableChart(chart) {
 //  היסטוריה: אילו שאלות כבר הופיעו — כדי לא להציג שוב את אותה שאלה.
 //  שאלה ממאגר (מילה, אנלוגיה, עיקרון) מזוהה לפי ref; שאלה ממחולל — לפי התוכן שלה.
 // ---------------------------------------------------------------------------
-export const signature = (q) => JSON.stringify([q.prompt, q.word, q.pair, q.seq, q.matrix, q.chart, q.diagram, q.options[q.answer]]);
+export const signature = (q) => JSON.stringify([q.prompt, q.word, q.pair, q.seq, q.matrix, q.chart, q.diagram, q.whole ? [...q.options].sort() : q.options[q.answer]]);
 const isBankRef = (ref) => !!ref && !EDITIONS[ref];
 export function historyOf(attempts = []) {
   const refs = new Map(), sigs = new Map();
@@ -162,7 +172,7 @@ export function historyOf(attempts = []) {
       if (!sigs.has(k)) {
         const set = new Set();
         for (const a of attempts) {
-          if (a.topic !== topic || (!all && (a.sub !== sub || isBankRef(a.ref))) || !a.lv) continue;
+          if (a.topic !== topic || (!all && (a.sub !== sub || isBankRef(a.ref))) || !a.lv || (topic === 'logic' && a.lv > 3)) continue;
           try { set.add(signature(makeQuestion({ topic, sub: a.sub, seed: a.seed, ref: a.ref || undefined, lv: a.lv }))); } catch (e) { /* ניסיון ישן שאי אפשר לשחזר */ }
         }
         sigs.set(k, set);
@@ -210,7 +220,7 @@ export function freshItem(it, hist = null) {
     return clean({ ...it, sub, ref: hard(pickBank(r, 'vocab', ids, h)) });
   }
   if (it.ref) return seen(it);
-  if (it.topic === 'analogies') {
+  if (it.topic === 'analogies' && lv < 4) {
     const ids = ANALOGIES.filter((a) => a.sub === sub).map((a) => a.id).filter((id) => !h.refs.has(`analogies|${id}`));
     if (ids.length && r.chance(0.3)) {
       const out = { ...it, sub, ref: r.pick(ids) }, sg = signature(makeQuestion(out)), k = hist ? hist.sigs('analogies', sub) : null;
@@ -221,13 +231,14 @@ export function freshItem(it, hist = null) {
     const open = TECH_CONCEPTS.filter((c) => c.lv === lv && !h.refs.has(`technical|${c.id}`));
     if (open.length && r.chance(0.4)) return seen({ ...it, sub, ref: r.pick(open).id });
   }
-  if (it.topic === 'logic' && sub === 'must') {
+  if (it.topic === 'logic' && sub === 'must' && lv < 4) {
     const ids = MUST_ALL.map((_, i) => `m${i}`).filter((id) => !h.refs.has(`logic|${id}`));
     if (ids.length && r.chance(0.3)) return seen({ ...it, sub, ref: r.pick(ids) });
   }
   // שאלה ממחולל: מדלגים לזרע הבא עד שמקבלים שאלה שעוד לא הופיעה (ותרשים קריא)
-  const ref = (it.topic === 'charts' && lv < 3) || (it.topic === 'logic' && sub !== 'must' && !(sub === 'match' && lv === 2)) ? undefined : G6;
-  const known = hist ? hist.sigs(it.topic, sub) : null;
+  const ref = lv > 3 ? G7 : (it.topic === 'charts' && lv < 3) || (it.topic === 'logic' && sub !== 'must' && !(sub === 'match' && lv === 2)) ? undefined : G6;
+  // בהיגיון ברמות 4–5 יש כמעט אינסוף שאלות, ובנייה מחדש של כל ההיסטוריה איטית — לא צריך להשוות
+  const known = hist && !(it.topic === 'logic' && lv > 3) ? hist.sigs(it.topic, sub) : null;
   let seed = it.seed >>> 0, q, best = null;
   for (let k = 0; k < 300; k++, seed = nextSeed(seed)) {
     q = makeQuestion({ ...it, sub, seed, ref });
@@ -241,13 +252,23 @@ export function freshItem(it, hist = null) {
   return out;
 }
 
+// החידות של רמות 4–5 בהיגיון יקרות לחישוב — בונים כל אחת פעם אחת בלבד
+const puzzleCache = new Map();
+function puzzle(seed, sub, lv) {
+  const k = `${sub}|${seed}|${lv}`;
+  if (!puzzleCache.has(k)) { if (puzzleCache.size > 300) puzzleCache.clear(); puzzleCache.set(k, logic7(seed, sub, lv)); }
+  return { ...puzzleCache.get(k) };
+}
 export function makeQuestion(it) {
   const { topic, sub, seed, ref } = it;
   const v = versionOf(it);
   const en = topic === 'english';
-  const lv = v >= 4 ? Math.min(en ? 4 : 3, Math.max(1, levelOf(it))) : null;
+  let lv = v >= 4 ? Math.min(en ? 4 : MAX_LEVEL, Math.max(1, levelOf(it))) : null;
+  // רמות 4–5 קיימות רק במהדורה 7 ובמילים; שאלה מהדורה אחרת לא עוברת את 3
+  if (lv > 3 && !en && ref !== G7 && !(topic === 'vocab' && /~$/.test(ref || ''))) lv = 3;
+  if (ref === G7 && lv < 4) lv = 4;
   const q = v >= 4 && EDITIONS[ref]?.[topic] ? EDITIONS[ref][topic](seed >>> 0, sub, lv)
-    : v >= 4 && topic === 'vocab' && /~$/.test(ref || '') ? vocab6(seed >>> 0, ref, lv)
+    : v >= 4 && topic === 'vocab' && /~$/.test(ref || '') ? (lv > 3 ? vocab7(seed >>> 0, vocabId(ref), lv) : vocab6(seed >>> 0, ref, lv))
     : v >= 4 && topic === 'logic' && /^m\d+$/.test(ref || '') ? fixedMust(seed >>> 0, ref)
       : (en ? GEN[4] : GEN[v])[topic](seed >>> 0, sub, ref, lv);
   q.ref = ref || (en ? q.ref : null) || q.wordId || q.itemId || null;
