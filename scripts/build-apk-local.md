@@ -12,6 +12,7 @@
 
 - `JAVA_TOOL_OPTIONS` ו-`_JAVA_OPTIONS` חייבים להיות ריקים. Android מפרש את ההודעה שהם מדפיסים כשגיאה
   (`[CXX1210] No compatible library found`). מעבירים את הערכים ל-`org.gradle.jvmargs` ול-`systemProp.*` ב-`$GRADLE_USER_HOME/gradle.properties`.
-- אם Maven Central מחזיר 404 לסירוגין: סקריפט ב-`$GRADLE_USER_HOME/init.d` שמחליף אותו ב-`https://maven-central.storage-download.googleapis.com/maven2`.
+- אם Maven Central מחזיר 404 או 429: מעתיקים את `scripts/gradle-mirror.init.gradle` ל-`$GRADLE_USER_HOME/init.d/mirror.gradle`.
+- כלי הבנייה נמחקים כשסביבת הענן מוחלפת. JDK 17 מ-Adoptium, ואת ה-SDK מתקינים עם `sdkmanager`.
 - בסיום מוחקים מתיקיית העבודה את `keystore-*` ואת `credentials.json`.
 - לפני שמוסרים: `apksigner verify --print-certs` חייב להראות SHA-256 שמתחיל ב-`ce4754c9902e588c`.

@@ -1,0 +1,10 @@
+def MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2'
+def central = { r -> r instanceof MavenArtifactRepository && r.url != null && (r.url.toString().contains('repo.maven.apache.org') || r.url.toString().contains('repo1.maven.org')) }
+def fix = { repos -> repos.all { r -> if (central(r)) r.setUrl(MIRROR) } }
+// ל־Plugin Portal יש הפניה ל־Maven Central, ולכן המראה חייב לבוא לפניו
+def first = { repos ->
+  if (repos.isEmpty()) repos.gradlePluginPortal()
+  if (!repos.any { it.name == 'centralMirror' }) { def m = repos.maven { name = 'centralMirror'; url = MIRROR }; repos.remove(m); repos.addFirst(m) }
+}
+settingsEvaluated { s -> fix(s.pluginManagement.repositories); first(s.pluginManagement.repositories); fix(s.dependencyResolutionManagement.repositories) }
+allprojects { p -> fix(p.buildscript.repositories); fix(p.repositories) }
