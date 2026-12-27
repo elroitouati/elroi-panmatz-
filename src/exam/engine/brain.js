@@ -9,7 +9,7 @@
 //   • היכרות עם הפורמט: בדיקה שבועית וסימולציות מלאות בתנאי אמת.
 //  ניתוח הזמן: תשובה מהירה מאוד ושגויה = פזיזות; שינוי מנכונה לשגויה = היסוס.
 // ============================================================================
-import { TOPICS, TOPIC, X_TOPICS, X_FROM, X_DAILY, SIDE, EXTRA_SUBS, TIME_BUDGET, TOTAL_WEIGHT, subName, simSize } from '../topics';
+import { TOPICS, TOPIC, X_TOPICS, X_FROM, X_ON, SIDE, EXTRA_SUBS, TIME_BUDGET, TOTAL_WEIGHT, subName, simSize } from '../topics';
 import { buildExtraDaily, buildExtraBlock, extraTask, dropExtra } from './extra';
 import { seedFrom, makeRng } from '../gen/rng';
 import { dayDiff, weekdayOf, addDays, keyOf } from './time';
@@ -278,8 +278,8 @@ export function extraReadiness(state) {
   const topics = X_TOPICS.map((t) => ({ ...t, n: statsFor(state.attempts, t.id).n, acc: statsFor(state.attempts, t.id).recentAcc, strength: strengthOf(state.attempts, t.id).strength, level: levelFor(state.attempts, t.id) }));
   return { topics, n: topics.reduce((a, t) => a + t.n, 0), value: topics.reduce((a, t) => a + t.strength, 0) / topics.length };
 }
-export const weeklySize = (day) => 32 + (day >= EN_DIAG_DAY ? 8 : 0) + (day >= X_FROM ? 8 : 0);
-export const weeklyMinutes = (day) => 30 + (day >= EN_DIAG_DAY ? 6 : 0) + (day >= X_FROM ? 6 : 0);
+export const weeklySize = (day) => 32 + (day >= EN_DIAG_DAY ? 8 : 0) + (X_ON && day >= X_FROM ? 8 : 0);
+export const weeklyMinutes = (day) => 30 + (day >= EN_DIAG_DAY ? 6 : 0) + (X_ON && day >= X_FROM ? 6 : 0);
 
 export function buildDiagnostic() {
   const groups = TOPICS.map((t) => t.subs.slice(0, 3).map(([sub], i) => ({ topic: t.id, sub, seed: seedFrom('diag', t.id, sub, i) })));
@@ -289,7 +289,7 @@ export function buildDiagnostic() {
 export function buildWeekly(day, state) {
   const groups = TOPICS.map((t) => Array.from({ length: 4 }, (_, i) => ({ topic: t.id, sub: null, seed: seedFrom('weekly', day, t.id, i) })));
   // מ־25.12: בלוק של 8 שאלות אנגלית בסוף (בלי שעון גלוי)
-  const extra = day >= X_FROM ? buildExtraBlock(state, day, xTools(state)) : [];
+  const extra = X_ON && day >= X_FROM ? buildExtraBlock(state, day, xTools(state)) : [];
   return day >= EN_DIAG_DAY ? [...interleave(groups), ...extra, ...buildEnBlock(`weekly-${day}`, state)] : interleave(groups);
 }
 
@@ -695,7 +695,7 @@ export function planForDay(state, day, opts = {}) {
 }
 
 export function nextLessonTopic(state, day) {
-  const pending = [...TOPICS, ...(X_DAILY && day >= X_FROM ? X_TOPICS : [])].filter((t) => !state.lessons?.[t.id]?.done);
+  const pending = [...TOPICS, ...(X_ON && day >= X_FROM ? X_TOPICS : [])].filter((t) => !state.lessons?.[t.id]?.done);
   if (!pending.length) return null;
   // שיעור אחד ביום לכל היותר; אם כבר נלמד שיעור היום — לא מוסיפים
   if (Object.values(state.lessons || {}).some((l) => l.at === day && l.done)) return null;

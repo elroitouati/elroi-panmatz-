@@ -388,15 +388,16 @@ ok(gram === 0, `logic grammar (${gram})`);
   { // מ־27.12 עד המבחן: אין קטע ארוך שחוזר, ומעט חזרות בכלל
     let st = S, rep = 0, n = 0; const refs = new Set(), longs = [];
     for (let d = '2026-12-27'; d < '2027-01-19'; d = brain.addDays(d, 1)) { const wd = new Date(`${d}T12:00:00Z`).getUTCDay(); if (wd === 6) continue;
-      const l = ['2027-01-01', '2027-01-15'].includes(d) ? X.buildHebrewSection(st, d, 10) : wd === 5 ? brain.buildWeekly(d, st).filter((x) => x.topic === 'hebrew') : brain.buildExtra(st, d).filter((x) => x.topic === 'hebrew');
+      const l = ['2027-01-01', '2027-01-15'].includes(d) ? X.buildHebrewSection(st, d, 10) : wd === 5 ? [] : brain.buildExtra(st, d).filter((x) => x.topic === 'hebrew');
       const p = l.find((x) => /^hl/.test(x.ref)); if (p) longs.push(p.ref.split('.')[0]);
       l.forEach((x) => { n++; if (refs.has(x.ref)) rep++; refs.add(x.ref); });
       st = { ...st, attempts: [...st.attempts, ...l.map((x, i) => ({ t: i, d, mode: 'extra', topic: 'hebrew', sub: x.sub, ref: x.ref, lv: x.lv, ok: i % 3 !== 0, ms: 9000 }))] }; }
     ok(new Set(longs).size >= longs.length - 1 && rep <= 4, `עברית עד המבחן: ${n} שאלות, ${longs.length} קטעים ארוכים, ${rep} חזרות`);
   }
-  ok(brain.buildWeekly('2027-01-08', S).length === 48 && brain.weeklySize('2027-01-08') === 48 && brain.buildWeekly('2026-12-25', S).length === 40, 'בדיקה שבועית: 48 שאלות מ־26.12');
+  const xs = new Set(X_TOPICS.map((t) => t.id)), w8 = brain.buildWeekly('2027-01-08', S);
+  ok(w8.length === 40 && brain.weeklySize('2027-01-08') === 40 && brain.weeklyMinutes('2027-01-08') === 36 && !w8.some((x) => xs.has(x.topic)), 'בדיקה שבועית: 40 שאלות, בלי ארבעת הנושאים');
   const sec = simSections('2027-01-01');
-  ok(sec.length === 13 && sec.reduce((a, x) => a + x.minutes, 0) === 180 && simSize('2027-01-01') === 196 && simSections('2026-12-18').length === 8, 'סימולציה: 13 פרקים, 196 שאלות, 180 דקות');
+  ok(sec.length === 9 && !sec.some((x) => xs.has(x.topic)) && sec.reduce((a, x) => a + x.minutes, 0) === 186 && simSize('2027-01-01') === 188 && simSize('2027-01-15') === 188 && simSections('2026-12-18').length === 8, 'סימולציה: 8 הפרקים של 18.12 ואנגלית, 188 שאלות');
   // מסיחים: התשובה הנכונה בעברית לא בולטת באורכה
   const HB = await imp('data/hebrew.js'), qs = [...HB.HE_LONG, ...HB.HE_SHORT].flatMap((p) => p.q).concat(HB.HE_SAME), clear = qs.filter((x) => x.o[0].length >= 1.15 * Math.max(...x.o.slice(1).map((o) => o.length))).length;
   ok(clear / qs.length < 0.2 && Object.values(HE_POOL).reduce((a, x) => a + x.length, 0) >= 120, `עברית: התשובה הנכונה בולטת באורכה רק ב־${clear} מתוך ${qs.length}`);
@@ -427,8 +428,10 @@ ok(gram === 0, `logic grammar (${gram})`);
     const again = b0.map((a) => ({ ...a, t: a.t + 5e4, ok: true }));
     ok(F.forecast([...b0, ...again]).score === s0, 'חזרה על אותה שאלה לא משנה את הציון');
     ok(F.cleanAttempts([{ topic: 'figures', sub: 'xor', seed: 5, ref: null, mode: 'daily' }, { topic: 'figures', sub: 'xor', seed: 5, ref: 'g6', mode: 'daily' }, { topic: 'figures', sub: 'rotate', seed: 5, ref: null, mode: 'daily' }]).length === 2, 'שאלות ביטול מהמחולל הישן לא נכנסות לחישוב');
-    const none = F.forecast(b0.filter((a) => a.topic !== 'speed')), sp = none.topics.find((x) => x.id === 'speed');
-    ok(sp.n === 0 && sp.p > 0.5 && sp.p < none.score, 'נושא חדש בלי תשובות נמצא בחישוב, בזהירות');
+    const X4 = ['hebrew', 'speed', 'spatial', 'instr'], bad = Array.from({ length: 80 }, (_, i) => ({ t: 2e4 + i, seed: 2e4 + i, d: '2026-12-21', mode: 'topic', topic: X4[i % 4], sub: 'x', lv: 1, ok: false }));
+    ok(F.forecast([...b0, ...bad]).score === s0 && !F.forecast(b0).topics.some((x) => X4.includes(x.id)), 'ארבעת הנושאים הנוספים לא משפיעים על הציון המשוער');
+    const none = F.forecast(b0.filter((a) => a.topic !== 'english')), sp = none.topics.find((x) => x.id === 'english');
+    ok(sp.n === 0 && sp.p > 0.5 && sp.p < none.score, 'נושא בלי תשובות נמצא בחישוב, בזהירות');
   }
   const good = mk(0.9, 600), f1 = F.forecast(good), f2 = F.forecast(good, [{ mode: 'sim', complete: true, n: 100, answered: 80, correct: 70 }]);
   ok(Math.abs(f2.score / f1.score - 0.8) < 1e-9, 'שאלות ריקות במבחנים מורידות את הציון');

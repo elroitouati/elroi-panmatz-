@@ -42,8 +42,9 @@ export const X_TOPICS = [
     subs: [['count', 'ספירה ותנאי'], ['sort', 'סידור לפי הוראה'], ['path', 'מסלול על לוח'], ['rules', 'כללים וחריגים']] },
 ];
 export const X_FROM = '2026-12-26'; // מתי הם נכנסים לתוכנית, לבדיקה השבועית ולסימולציה
-// 27.12: אלרואי ביקש להוריד את ארבעת הנושאים הנוספים מהתוכנית היומית (משימה ושיעורים). תרגול חופשי נשאר.
-export const X_DAILY = false;
+// 27.12: אלרואי ביקש להוריד את ארבעת הנושאים הנוספים מהתוכנית היומית, מהבדיקה השבועית, מהסימולציה
+// ומהציון המשוער. נשארו רק בתרגול חופשי.
+export const X_ON = false;
 // נושאים עם מוכנות נפרדת — לא נספרים במוכנות, בקצב ובביטחון של שמונת הנושאים
 export const SIDE = new Set([EN_TOPIC.id, ...X_TOPICS.map((t) => t.id)]);
 export const ALL_TOPICS = [...TOPICS, ...X_TOPICS, EN_TOPIC];
@@ -73,8 +74,8 @@ export const SIM_SECTIONS = [
   { topic: 'technical', count: 22, minutes: 22 },
   { topic: 'charts', count: 16, minutes: 23 },
 ];
-// מ־X_FROM: 13 פרקים באותן 3 שעות — גם הנושאים החדשים והאנגלית. תיל לא מפרסמים את חלוקת השאלות והזמן, וזו הערכה.
-const SIM_SECTIONS_13 = [
+// הסימולציה עם ארבעת הנושאים הנוספים (13 פרקים). לא בשימוש כל עוד X_ON כבוי; נשארת לנוסחת הציון הישנה.
+export const SIM_SECTIONS_13 = [
   { topic: 'vocab', count: 20, minutes: 8 },
   { topic: 'analogies', count: 20, minutes: 10 },
   { topic: 'series', count: 20, minutes: 15 },
@@ -89,5 +90,7 @@ const SIM_SECTIONS_13 = [
   { topic: 'instr', count: 8, minutes: 6 },
   { topic: 'english', count: 8, minutes: 6 },
 ];
-export const simSections = (day) => (day >= X_FROM ? SIM_SECTIONS_13 : SIM_SECTIONS);
+// מ־X_FROM: שמונת הפרקים ופרק אנגלית קצר
+const SIM_SECTIONS_9 = [...SIM_SECTIONS, { topic: 'english', count: 8, minutes: 6 }];
+export const simSections = (day) => (day >= X_FROM ? (X_ON ? SIM_SECTIONS_13 : SIM_SECTIONS_9) : SIM_SECTIONS);
 export const simSize = (day) => simSections(day).reduce((a, x) => a + x.count, 0);

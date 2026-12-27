@@ -1,5 +1,5 @@
 // הנוסחה הקודמת של הציון (ממוצע תשובות, הקצה התחתון). משמשת רק להסבר החד־פעמי "קודם / עכשיו".
-import { TOPIC, X_TOPICS, simSections, X_FROM } from '../topics';
+import { TOPIC, X_TOPICS, SIM_SECTIONS_13 } from '../topics';
 
 const DECAY = 0.96, TEST_W = 1.5, K = 6, MODEL_SD = 0.04, Z80 = 1.28;
 const TEST_MODES = new Set(['sim', 'weekly', 'diagnostic', 'endiag', 'entest']);
@@ -25,7 +25,7 @@ function answeredShare(sessions) {
 export function oldScore(attempts, sessions = []) {
   const real = attempts.filter((a) => a.mode !== 'lesson' && TOPIC[a.topic]);
   if (real.length < FORECAST_MIN) return null;
-  const sec = simSections(X_FROM), total = sec.reduce((a, s) => a + s.count, 0), done = answeredShare(sessions);
+  const sec = SIM_SECTIONS_13, total = sec.reduce((a, s) => a + s.count, 0), done = answeredShare(sessions);
   const by = Object.fromEntries(sec.map((s) => [s.topic, real.filter((a) => a.topic === s.topic)]));
   // הממוצע הכללי: ממוצע הנושאים שתורגלו, לפי משקלם. לא לפי סדר התשובות — אחרת התרגול האחרון קובע הכול
   const known = sec.filter((s) => by[s.topic].length >= 3), kw = known.reduce((a, s) => a + s.count, 0);
