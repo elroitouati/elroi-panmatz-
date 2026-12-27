@@ -17,7 +17,7 @@ import { WORDS } from '../data/words';
 import { todaysDeck, wordStats } from './srs';
 import { okDaysOf, errorVariant, errorAfter } from './errors';
 import { HARD_ORDER, SORT_FROM, planDeck, deckMinutes, sortInfo } from './words';
-import { englishTasks, enNextLesson, enPush, enTests, buildEnBlock, buildEnTopic, EN_DIAG_DAY, enReadiness, enDiagResult, enLevel, enSubStats, enSubName, EN_SUBS, enDiagDone, EN_LEVEL_NAMES } from './english';
+import { englishTasks, enNextLesson, enPush, enTests, buildEnBlock, buildEnTopic, buildEnFocus, EN_DIAG_DAY, enReadiness, enDiagResult, enLevel, enSubStats, enSubName, EN_SUBS, enDiagDone, EN_LEVEL_NAMES } from './english';
 
 export const TARGET = 0.9;           // היעד ביום המבחן ("100, לא 95")
 export const START_BASE = 0.25;      // הערכת פתיחה לפני שיש נתונים (= ניחוש)
@@ -264,6 +264,15 @@ export function buildTopic(state, topic, sub, count = 10, salt = '', day = keyOf
   return Array.from({ length: count }, (_, i) => ({
     topic, sub: sub || (cyc ? cyc[i % cyc.length] : pickSub(state.attempts, topic, r)), seed: seedFrom('t', topic, sub || '', salt, i), lv: lvs[i],
   }));
+}
+
+// תרגול של שורה מהמעקב (drill.js): רק הסוגים שבשורה. זו חולשה, ולכן 60% מהשאלות ברמות 1–2, כמו בתרגול המעורב
+export function buildDrill(state, drill, day, salt = '') {
+  const { topic, subs, count } = drill;
+  if (topic === 'english') return buildEnFocus(state, subs, count, salt, day);
+  const r = makeRng(seedFrom('drill', topic, salt)), level = levelFor(state.attempts, topic).level;
+  const lvs = mixLevels(level, count, lowShare(level, 'daily', day, state.settings?.examDate), r);
+  return Array.from({ length: count }, (_, i) => ({ topic, sub: subs.length ? subs[i % subs.length] : pickSub(state.attempts, topic, r), seed: seedFrom('dr', topic, salt, i), lv: lvs[i] }));
 }
 
 // מה שהתרגול של הנושאים הנוספים צריך לדעת על המצב

@@ -8,7 +8,8 @@ import { useX, Btn, Pill, Bar, font, useContentWidth, useKeys, WEB } from '../ui
 import { useExam } from '../ExamContext';
 import { lessonFor } from '../data/lessons';
 import { makeQuestion, freshItem, historyOf } from '../gen';
-import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors, buildBoost, buildExtra } from '../engine/brain';
+import { buildDaily, buildTopic, buildDiagnostic, buildWeekly, buildErrors, buildBoost, buildExtra, buildDrill } from '../engine/brain';
+import { finishClaudeTask } from '../../sync/panmatzSync';
 import { buildEnDiagnostic, buildEnDaily, buildEnTest, enTestMinutes } from '../engine/english';
 import { TOPIC } from '../topics';
 import { haptic } from '../../design/haptics';
@@ -38,12 +39,13 @@ export default function Quiz({ navigation, route }) {
   const wide = width >= 720;
   const insets = useSafeAreaInsets();
   const ex = useExam();
-  const { mode = 'daily', taskId, count, topic, sub, forDay } = route.params || {};
+  const { mode = 'daily', taskId, count, topic, sub, forDay, drill, row } = route.params || {}; // drill + row = שורה מהמעקב
 
   const items = useMemo(() => {
     const s = ex.state;
     let list;
-    if (mode === 'daily') list = buildDaily(s, forDay || ex.today, count || 18);
+    if (drill) list = buildDrill(s, drill, ex.today, `${row?.goal_id}:${Date.now()}`);
+    else if (mode === 'daily') list = buildDaily(s, forDay || ex.today, count || 18);
     else if (mode === 'topic') list = buildTopic(s, topic, sub, count || 10, String(Date.now()));
     else if (mode === 'diagnostic') list = buildDiagnostic();
     else if (mode === 'weekly') list = buildWeekly(ex.today, s);
@@ -130,6 +132,7 @@ export default function Quiz({ navigation, route }) {
     const extra = stamp();
     const ansArr = answers.map((x, k) => (k === idx && addCurrent ? { ...x, ms: x.ms + extra } : x));
     const id = ex.recordSession({ mode, items: build(ansArr), durationMs: Date.now() - startedAt.current, taskId, topic, complete: true, forDay });
+    if (row) finishClaudeTask(row); // התרגול נגמר — השורה מסומנת גם במעקב
     haptic.success();
     navigation.replace('Results', { sessionId: id, timeUp: !!timeUp, fresh: true });
   }

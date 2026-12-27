@@ -194,12 +194,24 @@ export async function fetchClaudeTasks(day) {
   try {
     const user = await currentUser();
     if (!user) return;
+    for (const [k, r] of Object.entries(claudePending)) if (await setClaudeTaskDone(r, true)) delete claudePending[k];
     const { data } = await supabase.from(TABLE).select('date, goal_id, title, target, done, deleted, updated_at')
       .eq('user_id', user.id).eq('date', day).like('goal_id', `${CLAUDE}%`);
     noteClaude(data || []);
   } catch {
     // בלי רשת — נשאר מה שיש
   }
+}
+// סיום תרגול של שורה. בלי רשת — השורה נשארת מסומנת כאן, והסימון נשלח בפעם הבאה שמושכים
+const claudePending = {};
+export async function finishClaudeTask(row) {
+  if (!row) return;
+  const k = rowKey(row);
+  claudePending[k] = row;
+  const sent = await setClaudeTaskDone(row, true).catch(() => false);
+  if (sent) { delete claudePending[k]; return; }
+  claudeRows[k] = { ...row, done: true, updated_at: new Date().toISOString() };
+  claudeListeners.forEach((fn) => fn());
 }
 export async function setClaudeTaskDone(row, done) {
   if (!supabaseConfigured || !row) return false;

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
+import { drillFor } from '../engine/drill';
 import { claudeTasksFor, onClaudeTasks, fetchClaudeTasks, setClaudeTaskDone } from '../../sync/panmatzSync';
 import { haptic } from '../../design/haptics';
 import { View, Text } from 'react-native';
@@ -159,20 +160,24 @@ export default function ExamToday({ navigation }) {
 
       {tracked.length ? (
         <Reveal index={2}>
-          <SectionTitle>מהמעקב</SectionTitle>
+          <SectionTitle>תרגול ממוקד</SectionTitle>
           <View style={{ ...c.card, overflow: 'hidden' }}>
-            {tracked.map((r, i) => (
-              <Press key={r.goal_id} onPress={() => { haptic.selection(); setClaudeTaskDone(r, !r.done); }} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }}
-                accessibilityLabel={`${r.title}, ${r.done ? 'הושלם' : 'לא הושלם'}`} accessibilityRole="checkbox" accessibilityState={{ checked: !!r.done }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
-                <CheckDot done={!!r.done} />
-                <View style={{ flex: 1, minWidth: 0, opacity: r.done ? 0.55 : 1 }}>
-                  <Text style={t.strong} numberOfLines={2}>{r.title}</Text>
-                  {r.target ? <Text style={t.sub} numberOfLines={2}>{r.target}</Text> : null}
-                </View>
-                <Ionicons name="flag-outline" size={20} color={c.steel} />
-              </Press>
-            ))}
+            {tracked.map((r, i) => {
+              const drill = drillFor(r); // null = אי אפשר לתרגל כאן (למשל מבחן חיצוני), ואז רק מסמנים
+              return (
+                <Press key={r.goal_id} scaleTo={1} pressedStyle={{ backgroundColor: c.pressed }}
+                  onPress={() => { haptic.selection(); if (drill) navigation.navigate('Quiz', { mode: 'topic', topic: drill.topic, drill, row: r }); else setClaudeTaskDone(r, !r.done); }}
+                  accessibilityLabel={`${r.title}, ${r.done ? 'הושלם' : 'לא הושלם'}`} accessibilityRole={drill ? 'button' : 'checkbox'} accessibilityState={drill ? undefined : { checked: !!r.done }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 18, borderTopWidth: i ? 1 : 0, borderColor: c.mist }}>
+                  <CheckDot done={!!r.done} />
+                  <View style={{ flex: 1, minWidth: 0, opacity: r.done ? 0.55 : 1 }}>
+                    <Text style={t.strong} numberOfLines={2}>{r.title}</Text>
+                    {drill || r.target ? <Text style={t.sub} numberOfLines={2}>{drill ? drill.sub : r.target}</Text> : null}
+                  </View>
+                  {drill ? <Text style={[t.sub, { fontFamily: font.b }]}>{drill.minutes} דק׳</Text> : <Ionicons name="flag-outline" size={20} color={c.steel} />}
+                </Press>
+              );
+            })}
           </View>
         </Reveal>
       ) : null}

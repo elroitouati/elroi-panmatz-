@@ -447,6 +447,29 @@ ok(gram === 0, `logic grammar (${gram})`);
   const st = { attempts: a1, sessions: [] }, h = F.forecastHistory(st, '2026-12-01', '2026-12-21'), e = F.projectScore(h, 25);
   ok(h.length > 5 && h[h.length - 1].score === g1.score && e.score >= g1.score && e.strict >= g1.strict && e.strict <= e.score && e.score <= 0.95 && e.hi - e.lo > g1.hi - g1.lo, 'תחזית ליום המבחן: לא יורדת, עד 95, ופחות ודאית מהיום');
 }
+// ---- שורות המעקב נפתחות כתרגול ----
+{
+  const D = await imp('engine/drill.js'), g = await imp('gen/index.js'), row = (id, title, target) => ({ goal_id: `claude:${id}`, title, target, date: '2026-12-28' });
+  const S = { ...base, diagnosticDone: true, settings: { ...base.settings, examDate: '2027-01-19' }, sessions: [], attempts: Array.from({ length: 40 }, (_, i) => ({ t: i, d: '2026-12-20', mode: 'daily', topic: 'series', sub: 'add', seed: i, lv: 1 + Math.floor(i / 5), ok: true, ms: 9000 })) };
+  const cases = [
+    ['ratio', 'יחס ופרופורציה', '10 דק׳ שאלות יחס. בחיזוק היום 2/6, בנושא 8/10', 'arithmetic', 'ratio'],
+    ['xor', 'צורות XOR', '10 דק׳ תרגול נושא צורות, XOR (17/31 נכונות מאז 14.12)', 'figures', 'xor'],
+    ['logic-must', 'לוגיקה: "חייב להיות נכון"', '10 דק׳ שאלות "חייב/יכול". מאז 19.12: 20/43 נכונות, היום 11/20', 'logic', 'must'],
+    ['technical', 'טכני: גלגלי שיניים וגלגלות', '10 דק׳ נושא טכני. מאז 19.12: גלגלי שיניים 8/17, גלגלות 4/10', 'technical', 'gears,pulleys'],
+    ['series-mixed', 'סדרות מעורבות', '10 דק׳ סדרות עם שני חוקים. היום 0/2, מאז 19.12: 2/4', 'series', 'mixed'],
+    ['en-detail', 'קריאה באנגלית: פרטים והסקה', '10 דק׳ קטע + שאלות פרט והסקה. מאז 19.12: פרט 6/12, הסקה 5/10', 'english', 'rDetail,rInfer'],
+    ['en-grammar', 'דקדוק באנגלית', '10 דק׳ סט מדף האנגלית: עבר מתמשך והווה מושלם (1/3 בכל אחד מאז 19.12). לא נעשה היום', 'english', 'gPastCont,gPerf'],
+    ['en-grammar', 'דקדוק באנגלית', '10 דק׳ סט מדף האנגלית: הווה פשוט ועבר מתמשך (0/6 עד עכשיו). לא נעשה היום', 'english', 'gPastCont,gPres'],
+    ['en-grammar', 'דקדוק באנגלית', '10 דק׳ סט מדף האנגלית: זמנים (הווה, עבר מתמשך) ויחסות. היום 4/18 בדקדוק', 'english', 'gPastCont,gPrep,gPres'],
+  ];
+  for (const [id, title, target, topic, subs] of cases) {
+    const d = D.drillFor(row(id, title, target)), l = d ? brain.buildDrill(S, d, '2026-12-28', 'a') : [], hist = g.historyOf(S.attempts), qs = l.map((x) => makeQuestion(g.freshItem(x, hist)));
+    const want = new Set(subs.split(',')), on = qs.filter((q) => q.topic === topic && want.has(q.sub)).length;
+    ok(d?.topic === topic && [...d.subs].sort().join() === subs && l.length === d.count && d.count >= 5 && d.minutes === 10 && new Set(qs.map((q) => q.id)).size === qs.length && on >= qs.length - (id === 'en-detail' ? 2 : 0), `שורה "${title}" נפתחת כתרגול (${d?.sub}; ${on}/${qs.length} מהסוג)`);
+  }
+  ok(D.drillFor(row('makeup', 'השלמת מסע', 'מילים, טעויות, תרגול מעורב')) === null && D.drillFor(row('sample-test', 'מבחן דוגמה עץ הדעת', '33 שאלות ברצף')) === null && D.drillFor(row('zzz', 'לישון מוקדם', '')) === null, 'מה שאי אפשר לתרגל נשאר לסימון');
+  ok(D.drillFor(row('charts', 'תרשימים', '8 שאלות')).count === 8 && D.drillFor(row('percent', 'אחוזים', '')).topic === 'arithmetic' && D.drillFor(row('en-reading', 'אנגלית: קריאה', '15 דק׳')).subs.length === 4, 'שורות עתידיות: מספר שאלות מפורש, בלי יעד, וקריאה כללית');
+}
 // ---- מילים קשות יותר בחבילה היומית ----
 {
   const S0 = { ...base, diagnosticDone: true, cards: {}, newToday: { d: '2026-12-21', n: 0 } };

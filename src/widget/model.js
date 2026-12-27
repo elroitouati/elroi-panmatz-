@@ -2,6 +2,8 @@
 // הווידג'ט רץ גם כשהאפליקציה סגורה, ולכן הוא לא נוגע במצב של האפליקציה. יש לו שני קבצים קטנים משלו:
 //  • תמונת מצב — המשימות של היום ושל 7 הימים הבאים. האפליקציה כותבת אותה אחרי כל שינוי.
 //  • תור סימונים — מה שסומן בווידג'ט. האפליקציה מחילה אותו באותה דרך כמו סימון שמגיע מ-My Day.
+import { drillFor } from '../exam/engine/drill';
+
 export const SNAP_KEY = 'elroi-panmatz-widget-v1';
 export const TICKS_KEY = 'elroi-panmatz-widget-ticks-v1';
 export const DAYS_AHEAD = 7;
@@ -13,7 +15,7 @@ export function toItem(r) {
   const kind = kindOf(String(r.goal_id || ''));
   if (!kind || r.deleted) return null;
   const what = kind === 'fit' ? 'אימון' : 'פסיכוטכני';
-  return { id: r.goal_id, title: r.title || '', sub: r.target ? (kind === 'claude' ? r.target : `${r.target} · ${what}`) : kind === 'fit' ? 'אימון היום' : what, kind, done: !!r.done };
+  return { id: r.goal_id, title: r.title || '', sub: r.target ? (kind === 'claude' ? drillFor(r)?.sub || r.target : `${r.target} · ${what}`) : kind === 'fit' ? 'אימון היום' : what, kind, done: !!r.done };
 }
 const ORDER = { exam: 0, claude: 1, fit: 2 };
 export function buildSnapshot({ rows, claude = [], from, addDays, theme, now }) {

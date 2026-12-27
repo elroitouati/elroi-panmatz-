@@ -312,6 +312,21 @@ export function buildEnTopic(state, count, salt, day) {
   return items;
 }
 
+// ---- תרגול ממוקד לשורה מהמעקב: רק הסוגים שבשורה, לסירוגין ברמה הנוכחית וברמת המבחן. בקריאה מתחילים בקטע ----
+export function buildEnFocus(state, subs, count, salt, day) {
+  const r = makeRng(seedFrom('en-focus', salt)), res = enDiagResult(state), seen = seenRefs(state), items = [], used = new Set();
+  const list = (subs.length ? subs : [...EN_GRAMMAR_SUBS, ...EN_READ]).map((s) => ({ s, p: enPriority(state, s, res) + r.next() * 0.2 })).sort((a, b) => b.p - a.p).map((x) => x.s);
+  const cap = (lv, i) => (finalWeek(state, day) || i % 2 ? Math.min(lv, EXAM_LV) : lv);
+  const add = (x) => { used.add(x.ref); seen.set(x.ref, 1e15); items.push(asItem(x, seedFrom('en-focus', salt, items.length))); };
+  const read = list.filter((s) => EN_READ.includes(s));
+  if (read.length && count >= 5) pickPassage(r, cap(enLevel(state, read[0], res), 0), seen, read[0]).qs.forEach(add);
+  for (let i = 0; items.length < count && i < count * 6; i++) {
+    const s = list[i % list.length], pool = (EN_READ.includes(s) ? miniPool(s) : EN_POOL[s]).filter((x) => !used.has(x.ref));
+    if (pool.length) add(chooseNear(r, pool, cap(enLevel(state, s, res), Math.floor(i / list.length)), seen, 1)[0]);
+  }
+  return items;
+}
+
 // ---- בלוק של 8 שאלות לבדיקה השבועית ולסימולציה, ברמת המבחן: 3 השלמות משפט, 2 קטעים קצרצרים וקטע ----
 export function buildEnBlock(key, state) {
   const r = makeRng(seedFrom('en-block', key));
