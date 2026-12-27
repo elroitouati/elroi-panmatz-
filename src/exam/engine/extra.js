@@ -5,7 +5,7 @@
 //  • הבדיקה השבועית: 8 שאלות. הסימולציה: פרק לכל נושא (topics.js).
 //  • רמות 1–3 לפי levelFor, עם שאלות ברמה 1 מעורבבות כשהרמה גבוהה, ובשבוע האחרון בעיקר רמת המבחן.
 // ============================================================================
-import { X_TOPICS, X_FROM } from '../topics';
+import { X_TOPICS, X_FROM, X_DAILY } from '../topics';
 import { HE_POOL } from '../gen/extra/hebrew';
 import { makeRng, seedFrom } from '../gen/rng';
 import { dayDiff } from './time';
@@ -72,7 +72,14 @@ export function buildExtraBlock(state, day, tools) {
 }
 // פרק עברית בסימולציה
 export const buildHebrewSection = (state, key, n) => hebrewItems(state, makeRng(seedFrom('x-sim', key)), `s${key}`, n, 1, true);
+// תוכנית שכבר נשמרה לפני שהנושאים ירדו: מוציאים ממנה את המשימות שלהם, אלא אם כבר נעשו
+const X_TASKS = new Set(['extra', ...X_TOPICS.map((t) => `lesson-${t.id}`)]);
+export function dropExtra(plan, done = {}) {
+  const gone = X_DAILY ? [] : (plan?.tasks || []).filter((t) => X_TASKS.has(String(t.id).split('~')[0]) && !done[t.id]);
+  if (!gone.length) return plan;
+  return { ...plan, tasks: plan.tasks.filter((t) => !gone.includes(t)), minutes: Math.max(0, (plan.minutes || 0) - gone.reduce((a, t) => a + (t.minutes || 0), 0)) };
+}
 export function extraTask(state, day) {
-  if (day < X_FROM || !state.diagnosticDone) return null;
+  if (!X_DAILY || day < X_FROM || !state.diagnosticDone) return null;
   return { id: 'extra', kind: 'quiz', mode: 'extra', title: 'נושאים נוספים', sub: `${X_COUNT} שאלות · הבנת הנקרא, זריזות, מרחבית, הוראות`, minutes: X_MIN, count: X_COUNT };
 }

@@ -9,8 +9,8 @@
 //   • היכרות עם הפורמט: בדיקה שבועית וסימולציות מלאות בתנאי אמת.
 //  ניתוח הזמן: תשובה מהירה מאוד ושגויה = פזיזות; שינוי מנכונה לשגויה = היסוס.
 // ============================================================================
-import { TOPICS, TOPIC, X_TOPICS, X_FROM, SIDE, EXTRA_SUBS, TIME_BUDGET, TOTAL_WEIGHT, subName, simSize } from '../topics';
-import { buildExtraDaily, buildExtraBlock, extraTask } from './extra';
+import { TOPICS, TOPIC, X_TOPICS, X_FROM, X_DAILY, SIDE, EXTRA_SUBS, TIME_BUDGET, TOTAL_WEIGHT, subName, simSize } from '../topics';
+import { buildExtraDaily, buildExtraBlock, extraTask, dropExtra } from './extra';
 import { seedFrom, makeRng } from '../gen/rng';
 import { dayDiff, weekdayOf, addDays, keyOf } from './time';
 import { WORDS } from '../data/words';
@@ -521,7 +521,8 @@ function awayFrom(P, day, task) {
   return P.find((p) => p.task === k && p.to > day && (p.from === day || p.from === task.makeup || p.from === task.postponedFrom));
 }
 // מחיל דחיות על תוכנית של יום (שמורה או מחושבת). בלי דחיות — מחזיר אותה כמו שהיא.
-export function applyPostpone(state, day, plan) {
+export function applyPostpone(state, day, saved) {
+  const plan = dropExtra(saved, state.daily?.[day]?.done);
   const P = postpones(state);
   if (!plan || !P.length || !plan.tasks || plan.off || plan.notStarted) return plan;
   let changed = false, freed = 0;
@@ -694,7 +695,7 @@ export function planForDay(state, day, opts = {}) {
 }
 
 export function nextLessonTopic(state, day) {
-  const pending = [...TOPICS, ...(day >= X_FROM ? X_TOPICS : [])].filter((t) => !state.lessons?.[t.id]?.done);
+  const pending = [...TOPICS, ...(X_DAILY && day >= X_FROM ? X_TOPICS : [])].filter((t) => !state.lessons?.[t.id]?.done);
   if (!pending.length) return null;
   // שיעור אחד ביום לכל היותר; אם כבר נלמד שיעור היום — לא מוסיפים
   if (Object.values(state.lessons || {}).some((l) => l.at === day && l.done)) return null;

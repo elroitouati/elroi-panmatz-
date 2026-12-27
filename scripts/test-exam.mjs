@@ -361,7 +361,12 @@ ok(gram === 0, `logic grammar (${gram})`);
   const S = { ...base, diagnosticDone: true, createdAt: '2026-11-24', settings: { ...base.settings, startDate: '2026-11-24', examDate: '2027-01-19', simDates: ['2027-01-01', '2027-01-15'], offDays: [], weeklyOff: [6] },
     sessions: [{ id: 'd0', mode: 'diagnostic', complete: true, d: '2026-11-24', t: 1 }, { id: 'e', mode: 'endiag', complete: true, d: '2026-12-25', t: 2, items: [] }, { id: 'w', mode: 'weekly', complete: true, d: '2026-12-25', t: 3 }] };
   const plan = brain.planForDay(S, '2026-12-27'), task = plan.tasks.find((x) => x.id === 'extra');
-  ok(task?.count === 13 && !brain.planForDay(S, '2026-12-24').tasks.some((x) => x.id === 'extra'), 'משימת "נושאים נוספים" מ־27.12, ולא לפני');
+  ok(!task && ['2026-12-27', '2026-12-28', '2027-01-05', '2027-01-08'].every((d) => !brain.planForDay(S, d).tasks.some((x) => /^(extra|lesson-(hebrew|speed|spatial|instr))$/.test(x.id))), 'ארבעת הנושאים הנוספים לא בתוכנית היומית');
+  { // תוכנית שנשמרה לפני השינוי: המשימה יורדת, והשאר נשאר. אם כבר נעשתה — נשארת מסומנת
+    const old = { minutes: 60, tasks: [{ id: 'practice', kind: 'quiz', minutes: 40 }, { id: 'extra', kind: 'quiz', minutes: 10 }, { id: 'lesson-speed', kind: 'lesson', minutes: 6 }, { id: 'english', kind: 'quiz', minutes: 4 }] };
+    const at = (done) => brain.applyPostpone({ ...S, daily: { '2026-12-27': { plan: old, done } } }, '2026-12-27', old);
+    ok(at({}).tasks.map((x) => x.id).join() === 'practice,english' && at({}).minutes === 44 && at({ extra: true }).tasks.some((x) => x.id === 'extra') && old.tasks.length === 4, 'תוכנית שמורה: רק ארבעת הנושאים יורדים');
+  }
   const cnt = (l, t) => l.filter((x) => x.topic === t).length, d1 = brain.buildExtra(S, '2026-12-27');
   ok(d1.length === 13 && cnt(d1, 'hebrew') === 4 && cnt(d1, 'speed') === 4 && cnt(d1, 'spatial') === 3 && cnt(d1, 'instr') === 2, 'חלוקה: 4 עברית, 4 זריזות, 3 מרחבית, 2 הוראות');
   // שחזור לפי המזהה, כמו ממחברת הטעויות

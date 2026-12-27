@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { keyOf, addDays } from './engine/time';
 import { review as srsReview, isDue } from './engine/srs';
 import { planForDay, readiness, trimAttempts, wordDeck, startOf, isOffDay, isExcusedDay, applyPostpone, postponeTaskKey, postponeFrom, errorAfter, withSort, closeOldPacks } from './engine/brain';
+import { dropExtra } from './engine/extra';
 import { sortedCard } from './engine/words';
 import { scheduleStudyReminders, scheduleEvening } from './notify';
 import { mergeExam } from './engine/merge';
@@ -182,7 +183,7 @@ export function ExamProvider({ children }) {
 
   // תזכורת ערב — כשההתקדמות היומית משתנה
   const dayData = state?.daily?.[today];
-  const remaining = dayData?.plan ? dayData.plan.tasks.filter((t) => !dayData.done?.[t.id]) : [];
+  const remaining = dayData?.plan ? dropExtra(dayData.plan, dayData.done).tasks.filter((t) => !dayData.done?.[t.id]) : [];
   const offToday = state ? isOffDay(state, today) || isExcusedDay(state, today) : false;
   const eveningKey = state ? JSON.stringify([today, remaining.map((t) => t.id), state.settings.evening, state.settings.notify, offToday]) : '';
   useEffect(() => {
