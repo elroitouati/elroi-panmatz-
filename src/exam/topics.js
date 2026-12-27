@@ -43,11 +43,13 @@ export const X_TOPICS = [
 ];
 export const X_FROM = '2026-12-26'; // מתי הם נכנסים לתוכנית, לבדיקה השבועית ולסימולציה
 // 27.12: אלרואי ביקש להוריד את ארבעת הנושאים הנוספים מהתוכנית היומית, מהבדיקה השבועית, מהסימולציה
-// ומהציון המשוער. נשארו רק בתרגול חופשי.
+// מהציון המשוער ומכל המסכים. ההגדרה שלהם נשארת כדי ששאלה ישנה תמיד תיפתח.
 export const X_ON = false;
 // נושאים עם מוכנות נפרדת — לא נספרים במוכנות, בקצב ובביטחון של שמונת הנושאים
 export const SIDE = new Set([EN_TOPIC.id, ...X_TOPICS.map((t) => t.id)]);
 export const ALL_TOPICS = [...TOPICS, ...X_TOPICS, EN_TOPIC];
+// הנושאים שמוצגים במסך התרגול
+export const SHOWN_TOPICS = X_ON ? ALL_TOPICS : [...TOPICS, EN_TOPIC];
 export const TOPIC = Object.fromEntries(ALL_TOPICS.map((t) => [t.id, t]));
 export const TOTAL_WEIGHT = TOPICS.reduce((s, t) => s + t.weight, 0);
 

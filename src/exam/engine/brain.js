@@ -863,7 +863,7 @@ export function statusReport(state, today) {
   }
   // ארבעת הנושאים הנוספים — מוכנות נפרדת
   const xr = extraReadiness(state);
-  if (xr.n) {
+  if (X_ON && xr.n) {
     L.push('');
     L.push(`נושאים נוספים: מוכנות ${pct(xr.value)} · ${xr.n} שאלות`);
     for (const t of xr.topics) {

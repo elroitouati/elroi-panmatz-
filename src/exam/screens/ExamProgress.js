@@ -14,6 +14,7 @@ import { haptic } from '../../design/haptics';
 import PaceChart from '../components/PaceChart';
 import ScoreView from '../components/ScoreView';
 import { canForecast } from '../engine/forecast';
+import { X_ON } from '../topics';
 import { enTests, enReadiness, enDiagDone, enDiagResult, enLevel, enSubStats, EN_SUBS, enSubName, EN_LEVEL_NAMES, EN_DIAG_DAY } from '../engine/english';
 
 // ============================================================================
@@ -119,7 +120,7 @@ export default function ExamProgress({ navigation }) {
       </Reveal>
 
       <Reveal index={3}>
-        <ExtraCard state={state} navigation={navigation} />
+        {X_ON ? <ExtraCard state={state} navigation={navigation} /> : null}
       </Reveal>
 
       <Reveal index={3}>

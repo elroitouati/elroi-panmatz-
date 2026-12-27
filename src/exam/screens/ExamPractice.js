@@ -7,7 +7,7 @@ import Reveal from '../../components/Reveal';
 import Page from '../components/Page';
 import { useX, Btn, Tile, MiniRing, LevelSteps, SectionTitle, ON_FLOW, font } from '../ui';
 import { useExam } from '../ExamContext';
-import { ALL_TOPICS as TOPICS, simSections, simSize } from '../topics';
+import { SHOWN_TOPICS as TOPICS, simSections, simSize } from '../topics';
 import { enReadiness, enOverall, EN_LEVEL_NAMES, EN_MAX_LEVEL } from '../engine/english';
 import { statsFor, strengthOf, levelFor, LEVEL_NAMES, nextSimDate, fmtDay, openErrors, maxLevelOf, weeklySize, weeklyMinutes } from '../engine/brain';
 import { dir } from '../../design/rtl';

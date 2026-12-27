@@ -404,7 +404,8 @@ ok(gram === 0, `logic grammar (${gram})`);
   // טעות נכנסת למחברת הרגילה וחוזרת כשאלה אחרת מאותו סוג
   const e = its[5], er = { ...S, errors: { [e.q.id]: { topic: e.q.topic, sub: e.q.sub, seed: e.it.seed, ref: e.q.ref, at: '2026-12-27', ts: 1 } } }, back = brain.buildErrors(er, 5, '2026-12-28')[0];
   ok(back && back.topic === e.q.topic && back.sub === e.q.sub && makeQuestion(g.freshItem(back, g.historyOf([]))).id !== e.q.id, 'טעות בנושא חדש חוזרת כשאלה אחרת מאותו סוג');
-  ok(/נושאים נוספים/.test(brain.statusReport({ ...S, attempts: all }, '2026-12-28')), 'הנושאים הנוספים בדוח המצב');
+  const { SHOWN_TOPICS } = await imp('topics.js');
+  ok(!/נושאים נוספים/.test(brain.statusReport({ ...S, attempts: all }, '2026-12-28')) && SHOWN_TOPICS.length === 9 && !SHOWN_TOPICS.some((t) => xs.has(t.id)), 'ארבעת הנושאים לא מופיעים במסך התרגול ובדוח המצב');
 }
 // ---- הערכת ציון 0–100 ----
 {
