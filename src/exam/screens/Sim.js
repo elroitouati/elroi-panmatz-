@@ -17,6 +17,7 @@ import { seedFrom } from '../gen/rng';
 import { makeQuestion, freshItem, historyOf } from '../gen';
 import { fmtClock } from './Quiz';
 import { dir } from '../../design/rtl';
+import { syncExamNow, getExamSyncStatus } from '../examSync';
 import { haptic } from '../../design/haptics';
 
 // ============================================================================
@@ -24,6 +25,9 @@ import { haptic } from '../../design/haptics';
 //  בתוך פרק אפשר לחזור לשאלות; כשהזמן נגמר — עוברים לפרק הבא.
 //  ההתקדמות נשמרת אחרי כל תשובה — אפשר לעצור ולהמשיך מאותה נקודה.
 // ============================================================================
+
+// אחרי לחיצה בעכבר הכפתור נשאר בפוקוס, ואז Enter היה לוחץ עליו שוב
+const blur = () => { if (typeof document !== 'undefined') document.activeElement?.blur?.(); };
 
 // הפרקים לפי היום: מ־26.12 גם אנגלית (בלי שעון גלוי). ראו topics.js
 const sectionsOf = (sim) => sim.sections || SIM_SECTIONS;
@@ -48,26 +52,36 @@ export default function Sim({ navigation, route }) {
   const width = useContentWidth();
   const insets = useSafeAreaInsets();
   const ex = useExam();
-  const [sim, setSim] = useState(() => (route.params?.resume && ex.state.activeSim ? ex.state.activeSim : freshSim(ex.state)));
+  const [sim, setSim] = useState(() => {
+    const open = route.params?.resume && ex.state.activeSim;
+    if (!open) return freshSim(ex.state);
+    // חזרה לאמצע פרק (גם אם האפליקציה נסגרה בלי עצירה): השעון לא רץ עד "להמשיך"
+    return open.phase === 'run' ? { ...open, paused: true } : open;
+  });
   const [now, setNow] = useState(Date.now());
   const [exitOpen, setExitOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
+  const [stopOpen, setStopOpen] = useState(false);
+  const [saved, setSaved] = useState('none'); // 'none' = לא נעצרה עכשיו. אחרי עצירה: null = שומר, 'cloud' = גם בענן, 'device' = רק כאן
   const runStart = useRef(Date.now());
   const qStart = useRef(Date.now());
   const done = useRef(false);
   const scroll = useRef(null);
+  const pausedRef = useRef(false);
+  pausedRef.current = !!sim.paused;
 
   const SECS = sectionsOf(sim);
   const sec = SECS[sim.section];
   const limit = sec.minutes * 60000;
-  const used = sim.phase === 'run' ? sim.secElapsed + (now - runStart.current) : sim.secElapsed;
+  const running = sim.phase === 'run' && !sim.paused;
+  const used = running ? sim.secElapsed + (now - runStart.current) : sim.secElapsed;
   const left = limit - used;
 
   useEffect(() => { const iv = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(iv); }, []);
   useEffect(() => { if (!done.current) ex.saveSim(sim); }, [sim]);
-  useEffect(() => { if (sim.phase === 'run' && left <= 0) endSection(true); }, [left <= 0]);
+  useEffect(() => { if (running && left <= 0) endSection(true); }, [left <= 0, running]);
   useEffect(() => navigation.addListener('beforeRemove', (e) => {
-    if (done.current) return;
+    if (done.current || pausedRef.current) return; // בעצירה הכול כבר שמור
     e.preventDefault();
     setExitOpen(true);
   }), [navigation]);
@@ -135,9 +149,27 @@ export default function Sim({ navigation, route }) {
     navigation.replace('Results', { sessionId: id, fresh: true });
   }
 
+  // עצירת חירום: השעון נעצר והשאלות מוסתרות, עד שלוחצים "להמשיך". נשלח מיד לענן, כדי שאפשר יהיה
+  // להמשיך גם ממכשיר אחר.
+  const stop = () => {
+    setStopOpen(false); setEndOpen(false); setSaved(null);
+    const at = Date.now();
+    setSim((s) => ({ ...snapshot(s), paused: true }));
+    setTimeout(async () => {
+      await syncExamNow(); await syncExamNow(); // הראשון אולי כבר היה באמצע, עם המצב שלפני העצירה
+      const st = getExamSyncStatus();
+      setSaved(st.user && !st.error && st.lastSync && Date.parse(st.lastSync) >= at ? 'cloud' : 'device');
+    }, 400);
+  };
+  const go = () => {
+    haptic.light();
+    runStart.current = Date.now(); qStart.current = Date.now(); setNow(Date.now());
+    setSim((s) => ({ ...s, paused: false }));
+  };
   const pause = () => {
     setExitOpen(false);
-    const s = sim.phase === 'run' ? snapshot(sim) : sim;
+    // בעצירה השעון כבר עומד. ביציאה באמצע פרק חוזרים אחר כך למסך העצירה, והשעון לא רץ עד "להמשיך"
+    const s = running ? { ...snapshot(sim), paused: true } : sim;
     ex.saveSim({ ...s, phase: 'intro' === s.phase ? 'intro' : 'run' });
     done.current = true;
     navigation.goBack();
@@ -163,7 +195,7 @@ export default function Sim({ navigation, route }) {
 
   // מקלדת: 1–4 בוחרים, Enter / חץ שמאלה = הבאה, חץ ימינה = הקודמת
   useKeys((k) => {
-    if (exitOpen || endOpen) return false;
+    if (exitOpen || endOpen || stopOpen || sim.paused) return false;
     if (sim.phase === 'intro') { if (k === 'Enter') { begin(); return true; } return false; }
     if (['1', '2', '3', '4'].includes(k)) { choose(Number(k) - 1); return true; }
     if (k === 'Enter' || k === 'ArrowLeft') {
@@ -220,12 +252,48 @@ export default function Sim({ navigation, route }) {
     );
   }
 
+  if (sim.paused) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.paper }}>
+        <FocusBar onClose={pause} title="הסימולציה בעצירה" />
+        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 30 }}>
+          <Flow variant="exam" style={{ padding: 22 }}>
+            <Text style={{ fontFamily: font.m, fontSize: 15, color: ON_FLOW.dim, textAlign: dir.start }}>השעון עצר</Text>
+            <Text style={{ fontFamily: font.h, fontSize: 30, lineHeight: 36, color: ON_FLOW.ink, marginTop: 4, textAlign: dir.start }}>אפשר ללכת</Text>
+            <Text style={{ fontFamily: font.r, fontSize: 17, lineHeight: 25, color: ON_FLOW.dim, marginTop: 6, textAlign: dir.start }}>
+              {`${TOPIC[sec.topic].name}, שאלה ${sim.qIdx + 1} מתוך ${sec.count}. ${sec.topic === 'english' ? 'הזמן שנשאר בפרק נשמר.' : `נשארו בפרק ${fmtClock(left)} דקות.`} שום תשובה לא הלכה לאיבוד.`}
+            </Text>
+            <Btn variant="flow" label="להמשיך" icon="play" onPress={go} style={{ marginTop: 20 }} />
+            <Btn variant="flowLine" label="לצאת ולהמשיך אחר כך" onPress={pause} style={{ marginTop: 10 }} />
+          </Flow>
+          {saved === 'none' ? null : (
+            <View style={{ ...c.card, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginTop: 14 }}>
+              <Ionicons name={saved === 'cloud' ? 'cloud-done-outline' : 'save-outline'} size={22} color={c.deep} />
+              <Text style={[t.body, { flex: 1 }]}>
+                {saved === 'cloud' ? 'נשמר. אפשר להמשיך גם ממכשיר אחר, מהמסך "היום".' : saved === 'device' ? 'נשמר במכשיר. כדי להמשיך ממכשיר אחר צריך שיהיה כאן אינטרנט.' : 'נשמר במכשיר. שולח גם לענן…'}
+              </Text>
+            </View>
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <FocusBar onClose={() => setExitOpen(true)} title={`${TOPIC[sec.topic].short} · ${sim.qIdx + 1}/${sec.count}`}
-        right={sec.topic === 'english' ? null : (
-          <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: warn ? c.deep : c.deepSoft }}>
-            <Text style={{ fontFamily: font.b, fontSize: 17, color: warn ? c.onDeep : c.ink, fontVariant: ['tabular-nums'] }}>{fmtClock(left)}</Text>
+        right={(
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Press onPress={() => { blur(); setStopOpen(true); }} accessibilityLabel="עצירת חירום" accessibilityRole="button" hitSlop={6}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: c.mist, backgroundColor: c.surface }}>
+              <Ionicons name="pause" size={18} color={c.ink} />
+              {width >= 340 ? <Text style={{ fontFamily: font.b, fontSize: 15, color: c.ink }}>עצירה</Text> : null}
+            </Press>
+            {sec.topic === 'english' ? null : (
+              <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: warn ? c.deep : c.deepSoft }}>
+                <Text style={{ fontFamily: font.b, fontSize: 17, color: warn ? c.onDeep : c.ink, fontVariant: ['tabular-nums'] }}>{fmtClock(left)}</Text>
+              </View>
+            )}
           </View>
         )} />
       <View style={{ paddingHorizontal: 18, marginBottom: 6 }}><Bar value={(sim.qIdx + 1) / sec.count} height={5} /></View>
@@ -243,6 +311,9 @@ export default function Sim({ navigation, route }) {
       <ExamSheet visible={endOpen} onClose={() => setEndOpen(false)} title={unanswered === 1 ? 'נשארה שאלה אחת ריקה' : `נשארו ${unanswered} שאלות ריקות`}
         body="עוד יש זמן, ואין קנס על ניחוש. שאלה ריקה היא אפס בטוח, וניחוש הוא 25%. אפשר לסיים את הפרק אחרי שמסמנים תשובה בכל השאלות."
         primary="לשאלה הריקה הראשונה" onPrimary={toBlank} secondary="סגירה" />
+      <ExamSheet visible={stopOpen} onClose={() => setStopOpen(false)} title="לעצור את הסימולציה?"
+        body="השעון ייעצר, ואפשר יהיה להמשיך מאותה שאלה עם אותו זמן. עד שמאשרים, הזמן ממשיך לרוץ. במבחן האמיתי אין עצירה, אז רק למקרה חירום."
+        primary="כן, לעצור" onPrimary={stop} secondary="להמשיך בסימולציה" />
       <SimExit c={c} open={exitOpen} onClose={() => setExitOpen(false)} onPause={pause} onCancel={cancel} />
     </View>
   );

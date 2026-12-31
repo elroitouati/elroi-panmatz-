@@ -79,7 +79,7 @@ export default function ExamToday({ navigation }) {
       {state.activeSim ? (
         <Reveal index={0}>
           <View style={{ marginBottom: 12 }}>
-            <Tile icon="play-circle-outline" title="סימולציה באמצע" sub={`פרק ${state.activeSim.section + 1} מתוך 8 · אפשר להמשיך מאיפה שעצרת`} onPress={() => navigation.navigate('Sim', { resume: true })} />
+            <Tile icon="play-circle-outline" title="סימולציה באמצע" sub={`פרק ${state.activeSim.section + 1} מתוך ${state.activeSim.sections?.length || 8} · אפשר להמשיך מאיפה שעצרת`} onPress={() => navigation.navigate('Sim', { resume: true })} />
           </View>
         </Reveal>
       ) : null}
